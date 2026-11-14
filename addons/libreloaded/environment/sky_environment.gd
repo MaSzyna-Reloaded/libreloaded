@@ -733,6 +733,7 @@ func set_shadow_cascade_anchor(world_light: DirectionalLight3D, origin: Vector3,
 func _apply_directional_light_settings(light: DirectionalLight3D) -> void:
     var cabin: bool = PlayerCameraServer.camera_get_mode() == PlayerCameraServer.CAMERA_MODE_CABIN
     var splits: Array[StringName] = SHADOW_CABIN_SPLIT_SETTINGS if cabin else SHADOW_SCENERY_SPLIT_SETTINGS
+    light.layers = EnvironmentNode.SUN_RENDER_LAYER
     light.shadow_reverse_cull_face = bool(ProjectSettings.get_setting(REVERSE_CULL_FACE_SETTING))
     light.shadow_enabled = bool(ProjectSettings.get_setting(SHADOW_SCENERY_ENABLED_SETTING))
     light.shadow_opacity = float(ProjectSettings.get_setting(

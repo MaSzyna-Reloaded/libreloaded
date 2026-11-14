@@ -8,6 +8,10 @@ const LIGHT_GLARE_SHADER_PATH:String = "res://addons/libreloaded/environment/lig
 ## The shader the models' displays are drawn with (DynamicTextureServer.display_set_shader()), loaded
 ## as the environment enters the tree
 const DISPLAY_SHADER_PATH:String = "res://addons/libreloaded/displays/display.gdshader"
+## Render layer of the sun and the moon (SkyEnvironment's directional lights), alone: a camera that
+## draws the scene but not its light - a weather's shelter map - leaves it out of its cull mask,
+## since the engine renders a directional light's shadows for every camera seeing it
+const SUN_RENDER_LAYER: int = 1 << 16
 ## Wind speed the 0-1 wind_strength maps onto, m/s
 const WIND_SPEED_MIN: float = 0.15
 const WIND_SPEED_MAX: float = 3.0
