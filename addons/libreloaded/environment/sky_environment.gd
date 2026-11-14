@@ -766,6 +766,7 @@ func get_shadow_atlas_size() -> int:
 
 func _apply_directional_light_settings(light: DirectionalLight3D, view: ShadowView) -> void:
     var cabin: bool = view == ShadowView.CABIN
+    light.layers = EnvironmentNode.SUN_RENDER_LAYER
     light.shadow_reverse_cull_face = bool(ProjectSettings.get_setting(REVERSE_CULL_FACE_SETTING))
     light.shadow_enabled = (
         bool(ProjectSettings.get_setting(SHADOW_CABIN_ENABLED_SETTING))
