@@ -98,6 +98,13 @@
 				The parts the instance's model data turns or shifts by a channel (the model format's [code]rotation_control[/code] and [code]translation_control[/code]), each [code]{part, source, time, default, easing}[/code]: what [ModelRenderingServer] moves to its channel's value over its [code]time[/code] [lb]s[rb] ([method instance_set_part_levels]). The base gives none.
 			</description>
 		</method>
+		<method name="instance_get_material_overlay" qualifiers="const">
+			<return type="Material" />
+			<param index="0" name="instance" type="RID" />
+			<description>
+				What is drawn over every part of the instance ([method instance_set_material_overlay]); [code]null[/code] for none.
+			</description>
+		</method>
 		<method name="instance_get_part_transform" qualifiers="const">
 			<return type="Transform3D" />
 			<param index="0" name="instance" type="RID" />
