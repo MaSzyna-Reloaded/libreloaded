@@ -30,9 +30,6 @@ const DAY_AUTO_EXPOSURE_MAX_SENSITIVITY:float = 1600.0
 const NIGHT_AUTO_EXPOSURE_SCALE:float = 0.1
 const NIGHT_AUTO_EXPOSURE_MIN_SENSITIVITY:float = 200.0
 const NIGHT_AUTO_EXPOSURE_MAX_SENSITIVITY:float = 3200.0
-## A sun softened by clouds as a sky backend does it [deg], and the shadow opacity they leave
-const CLOUDED_SUN_ANGULAR_DISTANCE:float = 5.0
-const CLOUDED_SHADOW_OPACITY:float = 0.6
 ## A summer noon and midnight at the EnvironmentNode's place [h]
 const NOON:float = 12.0
 const MIDNIGHT:float = 0.0
@@ -252,8 +249,6 @@ func test_the_shadow_settings_have_their_defaults_as_the_game_runs() -> void:
             SkyEnvironment.POSITIONAL_SHADOW_TEXTURE_QUALITY, "the positional shadow texture quality")
     assert_eq(ProjectSettings.property_get_revert(SkyEnvironment.SHADOW_SCENERY_MAX_DISTANCE_SETTING),
             SkyEnvironment.SHADOW_SCENERY_MAX_DISTANCE, "the sun's shadow distance")
-    assert_eq(ProjectSettings.property_get_revert(SkyEnvironment.SHADOW_CABIN_SPLIT_SETTINGS[0]),
-            SkyEnvironment.SHADOW_CABIN_SPLITS[0], "the cab light's first split")
 
 
 ## The omni and spot lights' shadows (a street lamp's) have a texture quality of their own: their
@@ -275,51 +270,17 @@ func test_the_positional_shadow_atlas_follows_its_own_texture_quality() -> void:
     ProjectSettings.set_setting(SkyEnvironment.SHADOW_TEXTURE_QUALITY_SETTING, sun_quality_before)
 
 
-## The shadow atlas is the shadow texture quality's map whether the sun has a cab light beside it or
-## not: Godot splits it evenly between them, and the cab light grows no atlas of its own. The cab
-## light is there in the cab view only: the exterior view hides the cab
-func test_the_shadow_atlas_is_the_texture_quality_s_map_beside_a_cab_light() -> void:
-    var improved_before:Variant = ProjectSettings.get_setting(SkyEnvironment.CABIN_SHADOWS_IMPROVED_SETTING)
+## The shadow atlas is the sun's map of the shadow texture quality
+func test_the_shadow_atlas_is_the_texture_quality_s_map() -> void:
     var quality_before:Variant = ProjectSettings.get_setting(SkyEnvironment.SHADOW_TEXTURE_QUALITY_SETTING)
     ProjectSettings.set_setting(SkyEnvironment.SHADOW_TEXTURE_QUALITY_SETTING, SkyEnvironment.ShadowTextureQuality.MEDIUM)
     var resolution:int = SkyEnvironment.SHADOW_TEXTURE_QUALITY_SIZES[SkyEnvironment.ShadowTextureQuality.MEDIUM]
-    _environment_node.cabin_view = true
-
-    ProjectSettings.set_setting(SkyEnvironment.CABIN_SHADOWS_IMPROVED_SETTING, true)
     await wait_idle_frames(APPLY_FRAMES)
-    assert_eq(_sky.get_shadow_atlas_size(), resolution, "the sun and its cab light sharing it")
+    assert_eq(_sky.get_shadow_atlas_size(), resolution, "the sun's map")
 
-    _environment_node.cabin_view = false
+    ProjectSettings.set_setting(SkyEnvironment.SHADOW_TEXTURE_QUALITY_SETTING, SkyEnvironment.ShadowTextureQuality.MAXIMUM)
     await wait_idle_frames(APPLY_FRAMES)
-    assert_eq(_sky.get_shadow_atlas_size(), resolution, "the sun alone in the exterior view")
+    assert_eq(_sky.get_shadow_atlas_size(),
+            SkyEnvironment.SHADOW_TEXTURE_QUALITY_SIZES[SkyEnvironment.ShadowTextureQuality.MAXIMUM], "the maximum's map")
 
-    _environment_node.cabin_view = true
-    ProjectSettings.set_setting(SkyEnvironment.CABIN_SHADOWS_IMPROVED_SETTING, false)
-    await wait_idle_frames(APPLY_FRAMES)
-    assert_eq(_sky.get_shadow_atlas_size(), resolution, "the sun alone")
-
-    ProjectSettings.set_setting(SkyEnvironment.CABIN_SHADOWS_IMPROVED_SETTING, improved_before)
     ProjectSettings.set_setting(SkyEnvironment.SHADOW_TEXTURE_QUALITY_SETTING, quality_before)
-
-
-## The cab light takes the shadow opacity the clouds leave on the sun, but not the sun's angular
-## size: a shadow softened by it on the cab's dense cascades cost the GPU 15 to 40 ms more
-func test_the_cab_light_takes_the_shadow_opacity_but_not_the_sun_s_size() -> void:
-    var improved_before:Variant = ProjectSettings.get_setting(SkyEnvironment.CABIN_SHADOWS_IMPROVED_SETTING)
-    ProjectSettings.set_setting(SkyEnvironment.CABIN_SHADOWS_IMPROVED_SETTING, true)
-    _environment_node.cabin_view = true
-    await wait_idle_frames(APPLY_FRAMES)
-    # the sky's WorldEnvironment is its internal child, the sun that one's child, the cab light the sun's
-    var sun:DirectionalLight3D = _sky.get_child(0, true).get_node_or_null(
-            NodePath(ProceduralSkyEnvironment.SUN_NAME)) as DirectionalLight3D
-    var cabin_light:DirectionalLight3D = sun.get_node_or_null(
-            NodePath(SkyEnvironment.CABIN_LIGHT_NAME)) as DirectionalLight3D
-    assert_not_null(cabin_light, "the sun has its cab light in the cab view")
-    if cabin_light:
-        sun.light_angular_distance = CLOUDED_SUN_ANGULAR_DISTANCE
-        sun.shadow_opacity = CLOUDED_SHADOW_OPACITY
-        await wait_idle_frames(APPLY_FRAMES)
-        assert_almost_eq(cabin_light.shadow_opacity, CLOUDED_SHADOW_OPACITY, 0.001, "the clouds' opacity")
-        assert_eq(cabin_light.light_angular_distance, 0.0, "not the sun's angular size")
-
-    ProjectSettings.set_setting(SkyEnvironment.CABIN_SHADOWS_IMPROVED_SETTING, improved_before)
