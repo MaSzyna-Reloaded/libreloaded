@@ -169,7 +169,14 @@ namespace godot {
         }
         const MeshInstance3D *mesh_instance = Object::cast_to<MeshInstance3D>(p_node);
         if (mesh_instance != nullptr && mesh_instance->get_mesh().is_valid()) {
-            p_instance.meshes.push_back(MeshPart{mesh_instance->get_mesh(), names, transforms});
+            p_instance.meshes.push_back(
+                    MeshPart{
+                            mesh_instance->get_mesh(), names, transforms, mesh_instance->get_visibility_range_begin(),
+                            mesh_instance->get_visibility_range_end(),
+                            mesh_instance->get_visibility_range_begin_margin(),
+                            mesh_instance->get_visibility_range_end_margin(),
+                            static_cast<RenderingServer::VisibilityRangeFadeMode>(
+                                    mesh_instance->get_visibility_range_fade_mode())});
         }
         for (int index = 0; index < p_node->get_child_count(); ++index) {
             _read_node(p_node->get_child(index), names, transforms, p_instance);
@@ -401,10 +408,10 @@ namespace godot {
         emit_signal(instance_freed_signal, p_instance);
     }
 
-    /// Optimized: a RenderingServer instance a mesh; as nodes: a scene made of the model under the
-    /// attached node. A dynamic instance moves: baked into SDFGI's distance field where a cascade
-    /// found it, it would shade itself black after it has moved on - it takes the GI without making
-    /// it (GeometryInstance3D::GI_MODE_DYNAMIC)
+    /// Optimized: a RenderingServer instance a mesh, drawn within its node's distances from the camera;
+    /// as nodes: a scene made of the model under the attached node. A dynamic instance moves: baked
+    /// into SDFGI's distance field where a cascade found it, it would shade itself black after it has
+    /// moved on - it takes the GI without making it (GeometryInstance3D::GI_MODE_DYNAMIC)
     void SceneModelRenderingBackend::instance_build(const RID &p_instance) {
         InstanceData *instance = instances.getptr(p_instance);
         ERR_FAIL_NULL(instance);
@@ -424,6 +431,11 @@ namespace godot {
                     rs->instance_geometry_set_flag(
                             render_instance, RenderingServer::INSTANCE_FLAG_USE_DYNAMIC_GI, true);
                 }
+                // drawn within its node's distances, as the nodes are: a level of detail of the model
+                rs->instance_geometry_set_visibility_range(
+                        render_instance, mesh.visibility_range_begin, mesh.visibility_range_end,
+                        mesh.visibility_range_begin_margin, mesh.visibility_range_end_margin,
+                        mesh.visibility_range_fade_mode);
                 instance->render_instances.push_back(render_instance);
             }
         } else {
