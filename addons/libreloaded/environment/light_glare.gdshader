@@ -1,13 +1,13 @@
 // The glare of a model's lit lamp seen against the dark - how an eye or a lens sees a bright point:
-// a soft core, a faint ring tinted at its rim and thin rays of diffraction, all of the lamp's colour,
+// a soft core and thin rays of diffraction, all of the lamp's colour,
 // drawn on a quad that faces the camera, added on top. Nothing of a texture: every part is a function
 // of the distance from the lamp's centre and of the angle round it.
 // - the lamp's level (glare_level, its channel's) scales it, a dimmed lamp a smaller star
 // - whole within the lamp's beam (cos_outer; -1 for a point), shrinking and fading out from its edge
 //   to none seen square to the lamp's axis, none behind it
-// - by day it fades away (reloaded_light_level, the environment's)
-// - the rays turn as the camera goes round the lamp, not on their own
-// - from afar it keeps min_screen_size of the screen's height, a bright point: its rays and ring fade
+// - the darker, the brighter, gone by day (reloaded_light_level, the environment's)
+// - the rays turn as the camera goes round the lamp, sideways and up, not on their own
+// - from afar it keeps min_screen_size of the screen's height, a bright point: its rays fade
 //   as it is held at that size, as a far lamp's are lost to the eye
 // - hidden by what stands between it and the camera: the scene's depth sampled at its centre and on a
 //   ring round it, the glare fading with the share of samples that see it
@@ -25,16 +25,15 @@ instance uniform float cos_outer = -1.0;
 // the quad's size [m] near the camera, and the least of the screen's height it keeps from afar
 uniform float glare_size = 1.6;
 uniform float min_screen_size = 0.03;
-// the light level from which the glare is gone, and the one up to which it is whole
+// the light level from which the glare is gone: it grows as the light falls below it, by as much
 uniform float day_light_level = 0.6;
-uniform float night_light_level = 0.15;
-uniform float intensity = 0.7;
+uniform float intensity = 0.8;
 // the rays: how many, how thin, how far they reach of the quad's half
 uniform int ray_count = 6;
 uniform float ray_width = 120.0;
 uniform float ray_length = 0.7;
-// how much the rays turn as the camera goes round the lamp [turns a radian]
-uniform float ray_turn = 0.35;
+// how much the rays turn as the camera goes round the lamp, sideways and up [rad a radian]
+uniform float ray_turn = 1.0;
 // the depth samples' ring [of the screen], and how far behind the lamp's centre a surface still
 // leaves it seen [m] - the lamp's own lens and housing
 uniform float occlusion_ring = 0.004;
@@ -58,11 +57,12 @@ void vertex() {
 	vec3 to_camera = normalize(-centre_view);
 	float facing = dot(axis, to_camera);
 	float beam = cos_outer <= -1.0 ? 1.0 : smoothstep(0.0, cos_outer, facing);
-	float night = 1.0 - smoothstep(night_light_level, day_light_level, reloaded_light_level);
+	float night = clamp(day_light_level - reloaded_light_level, 0.0, 1.0);
 	glare_strength = clamp(glare_level, 0.0, 2.0) * beam * night * intensity;
 	// the rays turn with the camera's way round the lamp
 	vec3 side = normalize(mat3(MODELVIEW_MATRIX) * vec3(1.0, 0.0, 0.0));
-	ray_angle = atan(dot(to_camera, side), dot(to_camera, axis)) * ray_turn;
+	vec3 up = normalize(mat3(MODELVIEW_MATRIX) * vec3(0.0, 1.0, 0.0));
+	ray_angle = (atan(dot(to_camera, side), facing) + atan(dot(to_camera, up), facing)) * ray_turn;
 
 	// as tall as the least share of the screen from afar: its height projected, of the screen's 2;
 	// smaller as it is dimmer off the beam, the whole star - not its core alone
@@ -100,10 +100,8 @@ void fragment() {
 	vec2 position = UV * 2.0 - 1.0;
 	float radius = length(position);
 	// a soft core, and a wider veil about it
-	float core = exp(-radius * radius * 50.0) * 0.7 + exp(-radius * 6.0) * 0.12;
-	// a faint ring, its rim tinted warmer outside and colder inside
-	float ring = exp(-pow((radius - 0.55) * 14.0, 2.0)) * 0.025;
-	vec3 ring_tint = mix(vec3(0.7, 0.85, 1.0), vec3(1.0, 0.85, 0.7), smoothstep(0.5, 0.6, radius));
+	// the veil gone well before the quad's edge, which would show as a disc's rim
+	float core = exp(-radius * radius * 50.0) * 0.7 + exp(-radius * radius * 14.0) * 0.1;
 	// thin rays, each of its own length
 	float rays = 0.0;
 	for (int index = 0; index < ray_count; index++) {
@@ -115,11 +113,10 @@ void fragment() {
 		rays += exp(-across * ray_width * (0.4 + along)) * (1.0 - smoothstep(0.0, length_of, along));
 	}
 	rays *= 0.25 * (1.0 - far);
-	ring *= 1.0 - far;
 	// the projected centre on the screen, to see whether anything hides it
 	vec4 centre_clip = PROJECTION_MATRIX * vec4(centre_view, 1.0);
 	vec2 centre_screen = centre_clip.xy / centre_clip.w * 0.5 + 0.5;
 	float visible = seen(centre_screen, vec2(occlusion_ring * VIEWPORT_SIZE.y / VIEWPORT_SIZE.x, occlusion_ring), INV_PROJECTION_MATRIX);
-	vec3 colour = light_color * (core + rays) + light_color * ring_tint * ring;
+	vec3 colour = light_color * (core + rays);
 	ALBEDO = colour * glare_strength * visible * (1.0 - smoothstep(0.85, 1.0, radius));
 }
