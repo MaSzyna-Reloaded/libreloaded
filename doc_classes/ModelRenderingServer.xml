@@ -37,6 +37,13 @@
 				Takes the backend [param name] away; its instances are forgotten with it.
 			</description>
 		</method>
+		<method name="glare_set_material">
+			<return type="void" />
+			<param index="0" name="material" type="Material" />
+			<description>
+				What a model's lit lamp - a light of the model format's [code]light_control[/code], but one of [code]light_glare[/code] false in its extras - is drawn with as its glare, handed by the world that owns the environment (an [EnvironmentNode] as it enters the tree); every backend takes it, one registered later as well, for the instances it builds from then on. A null [param material] draws no glare.
+			</description>
+		</method>
 		<method name="instance_attach_object_instance_id">
 			<return type="void" />
 			<param index="0" name="instance" type="RID" />
@@ -145,6 +152,14 @@
 			<description>
 				Registers a placement of the model of [param name] of the backend [param provider] (the default one for none) for streaming instead of building it right away. Nothing is loaded or built until [SceneryStreamingServer]'s camera comes within [param range_end] of the chunk the [param transform] falls into; the instance is cleared again when the camera leaves. [param range_end] of [code]0[/code] (a scenery node that declares no range) means the global draw distance.
 				Without a streaming camera a registered instance is never built. Free it with [method instance_free] like any other instance.
+			</description>
+		</method>
+		<method name="instance_set_channels">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="channels" type="Dictionary" />
+			<description>
+				Sets the values of the channels the instance's model drives its parts by, as its data binds them - a node of the glTF extras [code]rotation_control[/code] turned about its own axis by [code]source * scale + offset[/code] [lb]rad[rb], a coupling rod by [code]axle.&lt;n&gt;.angle[/code]; a light of [code]light_control[/code] at its own energy times the value, off at 0, and a lens of [code]light_id[/code] at the same level of emission - one of [code]light_state[/code] [code]"on"[/code] drawn only while its light is lit, of [code]"off"[/code] only while it is not -, a headlight by [code]headlight.&lt;end&gt;.&lt;side&gt;.level[/code], a red marker by [code]redmarker.&lt;end&gt;.&lt;side&gt;.level[/code], the passengers' compartments' lights by [code]interior.level[/code], each end's cab light by [code]cab.&lt;end&gt;.level[/code]: [code]{channel: value}[/code]. Kept across rebuilds; a channel of no value leaves its parts as their data's [code]default[/code] says. A part its data drives takes its pose of its channel alone: a pose [method instance_set_part_poses] sets for it is left out, so a part turned both by a role and by its data turns once. A backend of no driven parts does nothing.
 			</description>
 		</method>
 		<method name="instance_set_emission_energy">

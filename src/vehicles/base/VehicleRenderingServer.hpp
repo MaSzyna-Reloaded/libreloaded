@@ -120,6 +120,11 @@ namespace godot {
                     Vector<Part> wheels[3];
                     /* Every pose of the exterior, sent to it in one call */
                     Dictionary poses;
+                    /* The values of the channels the exterior's parts are driven by: its lights' and its
+                     * emitters' levels (VehicleServer.light_channel_get_levels(), emitter_...), its moving
+                     * parts' as the kind's
+                     * _pose_running_gear() poses them */
+                    Dictionary channels;
                     /* Born optimized: a scenery's vehicles built as node hierarchies (cars,
                      * interiors) filled the load; _update_detail() details the near ones */
                     bool detailed = false;
@@ -253,6 +258,8 @@ namespace godot {
             void _on_vehicle_placed(const RID &p_vehicle);
             void _on_vehicle_config_changed(const RID &p_vehicle);
             void _on_vehicle_freed(const RID &p_vehicle);
+            void _on_channel_level_changed(const RID &p_vehicle, const StringName &p_channel, double p_level);
+            void _send_channels(const Visual &p_visual);
             void _on_instance_built(const RID &p_instance);
 
         public:
@@ -316,6 +323,7 @@ namespace godot {
             void vehicle_set_models(const RID &p_vehicle, const RID &p_model, const RID &p_low_poly);
             /* The exterior model as ModelRenderingServer draws it */
             RID vehicle_get_model(const RID &p_vehicle) const;
+            Dictionary vehicle_get_channels(const RID &p_vehicle) const;
             /* The low-poly interior as ModelRenderingServer draws it; RID() of a vehicle of none */
             RID vehicle_get_low_poly_interior(const RID &p_vehicle) const;
             /* Whether the low-poly interior is drawn, as a tool showing the vehicle asks - while

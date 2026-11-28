@@ -2,6 +2,8 @@
 extends Node
 class_name EnvironmentNode
 
+## The glare a model's lit lamp is drawn with (ModelRenderingServer.glare_set_material())
+const LIGHT_GLARE_SHADER:Shader = preload("light_glare.gdshader")
 ## Wind speed the 0-1 wind_strength maps onto, m/s
 const WIND_SPEED_MIN: float = 0.15
 const WIND_SPEED_MAX: float = 3.0
@@ -207,8 +209,12 @@ func _ready() -> void:
 
 
 ## What the backends take of SimulationServer's environment they are handed now, and again
-## whenever the server announces a change
+## whenever the server announces a change; the models' backends the glare their lit lamps are
+## drawn with, the world's, while the environment is there
 func _enter_tree() -> void:
+    var glare:ShaderMaterial = ShaderMaterial.new()
+    glare.shader = LIGHT_GLARE_SHADER
+    ModelRenderingServer.glare_set_material(glare)
     # the time of day passes while the environment is there (SimulationServer's clock)
     if not Engine.is_editor_hint():
         SimulationServer.clock_hold()
@@ -218,6 +224,7 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
+    ModelRenderingServer.glare_set_material(null)
     if not Engine.is_editor_hint():
         SimulationServer.clock_release()
     ProjectSettings.settings_changed.disconnect(_on_project_settings_changed)

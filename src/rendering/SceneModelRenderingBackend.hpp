@@ -1,13 +1,16 @@
 #pragma once
 #include "rendering/ModelRenderingBackend.hpp"
+#include "rendering/SmokeSource.hpp"
 #include "utils/RIDHash.hpp"
 
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/packed_scene.hpp>
+#include <godot_cpp/classes/quad_mesh.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/shape3d.hpp>
 #include <godot_cpp/templates/hash_map.hpp>
+#include <godot_cpp/templates/hash_set.hpp>
 #include <godot_cpp/templates/vector.hpp>
 
 namespace godot {
@@ -48,11 +51,27 @@ namespace godot {
                     /* The box its node gives it in place of its mesh's own, none of no size: where its
                      * distance from the camera is measured from, its levels' one point */
                     AABB custom_aabb;
+                    /* The mesh it is drawn only while that one is hidden for being near (its node's
+                     * visibility_parent, Godot's HLOD), by its path from the root; none of none */
+                    StringName visibility_parent;
             };
 
             /* One collision shape of a model: the nodes from the scene's root down to its shape's node,
              * as a mesh's (MeshPart), so that it is posed as the meshes of its part are; the physics
              * layer of its body's role (ModelRenderingServer.BODY_LAYER_SETTING, .INTERIOR_...) */
+            /* An emitter of the model (the format's smoke_source): the nodes from the scene's root down
+             * to its node, as a mesh's (MeshPart), the particles it gives, the material it is drawn
+             * with - by its id, a library's (SmokeServer.smoke_material_set_sprite()) - and the
+             * channel its rate is times, of its level of none */
+            struct EmitterControl {
+                    Vector<StringName> path_names;
+                    Vector<Transform3D> path_transforms;
+                    Ref<SmokeSource> source;
+                    StringName material;
+                    StringName channel;
+                    double default_value = 1.0;
+            };
+
             struct ShapePart {
                     Ref<Shape3D> shape;
                     Vector<StringName> path_names;
@@ -60,8 +79,53 @@ namespace godot {
                     uint32_t layer = 0;
             };
 
+            /* A node turned by a channel's value, as its glTF extras' rotation_control says: about
+             * its own axis by the value times the scale plus the offset [rad], within the limits
+             * where it has them; the default for a channel of no value */
+            struct RotationControl {
+                    StringName part;
+                    StringName source;
+                    Vector3 axis;
+                    double scale = 1.0;
+                    double offset = 0.0;
+                    double default_value = 0.0;
+                    bool limited = false;
+                    double limit_min = 0.0;
+                    double limit_max = 0.0;
+            };
+
+            /* A light dimmed by a channel's value, as its glTF extras' light_control says: its own
+             * energy times the value - off at 0 - the default for a channel of no value; and a lens
+             * of a light (extras' light_id naming the light's node, its semantic_id or the light_id
+             * the light has too), its emission of the same channel */
+            struct LightControl {
+                    StringName part;
+                    StringName source;
+                    double default_value = 0.0;
+                    float energy = 0.0F;
+                    /* Its glare's: the nodes down to it (MeshPart's), its colour, the cosine of its
+                     * spot's edge (-1 of a point light) */
+                    Vector<StringName> path_names;
+                    Vector<Transform3D> path_transforms;
+                    Color color;
+                    float cos_outer = -1.0F;
+                    /* Whether it has a glare (its extras' light_glare, true of none) */
+                    bool glare = true;
+            };
+            /* Which state of its light a lens's mesh is (the model format's light_state): drawn always,
+             * dimmed by the light's level, or only while it is lit, or only while it is not */
+            enum LightState { LIGHT_STATE_ANY, LIGHT_STATE_ON, LIGHT_STATE_OFF };
+            struct LensControl {
+                    StringName part;
+                    StringName source;
+                    double default_value = 0.0;
+                    LightState state = LIGHT_STATE_ANY;
+            };
+
             struct InstanceData {
                     Ref<PackedScene> model;
+                    /* The change of its model it was read of (_model_follow()) */
+                    uint64_t model_version = 0;
                     Instancer instancer = ModelRenderingServer::INSTANCER_OPTIMIZED;
                     /// A dynamic instance moves: it takes the GI without being baked into it
                     InstanceKind instance_kind = ModelRenderingServer::INSTANCE_KIND_STATIC;
@@ -71,6 +135,28 @@ namespace godot {
                     bool visible = true;
                     ObjectID attached_id;
                     Dictionary part_poses;
+                    /* instance_set_channels(), the nodes of its model they turn (_read_model()), and
+                     * their poses of them (_pose_channels()), in place of part_poses' */
+                    Dictionary channels;
+                    Vector<RotationControl> rotation_controls;
+                    HashMap<StringName, Transform3D> channel_poses;
+                    /* The lights and the lenses the channels dim (_read_model()), and their levels of
+                     * them (_pose_channels()): a light's energy and a lens's emission times its level */
+                    Vector<LightControl> light_controls;
+                    Vector<LensControl> lens_controls;
+                    /* Its emitters (_read_model()), a SmokeServer emitter each once built, by their order */
+                    Vector<EmitterControl> emitter_controls;
+                    Vector<RID> emitters;
+                    HashMap<StringName, float> light_levels;
+                    HashMap<StringName, float> lens_levels;
+                    /* The lenses of a state of their light by their parts (_read_model()), drawn only
+                     * in that state (_is_part_visible()) */
+                    HashMap<StringName, LightState> lens_states;
+                    /* The lit lamps' glares, one a light of light_control: built optimized, a
+                     * RenderingServer instance each; built as nodes, a mesh under the light's node -
+                     * both by the lights' order */
+                    Vector<RID> glare_instances;
+                    Vector<ObjectID> glare_nodes;
                     HashMap<StringName, bool> part_visible;
                     HashMap<StringName, Ref<Material>> part_materials;
                     HashMap<StringName, float> part_emission;
@@ -96,6 +182,9 @@ namespace godot {
                     Vector<MeshPart> meshes;
                     HashMap<StringName, Transform3D> part_local_transforms;
                     HashMap<StringName, Transform3D> part_model_transforms;
+                    /// The parts the model hides itself (its KHR_node_visibility): hidden while
+                    /// instance_set_part_visible() tells nothing of them
+                    HashSet<StringName> part_model_hidden;
                     /// A part named by its name alone: the path of the one node of that name; an
                     /// empty path for a name more nodes have
                     HashMap<StringName, StringName> part_paths;
@@ -111,22 +200,35 @@ namespace godot {
             };
 
             RIDMap<InstanceData> instances;
+            /* glare_set_material(), and the quad every glare is drawn on */
+            Ref<Material> glare_material;
+            Ref<QuadMesh> glare_mesh;
             int stream_owner = -1;
+            /* How many times each model read was changed (its Resource changed signal), by its id: an
+             * instance of a model changed since it was read is read again as it is built */
+            HashMap<uint64_t, uint64_t> model_versions;
 
             static void _read_model(InstanceData &p_instance);
+            void _model_follow(InstanceData &p_instance);
+            void _on_model_changed(uint64_t p_model);
             static void _replace_materials(InstanceData &p_instance);
             static StringName _part_path(const InstanceData &p_instance, const StringName &p_part);
             static void _read_node(
                     const Node *p_node, const Vector<StringName> &p_names, const Vector<Transform3D> &p_transforms,
                     InstanceData &p_instance);
+            static bool _pose_channels(InstanceData &p_instance);
+            void _apply_emitters(const InstanceData &p_instance) const;
+            static Transform3D _get_part_pose(const InstanceData &p_instance, const StringName &p_part);
             static Transform3D _get_path_transform(
                     const InstanceData &p_instance, const Vector<StringName> &p_names,
                     const Vector<Transform3D> &p_transforms);
             Node3D *_get_root(const InstanceData &p_instance) const;
             static bool _is_path_visible(const InstanceData &p_instance, const Vector<StringName> &p_names);
+            static bool _is_part_visible(const InstanceData &p_instance, const StringName &p_part);
             Ref<Material>
             _get_surface_material(const InstanceData &p_instance, const MeshPart &p_mesh, int p_surface) const;
             void _apply(InstanceData &p_instance) const;
+            void _apply_poses(InstanceData &p_instance) const;
             void _clear(InstanceData &p_instance);
             void _stream_build(const RID &p_instance, const Variant &p_preloaded);
             void _stream_clear(const RID &p_instance);
@@ -165,6 +267,8 @@ namespace godot {
             bool instance_has_part(const RID &p_instance, const String &p_part) const override;
             Transform3D instance_get_part_transform(const RID &p_instance, const String &p_part) const override;
             void instance_set_part_poses(const RID &p_instance, const Dictionary &p_poses) override;
+            void instance_set_channels(const RID &p_instance, const Dictionary &p_channels) override;
+            void glare_set_material(const Ref<Material> &p_material) override;
             void instance_set_part_visible(const RID &p_instance, const String &p_part, bool p_visible) override;
             void instance_set_part_material_override(
                     const RID &p_instance, const String &p_part, const Ref<Material> &p_material) override;

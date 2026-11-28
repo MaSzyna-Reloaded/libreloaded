@@ -1,4 +1,5 @@
 #include "rendering/SceneModelRenderingBackend.hpp"
+#include "rendering/SmokeServer.hpp"
 #include "scenery/SceneryStreamingServer.hpp"
 #include "signalling/SignallingServer.hpp"
 
@@ -7,11 +8,13 @@
 #include <godot_cpp/classes/collision_shape3d.hpp>
 #include <godot_cpp/classes/geometry3d.hpp>
 #include <godot_cpp/classes/geometry_instance3d.hpp>
+#include <godot_cpp/classes/light3d.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/physics_server3d.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
+#include <godot_cpp/classes/spot_light3d.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/core/math.hpp>
 #include <godot_cpp/variant/callable_method_pointer.hpp>
@@ -19,6 +22,7 @@
 
 namespace godot {
     SceneModelRenderingBackend::SceneModelRenderingBackend() {
+        glare_mesh.instantiate();
         SceneryStreamingServer *streaming = SceneryStreamingServer::get_instance();
         ERR_FAIL_NULL(streaming);
         // the scenes are loaded as a placement is built, on the main thread: nothing is read ahead
@@ -47,14 +51,116 @@ namespace godot {
         return Variant();
     }
 
+    namespace {
+        /* The metadata a glTF material keeps its extras in (GLTFDocument), and the key of them that
+         * names its slot of replaceable textures - spelled as the models' format spells it */
+        const char *const EXTRAS_META = "extras";
+        /* The key of a node's extras naming its role, and the roles of a collision body's (the model
+         * format's `<object>.collision.body` and `.interior`) */
+        const char *const SEMANTIC_ID_KEY = "semantic_id";
+        const char *const BODY_ROLE_SUFFIX = ".collision.body";
+        const char *const INTERIOR_ROLE_SUFFIX = ".collision.interior";
+        const char *const REPLACEABLE_TEXTURE_KEY = "replacable_texture";
+        /* The key of a node's extras turning it by a channel, and the keys of what it gives (the
+         * model format's procedural motion) */
+        const char *const ROTATION_CONTROL_KEY = "rotation_control";
+        const char *const CONTROL_SOURCE_KEY = "source";
+        const char *const CONTROL_AXIS_KEY = "axis";
+        const char *const CONTROL_SCALE_KEY = "scale";
+        const char *const CONTROL_OFFSET_KEY = "offset";
+        const char *const CONTROL_DEFAULT_KEY = "default";
+        const char *const CONTROL_LIMITS_KEY = "limits";
+        /* The keys of a light's extras dimming it by a channel, and of a lens naming its light */
+        const char *const LIGHT_CONTROL_KEY = "light_control";
+        const char *const LIGHT_ID_KEY = "light_id";
+        /* The key of a light's extras saying whether it has a glare - a lamp's: true of none */
+        const char *const LIGHT_GLARE_KEY = "light_glare";
+        /* The key of a lens's extras naming the state of its light its mesh is, and its values */
+        const char *const LIGHT_STATE_KEY = "light_state";
+        const char *const LIGHT_STATE_LIT = "on";
+        const char *const LIGHT_STATE_UNLIT = "off";
+        /* The glare shader's instance uniforms: its lamp's colour, the cosine of its spot's edge and
+         * its level (light_glare.gdshader) */
+        const char *const GLARE_COLOR_PARAMETER = "light_color";
+        const char *const GLARE_COS_OUTER_PARAMETER = "cos_outer";
+        const char *const GLARE_LEVEL_PARAMETER = "glare_level";
+        /* An axis written as its three components, limits and a range as their two */
+        constexpr int64_t AXIS_COMPONENTS = 3;
+        constexpr int64_t LIMITS_BOUNDS = 2;
+        constexpr int64_t RANGE_VALUES = 2;
+        /* The keys of an emitter's extras (the format's smoke_source) */
+        const char *const SMOKE_SOURCE_KEY = "smoke_source";
+        const char *const SMOKE_RATE_KEY = "rate";
+        const char *const SMOKE_MAX_PARTICLES_KEY = "max_particles";
+        const char *const SMOKE_LIFETIME_KEY = "lifetime";
+        const char *const SMOKE_SPEED_KEY = "speed";
+        const char *const SMOKE_CONE_ANGLE_KEY = "cone_angle";
+        const char *const SMOKE_SIZE_KEY = "size";
+        const char *const SMOKE_GROWTH_KEY = "growth";
+        const char *const SMOKE_ACCELERATION_KEY = "acceleration";
+        const char *const SMOKE_DRAG_KEY = "drag";
+        const char *const SMOKE_INHERIT_VELOCITY_KEY = "inherit_velocity";
+        const char *const SMOKE_MATERIAL_KEY = "material";
+
+        /* The textures of a slot (ModelRenderingServer.instance_set_replaceable_textures()) */
+        const char *const BASE_COLOR_TEXTURE = "base_color";
+        const char *const ORM_TEXTURE = "orm";
+        const char *const NORMAL_TEXTURE = "normal";
+    } // namespace
+
+    /* The particles of an emitter as the format describes them (smoke_source): its rate, its
+     * particles' lifetime, speed, size and growth of their ranges, the cone they leave in (its
+     * half-angle [rad]), their acceleration, drag and the share of the emitter's velocity they take */
+    static Ref<SmokeSource> smoke_source_of(const Dictionary &p_smoke) {
+        Ref<SmokeSource> source;
+        source.instantiate();
+        const auto range = [&p_smoke](const char *p_key, double &p_r_min, double &p_r_max) {
+            const Array values = p_smoke.get(p_key, Array());
+            if (values.size() == RANGE_VALUES) {
+                p_r_min = values[0];
+                p_r_max = values[1];
+            }
+        };
+        double low = 0.0;
+        double high = 0.0;
+        source->set_spawn_rate(p_smoke.get(SMOKE_RATE_KEY, 0.0));
+        source->set_max_particles(p_smoke.get(SMOKE_MAX_PARTICLES_KEY, 0));
+        range(SMOKE_LIFETIME_KEY, low, high);
+        source->set_particle_lifetime_min(low);
+        source->set_particle_lifetime_max(high);
+        low = high = 0.0;
+        range(SMOKE_SPEED_KEY, low, high);
+        source->set_velocity_min(low);
+        source->set_velocity_max(high);
+        low = high = 0.0;
+        range(SMOKE_SIZE_KEY, low, high);
+        source->set_size_min(low);
+        source->set_size_max(high);
+        source->set_inclination_max(Math::rad_to_deg(static_cast<double>(p_smoke.get(SMOKE_CONE_ANGLE_KEY, 0.0))));
+        source->set_size_step(p_smoke.get(SMOKE_GROWTH_KEY, 0.0));
+        const Array acceleration = p_smoke.get(SMOKE_ACCELERATION_KEY, Array());
+        if (acceleration.size() == AXIS_COMPONENTS) {
+            source->set_acceleration(Vector3(acceleration[0], acceleration[1], acceleration[2]));
+        }
+        source->set_drag(p_smoke.get(SMOKE_DRAG_KEY, 0.0));
+        source->set_inherit_velocity(p_smoke.get(SMOKE_INHERIT_VELOCITY_KEY, 0.0));
+        return source;
+    }
+
     /// The model's nodes read off a scene made of it and freed at once: its meshes with the nodes
     /// above them, and every node's own transform by its path from the root; what was set of its
     /// parts before - a streamed placement's, read when built - by their paths from now on
     void SceneModelRenderingBackend::_read_model(InstanceData &p_instance) {
         p_instance.meshes.clear();
         p_instance.shapes.clear();
+        p_instance.rotation_controls.clear();
+        p_instance.light_controls.clear();
+        p_instance.lens_controls.clear();
+        p_instance.emitter_controls.clear();
+        p_instance.lens_states.clear();
         p_instance.part_local_transforms.clear();
         p_instance.part_model_transforms.clear();
+        p_instance.part_model_hidden.clear();
         p_instance.part_paths.clear();
         if (p_instance.model.is_null()) {
             return;
@@ -64,6 +170,47 @@ namespace godot {
         for (int index = 0; index < root->get_child_count(); ++index) {
             _read_node(root->get_child(index), Vector<StringName>(), Vector<Transform3D>(), p_instance);
         }
+        // a lens takes the channel of the light it names, read by now (_read_node() keeps the name) - a
+        // part of a channel of its own (its light_control) that channel, a light of the model or none
+        Vector<LensControl> lenses;
+        for (const LensControl &lens: p_instance.lens_controls) {
+            const Node *lens_node = root->get_node_or_null(NodePath(String(lens.part)));
+            const Dictionary own = lens_node != nullptr && lens_node->has_meta(EXTRAS_META)
+                                           ? Dictionary(lens_node->get_meta(EXTRAS_META))
+                                           : Dictionary();
+            const Variant own_control = own.get(LIGHT_CONTROL_KEY, Variant());
+            if (Object::cast_to<Light3D>(lens_node) == nullptr && own_control.get_type() == Variant::DICTIONARY &&
+                !String(Dictionary(own_control).get(CONTROL_SOURCE_KEY, String())).is_empty()) {
+                const Dictionary control = own_control;
+                lenses.push_back(
+                        LensControl{
+                                lens.part, String(control.get(CONTROL_SOURCE_KEY, String())),
+                                control.get(CONTROL_DEFAULT_KEY, 0.0), lens.state});
+                if (lens.state != LIGHT_STATE_ANY) {
+                    p_instance.lens_states[lens.part] = lens.state;
+                }
+                continue;
+            }
+            for (const LightControl &light: p_instance.light_controls) {
+                const Node *light_node = root->get_node_or_null(NodePath(String(light.part)));
+                if (light_node == nullptr) {
+                    continue;
+                }
+                const Dictionary extras = light_node->has_meta(EXTRAS_META)
+                                                  ? Dictionary(light_node->get_meta(EXTRAS_META))
+                                                  : Dictionary();
+                // the light its lens names: by its node's name, its semantic_id, or the light_id both share
+                const StringName semantic_id = String(extras.get(SEMANTIC_ID_KEY, String()));
+                const StringName light_id = String(extras.get(LIGHT_ID_KEY, String()));
+                if (lens.source == light_node->get_name() || lens.source == semantic_id || lens.source == light_id) {
+                    lenses.push_back(LensControl{lens.part, light.source, light.default_value, lens.state});
+                    if (lens.state != LIGHT_STATE_ANY) {
+                        p_instance.lens_states[lens.part] = lens.state;
+                    }
+                }
+            }
+        }
+        p_instance.lens_controls = lenses;
         memdelete(root);
         Dictionary poses;
         for (const Variant &part: p_instance.part_poses.keys()) {
@@ -86,27 +233,15 @@ namespace godot {
         }
         p_instance.part_emission = emission;
         _replace_materials(p_instance);
+        _pose_channels(p_instance);
     }
 
-    namespace {
-        /* The metadata a glTF material keeps its extras in (GLTFDocument), and the key of them that
-         * names its slot of replaceable textures - spelled as the models' format spells it */
-        const char *const EXTRAS_META = "extras";
-        /* The key of a node's extras naming its role, and the roles of a collision body's (the model
-         * format's `<object>.collision.body` and `.interior`) */
-        const char *const SEMANTIC_ID_KEY = "semantic_id";
-        const char *const BODY_ROLE_SUFFIX = ".collision.body";
-        const char *const INTERIOR_ROLE_SUFFIX = ".collision.interior";
-        const char *const REPLACEABLE_TEXTURE_KEY = "replacable_texture";
-        /* The textures of a slot (ModelRenderingServer.instance_set_replaceable_textures()) */
-        const char *const BASE_COLOR_TEXTURE = "base_color";
-        const char *const ORM_TEXTURE = "orm";
-        const char *const NORMAL_TEXTURE = "normal";
-    } // namespace
 
     /// Each material of the model's meshes of a slot the replaceable textures have, copied with the
-    /// slot's textures: the base colour; occlusion, roughness and metalness of one texture's red,
-    /// green and blue; the normal map - none while there are none
+    /// slot's textures: the base colour - its glow's too, of a material glowing of its base colour's
+    /// texture or of none (a lamp's glass, a lit interior of the livery's colours); occlusion,
+    /// roughness and metalness of one texture's red, green and blue; the normal map - none while
+    /// there are none
     void SceneModelRenderingBackend::_replace_materials(InstanceData &p_instance) {
         p_instance.replaced_materials.clear();
         if (p_instance.replaceable_textures.is_empty()) {
@@ -127,6 +262,11 @@ namespace godot {
                 Ref<BaseMaterial3D> replaced = own->duplicate();
                 const Ref<Texture2D> base_color = textures.get(BASE_COLOR_TEXTURE, Variant());
                 if (base_color.is_valid()) {
+                    const Ref<Texture2D> glow = own->get_texture(BaseMaterial3D::TEXTURE_EMISSION);
+                    if (own->get_feature(BaseMaterial3D::FEATURE_EMISSION) &&
+                        (glow.is_null() || glow == own->get_texture(BaseMaterial3D::TEXTURE_ALBEDO))) {
+                        replaced->set_texture(BaseMaterial3D::TEXTURE_EMISSION, base_color);
+                    }
                     replaced->set_texture(BaseMaterial3D::TEXTURE_ALBEDO, base_color);
                 }
                 const Ref<Texture2D> orm = textures.get(ORM_TEXTURE, Variant());
@@ -174,8 +314,78 @@ namespace godot {
             }
             p_instance.part_local_transforms[path] = spatial->get_transform();
             p_instance.part_model_transforms[path] = model_transform;
+            if (!spatial->is_visible()) {
+                p_instance.part_model_hidden.insert(path);
+            }
             // a name of more nodes names none of them
             p_instance.part_paths[name] = p_instance.part_paths.has(name) ? StringName() : path;
+            // a node turned by a channel (the model format's rotation_control): of a source and an axis
+            const Dictionary extras =
+                    p_node->has_meta(EXTRAS_META) ? Dictionary(p_node->get_meta(EXTRAS_META)) : Dictionary();
+            const Variant control_data = extras.get(ROTATION_CONTROL_KEY, Variant());
+            if (control_data.get_type() == Variant::DICTIONARY) {
+                const Dictionary control = control_data;
+                const Array axis = control.get(CONTROL_AXIS_KEY, Array());
+                const String source = control.get(CONTROL_SOURCE_KEY, String());
+                if (!source.is_empty() && axis.size() == AXIS_COMPONENTS) {
+                    RotationControl rotation;
+                    rotation.part = path;
+                    rotation.source = source;
+                    rotation.axis = Vector3(axis[0], axis[1], axis[2]).normalized();
+                    rotation.scale = control.get(CONTROL_SCALE_KEY, 1.0);
+                    rotation.offset = control.get(CONTROL_OFFSET_KEY, 0.0);
+                    rotation.default_value = control.get(CONTROL_DEFAULT_KEY, 0.0);
+                    const Array limits = control.get(CONTROL_LIMITS_KEY, Array());
+                    rotation.limited = limits.size() == LIMITS_BOUNDS;
+                    if (rotation.limited) {
+                        rotation.limit_min = limits[0];
+                        rotation.limit_max = limits[1];
+                    }
+                    p_instance.rotation_controls.push_back(rotation);
+                }
+            }
+            // a light dimmed by a channel, and a lens of a light (named here, its channel once all
+            // the lights are read)
+            const Light3D *light = Object::cast_to<Light3D>(p_node);
+            const Variant light_data = extras.get(LIGHT_CONTROL_KEY, Variant());
+            if (light != nullptr && light_data.get_type() == Variant::DICTIONARY) {
+                const Dictionary control = light_data;
+                const String source = control.get(CONTROL_SOURCE_KEY, String());
+                if (!source.is_empty()) {
+                    const SpotLight3D *spot = Object::cast_to<SpotLight3D>(p_node);
+                    p_instance.light_controls.push_back(
+                            LightControl{
+                                    path, source, control.get(CONTROL_DEFAULT_KEY, 0.0),
+                                    static_cast<float>(light->get_param(Light3D::PARAM_ENERGY)), names, transforms,
+                                    light->get_color(),
+                                    spot != nullptr
+                                            ? static_cast<float>(Math::cos(
+                                                      Math::deg_to_rad(spot->get_param(Light3D::PARAM_SPOT_ANGLE))))
+                                            : -1.0F,
+                                    extras.get(LIGHT_GLARE_KEY, true)});
+                }
+            }
+            // an emitter of particles (the format's smoke_source), of its channel or always on
+            const Variant smoke_data = extras.get(SMOKE_SOURCE_KEY, Variant());
+            if (smoke_data.get_type() == Variant::DICTIONARY) {
+                const Dictionary smoke = smoke_data;
+                p_instance.emitter_controls.push_back(
+                        EmitterControl{
+                                names, transforms, smoke_source_of(smoke),
+                                String(smoke.get(SMOKE_MATERIAL_KEY, String())),
+                                String(smoke.get(CONTROL_SOURCE_KEY, String())), smoke.get(CONTROL_DEFAULT_KEY, 1.0)});
+            }
+            const String light_id = extras.get(LIGHT_ID_KEY, String());
+            if (!light_id.is_empty()) {
+                const String state = extras.get(LIGHT_STATE_KEY, String());
+                LightState lens_state = LIGHT_STATE_ANY;
+                if (state == LIGHT_STATE_LIT) {
+                    lens_state = LIGHT_STATE_ON;
+                } else if (state == LIGHT_STATE_UNLIT) {
+                    lens_state = LIGHT_STATE_OFF;
+                }
+                p_instance.lens_controls.push_back(LensControl{path, light_id, 0.0, lens_state});
+            }
         }
         const MeshInstance3D *mesh_instance = Object::cast_to<MeshInstance3D>(p_node);
         if (mesh_instance != nullptr && mesh_instance->get_mesh().is_valid()) {
@@ -187,7 +397,12 @@ namespace godot {
                             mesh_instance->get_visibility_range_end_margin(),
                             static_cast<RenderingServer::VisibilityRangeFadeMode>(
                                     mesh_instance->get_visibility_range_fade_mode()),
-                            mesh_instance->get_custom_aabb()});
+                            mesh_instance->get_custom_aabb(),
+                            mesh_instance->get_visibility_parent().is_empty()
+                                    ? StringName()
+                                    : StringName(String(names[names.size() - 1])
+                                                         .path_join(String(mesh_instance->get_visibility_parent()))
+                                                         .simplify_path())});
         }
         // a collision shape of a body of a role: on its role's layer (the model format's collisions)
         const CollisionShape3D *shape = Object::cast_to<CollisionShape3D>(p_node);
@@ -212,6 +427,56 @@ namespace godot {
         }
     }
 
+    /// The nodes the channels turn posed of their values (instance_set_channels()), or of their
+    /// defaults - a turn reduced to a full one - and the lights and the lenses they dim at their
+    /// levels; whether a light's or a lens's level changed
+    bool SceneModelRenderingBackend::_pose_channels(InstanceData &p_instance) {
+        HashMap<StringName, float> light_levels;
+        for (const LightControl &control: p_instance.light_controls) {
+            light_levels[control.part] = static_cast<float>(
+                    MAX(0.0, static_cast<double>(p_instance.channels.get(control.source, control.default_value))));
+        }
+        HashMap<StringName, float> lens_levels;
+        for (const LensControl &control: p_instance.lens_controls) {
+            lens_levels[control.part] = static_cast<float>(
+                    MAX(0.0, static_cast<double>(p_instance.channels.get(control.source, control.default_value))));
+        }
+        bool lit_changed = light_levels.size() != p_instance.light_levels.size() ||
+                           lens_levels.size() != p_instance.lens_levels.size();
+        for (const KeyValue<StringName, float> &level: light_levels) {
+            const float *was = p_instance.light_levels.getptr(level.key);
+            lit_changed = lit_changed || was == nullptr || *was != level.value;
+        }
+        for (const KeyValue<StringName, float> &level: lens_levels) {
+            const float *was = p_instance.lens_levels.getptr(level.key);
+            lit_changed = lit_changed || was == nullptr || *was != level.value;
+        }
+        p_instance.light_levels = light_levels;
+        p_instance.lens_levels = lens_levels;
+        p_instance.channel_poses.clear();
+        for (const RotationControl &control: p_instance.rotation_controls) {
+            const double value = p_instance.channels.get(control.source, control.default_value);
+            double angle = (value * control.scale) + control.offset;
+            if (control.limited) {
+                angle = Math::clamp(angle, control.limit_min, control.limit_max);
+            }
+            p_instance.channel_poses[control.part] =
+                    Transform3D(Basis(control.axis, static_cast<real_t>(Math::fmod(angle, Math::TAU))));
+        }
+        return lit_changed;
+    }
+
+    /// A part's pose on top of its own transform: its channel's, the one writer of a part its data
+    /// drives - a pose set for it too (instance_set_part_poses()) is left out - else the one set
+    Transform3D SceneModelRenderingBackend::_get_part_pose(const InstanceData &p_instance, const StringName &p_part) {
+        const Transform3D *channel_pose = p_instance.channel_poses.getptr(p_part);
+        if (channel_pose != nullptr) {
+            return *channel_pose;
+        }
+        const Variant pose = p_instance.part_poses.get(p_part, Variant());
+        return pose.get_type() == Variant::TRANSFORM3D ? Transform3D(pose) : Transform3D();
+    }
+
     /// A mesh or a shape in the model's space by the nodes down to it, each posed on top of its own
     /// transform
     Transform3D SceneModelRenderingBackend::_get_path_transform(
@@ -219,23 +484,39 @@ namespace godot {
             const Vector<Transform3D> &p_transforms) {
         Transform3D transform;
         for (int64_t index = 0; index < p_names.size(); ++index) {
-            const Variant pose = p_instance.part_poses.get(p_names[index], Variant());
-            transform = transform * p_transforms[index] *
-                        (pose.get_type() == Variant::TRANSFORM3D ? Transform3D(pose) : Transform3D());
+            transform = transform * p_transforms[index] * _get_part_pose(p_instance, p_names[index]);
         }
         return transform;
     }
 
-    /// Whether no node down to a mesh or a shape is hidden (instance_set_part_visible())
+    /// Whether no node down to a mesh or a shape is hidden (_is_part_visible())
     bool
     SceneModelRenderingBackend::_is_path_visible(const InstanceData &p_instance, const Vector<StringName> &p_names) {
         for (const StringName &name: p_names) {
-            const bool *visible = p_instance.part_visible.getptr(name);
-            if (visible != nullptr && !*visible) {
+            if (!_is_part_visible(p_instance, name)) {
                 return false;
             }
         }
         return true;
+    }
+
+    /// Whether a part is drawn: as instance_set_part_visible() tells, else as the model has it -
+    /// the format's visible of its KHR_node_visibility applies until a channel changes it - and a
+    /// lens of a state of its light (light_state) only while its light is in that state
+    bool SceneModelRenderingBackend::_is_part_visible(const InstanceData &p_instance, const StringName &p_part) {
+        const bool *visible = p_instance.part_visible.getptr(p_part);
+        if (visible != nullptr) {
+            return *visible;
+        }
+        if (p_instance.part_model_hidden.has(p_part)) {
+            return false;
+        }
+        const LightState *state = p_instance.lens_states.getptr(p_part);
+        if (state == nullptr) {
+            return true;
+        }
+        const float *level = p_instance.lens_levels.getptr(p_part);
+        return (level != nullptr && *level > 0.0F) == (*state == LIGHT_STATE_ON);
     }
 
     /// What a surface of the mesh is drawn with instead of its own material: the override of the
@@ -258,11 +539,20 @@ namespace godot {
                 energy = *part_energy;
             }
         }
+        // a lens of a light dimmed by a channel: its own emission at the light's level, the one
+        // writer of it (a self-illumination set for it too is left out)
+        float lens_level = -1.0F;
+        for (const StringName &name: p_mesh.path_names) {
+            const float *level = p_instance.lens_levels.getptr(name);
+            if (level != nullptr) {
+                lens_level = *level;
+            }
+        }
         const Ref<Material> source = p_mesh.mesh->surface_get_material(p_surface);
         const Ref<Material> *replaced =
                 source.is_valid() ? p_instance.replaced_materials.getptr(source->get_rid()) : nullptr;
         Ref<Material> material = replaced != nullptr ? *replaced : Ref<Material>();
-        if (energy < 0.0F) {
+        if (energy < 0.0F && lens_level < 0.0F) {
             return material;
         }
         const Ref<BaseMaterial3D> own = material.is_valid() ? material : source;
@@ -270,7 +560,8 @@ namespace godot {
             return material;
         }
         Ref<BaseMaterial3D> lit = own->duplicate();
-        lit->set_emission_energy_multiplier(energy);
+        lit->set_emission_energy_multiplier(
+                lens_level >= 0.0F ? own->get_emission_energy_multiplier() * lens_level : energy);
         return lit;
     }
 
@@ -278,21 +569,85 @@ namespace godot {
         return Object::cast_to<Node3D>(ObjectDB::get_instance(p_instance.root_id));
     }
 
-    /// What is set on the instance onto what it draws
-    void SceneModelRenderingBackend::_apply(InstanceData &p_instance) const {
+    /// Where the instance's meshes, nodes and collision shapes stand, of their parts' poses
+    /* The emitters where their nodes are, drawn while the instance and their nodes are, at their
+     * channels' levels - of their level of none without a value */
+    void SceneModelRenderingBackend::_apply_emitters(const InstanceData &p_instance) const {
+        SmokeServer *smoke = SmokeServer::get_instance();
+        if (smoke == nullptr) {
+            return;
+        }
+        for (int index = 0; index < p_instance.emitters.size(); ++index) {
+            const EmitterControl &control = p_instance.emitter_controls[index];
+            const RID &emitter = p_instance.emitters[index];
+            smoke->smoke_set_transform(
+                    emitter, p_instance.transform *
+                                     _get_path_transform(p_instance, control.path_names, control.path_transforms));
+            smoke->smoke_set_visible(emitter, p_instance.visible && _is_path_visible(p_instance, control.path_names));
+            const double level =
+                    control.channel.is_empty()
+                            ? control.default_value
+                            : static_cast<double>(p_instance.channels.get(control.channel, control.default_value));
+            smoke->smoke_set_intensity(emitter, static_cast<float>(CLAMP(level, 0.0, 1.0)));
+        }
+    }
+
+    void SceneModelRenderingBackend::_apply_poses(InstanceData &p_instance) const {
         if (!p_instance.built) {
             return;
         }
-        // the collision shapes where the meshes of their parts are, posed; none of a part hidden
+        _apply_emitters(p_instance);
         PhysicsServer3D *ps = PhysicsServer3D::get_singleton();
         for (int index = 0; index < p_instance.bodies.size(); ++index) {
             const ShapePart &shape = p_instance.shapes[index];
             ps->body_set_state(
                     p_instance.bodies[index], PhysicsServer3D::BODY_STATE_TRANSFORM,
                     p_instance.transform * _get_path_transform(p_instance, shape.path_names, shape.path_transforms));
+        }
+        if (p_instance.instancer == ModelRenderingServer::INSTANCER_OPTIMIZED) {
+            RenderingServer *rs = RenderingServer::get_singleton();
+            for (int index = 0; index < p_instance.meshes.size(); ++index) {
+                const MeshPart &mesh = p_instance.meshes[index];
+                rs->instance_set_transform(
+                        p_instance.render_instances[index],
+                        p_instance.transform * _get_path_transform(p_instance, mesh.path_names, mesh.path_transforms));
+            }
+            for (int index = 0; index < p_instance.glare_instances.size(); ++index) {
+                const LightControl &control = p_instance.light_controls[index];
+                if (!p_instance.glare_instances[index].is_valid()) {
+                    continue;
+                }
+                rs->instance_set_transform(
+                        p_instance.glare_instances[index],
+                        p_instance.transform *
+                                _get_path_transform(p_instance, control.path_names, control.path_transforms));
+            }
+            return;
+        }
+        Node3D *root = _get_root(p_instance);
+        if (root == nullptr) {
+            return;
+        }
+        for (const KeyValue<StringName, Transform3D> &part: p_instance.part_local_transforms) {
+            Node3D *node = Object::cast_to<Node3D>(root->get_node_or_null(NodePath(String(part.key))));
+            if (node != nullptr) {
+                node->set_transform(part.value * _get_part_pose(p_instance, part.key));
+            }
+        }
+    }
+
+    /// What is set on the instance onto what it draws
+    void SceneModelRenderingBackend::_apply(InstanceData &p_instance) const {
+        if (!p_instance.built) {
+            return;
+        }
+        _apply_poses(p_instance);
+        // the collision shapes where the meshes of their parts are (_apply_poses()); none of a part hidden
+        PhysicsServer3D *ps = PhysicsServer3D::get_singleton();
+        for (int index = 0; index < p_instance.bodies.size(); ++index) {
             ps->body_set_shape_disabled(
                     p_instance.bodies[index], 0,
-                    !p_instance.visible || !_is_path_visible(p_instance, shape.path_names));
+                    !p_instance.visible || !_is_path_visible(p_instance, p_instance.shapes[index].path_names));
         }
         RenderingServer *rs = RenderingServer::get_singleton();
         if (p_instance.instancer == ModelRenderingServer::INSTANCER_OPTIMIZED) {
@@ -301,9 +656,6 @@ namespace godot {
                 const MeshPart &mesh = p_instance.meshes[index];
                 const RID render_instance = p_instance.render_instances[index];
                 rs->instance_set_scenario(render_instance, p_instance.scenario);
-                rs->instance_set_transform(
-                        render_instance,
-                        p_instance.transform * _get_path_transform(p_instance, mesh.path_names, mesh.path_transforms));
                 rs->instance_set_visible(
                         render_instance, p_instance.visible && _is_path_visible(p_instance, mesh.path_names));
                 rs->instance_set_layer_mask(render_instance, p_instance.layer_mask);
@@ -322,6 +674,21 @@ namespace godot {
                             render_instance, name, p_instance.shader_parameters[name]);
                 }
             }
+            // the glares of the lamps lit, at their levels
+            for (int index = 0; index < p_instance.glare_instances.size(); ++index) {
+                const LightControl &control = p_instance.light_controls[index];
+                const float *level = p_instance.light_levels.getptr(control.part);
+                const float lit = level != nullptr ? *level : 0.0F;
+                const RID glare = p_instance.glare_instances[index];
+                if (!glare.is_valid()) {
+                    continue;
+                }
+                rs->instance_set_scenario(glare, p_instance.scenario);
+                rs->instance_set_layer_mask(glare, p_instance.layer_mask);
+                rs->instance_set_visible(
+                        glare, p_instance.visible && lit > 0.0F && _is_path_visible(p_instance, control.path_names));
+                rs->instance_geometry_set_shader_parameter(glare, GLARE_LEVEL_PARAMETER, lit);
+            }
             return;
         }
         Node3D *root = _get_root(p_instance);
@@ -330,16 +697,45 @@ namespace godot {
         }
         root->set_transform(p_instance.node_transform);
         root->set_visible(p_instance.visible);
+        // the parts it governs the visibility of - hidden by the model, set shown or hidden, a lens of
+        // a state of its light - the others as whoever else shows them leaves them (a cab's controls)
         for (const KeyValue<StringName, Transform3D> &part: p_instance.part_local_transforms) {
+            if (!p_instance.part_visible.has(part.key) && !p_instance.part_model_hidden.has(part.key) &&
+                !p_instance.lens_states.has(part.key)) {
+                continue;
+            }
             Node3D *node = Object::cast_to<Node3D>(root->get_node_or_null(NodePath(String(part.key))));
             if (node == nullptr) {
                 continue;
             }
-            const Variant pose = p_instance.part_poses.get(part.key, Variant());
-            node->set_transform(
-                    part.value * (pose.get_type() == Variant::TRANSFORM3D ? Transform3D(pose) : Transform3D()));
-            const bool *visible = p_instance.part_visible.getptr(part.key);
-            node->set_visible(visible == nullptr || *visible);
+            node->set_visible(_is_part_visible(p_instance, part.key));
+        }
+        // the lights the channels dim, at their levels - off at 0; drawn optimized, a scene's
+        // lights are not drawn at all
+        for (const LightControl &control: p_instance.light_controls) {
+            Light3D *light = Object::cast_to<Light3D>(root->get_node_or_null(NodePath(String(control.part))));
+            const float *level = p_instance.light_levels.getptr(control.part);
+            if (light == nullptr || level == nullptr) {
+                continue;
+            }
+            light->set_param(Light3D::PARAM_ENERGY, control.energy * *level);
+            light->set_visible(_is_part_visible(p_instance, control.part) && *level > 0.0F);
+        }
+        // the glares of the lamps lit, at their levels
+        for (int index = 0; index < p_instance.glare_nodes.size(); ++index) {
+            MeshInstance3D *glare =
+                    Object::cast_to<MeshInstance3D>(ObjectDB::get_instance(p_instance.glare_nodes[index]));
+            if (glare == nullptr) {
+                continue;
+            }
+            const float *lit = p_instance.light_levels.getptr(p_instance.light_controls[index].part);
+            const float level = lit != nullptr ? *lit : 0.0F;
+            glare->set_visible(level > 0.0F);
+            // its lamp's colour and beam given as it stands in the tree, where its instance keeps them
+            glare->set_instance_shader_parameter(GLARE_COLOR_PARAMETER, p_instance.light_controls[index].color);
+            glare->set_instance_shader_parameter(GLARE_COS_OUTER_PARAMETER, p_instance.light_controls[index].cos_outer);
+            glare->set_instance_shader_parameter(GLARE_LEVEL_PARAMETER, level);
+            glare->set_layer_mask(p_instance.layer_mask);
         }
         for (const MeshPart &mesh: p_instance.meshes) {
             MeshInstance3D *mesh_instance = Object::cast_to<MeshInstance3D>(
@@ -365,12 +761,26 @@ namespace godot {
             rs->free_rid(render_instance);
         }
         p_instance.render_instances.clear();
+        for (const RID &glare: p_instance.glare_instances) {
+            if (glare.is_valid()) {
+                rs->free_rid(glare);
+            }
+        }
+        p_instance.glare_instances.clear();
+        // a glare built as a node goes with the scene's root, freed here too
+        p_instance.glare_nodes.clear();
         p_instance.drawn_materials.clear();
         PhysicsServer3D *ps = PhysicsServer3D::get_singleton();
         for (const RID &body: p_instance.bodies) {
             ps->free_rid(body);
         }
         p_instance.bodies.clear();
+        if (SmokeServer *smoke = SmokeServer::get_instance(); smoke != nullptr) {
+            for (const RID &emitter: p_instance.emitters) {
+                smoke->smoke_free(emitter);
+            }
+        }
+        p_instance.emitters.clear();
         Node3D *root = _get_root(p_instance);
         if (root != nullptr) {
             root->queue_free();
@@ -389,8 +799,28 @@ namespace godot {
         instance.instancer = p_instancer;
         instance.instance_kind = p_instance_kind;
         _read_model(instance);
+        _model_follow(instance);
         emit_signal(instance_created_signal, rid);
         return rid;
+    }
+
+    /// The changes of an instance's model followed from now on - its changed signal, connected once a
+    /// model - the instance marked read of the model as it is now
+    void SceneModelRenderingBackend::_model_follow(InstanceData &p_instance) {
+        if (p_instance.model.is_null()) {
+            return;
+        }
+        const uint64_t model = p_instance.model->get_instance_id();
+        if (!model_versions.has(model)) {
+            model_versions[model] = 0;
+            p_instance.model->connect(
+                    "changed", callable_mp(this, &SceneModelRenderingBackend::_on_model_changed).bind(model));
+        }
+        p_instance.model_version = model_versions[model];
+    }
+
+    void SceneModelRenderingBackend::_on_model_changed(const uint64_t p_model) {
+        model_versions[p_model] += 1;
     }
 
     /// Nothing is loaded until the camera comes within p_range_end of it (SceneryStreamingServer);
@@ -418,6 +848,7 @@ namespace godot {
         if (instance->model.is_null()) {
             instance->model = model_load(instance->model_path);
             _read_model(*instance);
+            _model_follow(*instance);
         }
         instance_build(p_instance);
     }
@@ -472,6 +903,12 @@ namespace godot {
         if (instance->model.is_null()) {
             return;
         }
+        // its model changed since it was read - its scene packed anew - read again as it is now
+        const uint64_t *version = model_versions.getptr(instance->model->get_instance_id());
+        if (version != nullptr && *version != instance->model_version) {
+            _read_model(*instance);
+            instance->model_version = *version;
+        }
         const bool dynamic = instance->instance_kind == ModelRenderingServer::INSTANCE_KIND_DYNAMIC;
         if (instance->instancer == ModelRenderingServer::INSTANCER_OPTIMIZED) {
             RenderingServer *rs = RenderingServer::get_singleton();
@@ -493,6 +930,18 @@ namespace godot {
                     rs->instance_set_custom_aabb(render_instance, mesh.custom_aabb);
                 }
                 instance->render_instances.push_back(render_instance);
+            }
+            // each mesh drawn while the one it depends on is hidden for being near, as its node is
+            for (int index = 0; index < instance->meshes.size(); ++index) {
+                const StringName &parent = instance->meshes[index].visibility_parent;
+                for (int other = 0; !parent.is_empty() && other < instance->meshes.size(); ++other) {
+                    const Vector<StringName> &names = instance->meshes[other].path_names;
+                    if (names[names.size() - 1] == parent) {
+                        rs->instance_set_visibility_parent(
+                                instance->render_instances[index], instance->render_instances[other]);
+                        break;
+                    }
+                }
             }
         } else {
             Node3D *attached = Object::cast_to<Node3D>(ObjectDB::get_instance(instance->attached_id));
@@ -516,6 +965,47 @@ namespace godot {
             attached->add_child(root);
             instance->root_id = root->get_instance_id();
         }
+        // a glare a lamp, drawn while it is lit (_apply()); none without its material
+        if (glare_material.is_valid()) {
+            RenderingServer *rs = RenderingServer::get_singleton();
+            Node3D *root = _get_root(*instance);
+            for (const LightControl &control: instance->light_controls) {
+                // a light of no glare keeps its place of none: the glares by the lights' own order
+                if (!control.glare) {
+                    if (instance->instancer == ModelRenderingServer::INSTANCER_OPTIMIZED) {
+                        instance->glare_instances.push_back(RID());
+                    } else {
+                        instance->glare_nodes.push_back(ObjectID());
+                    }
+                    continue;
+                }
+                if (instance->instancer == ModelRenderingServer::INSTANCER_OPTIMIZED) {
+                    const RID glare = rs->instance_create();
+                    rs->instance_set_base(glare, glare_mesh->get_rid());
+                    rs->instance_geometry_set_material_override(glare, glare_material->get_rid());
+                    rs->instance_geometry_set_cast_shadows_setting(glare, RenderingServer::SHADOW_CASTING_SETTING_OFF);
+                    rs->instance_geometry_set_shader_parameter(glare, GLARE_COLOR_PARAMETER, control.color);
+                    rs->instance_geometry_set_shader_parameter(glare, GLARE_COS_OUTER_PARAMETER, control.cos_outer);
+                    instance->glare_instances.push_back(glare);
+                    continue;
+                }
+                Node3D *light =
+                        root != nullptr
+                                ? Object::cast_to<Node3D>(root->get_node_or_null(NodePath(String(control.part))))
+                                : nullptr;
+                if (light == nullptr) {
+                    // a place kept: the glares by the lights' own order
+                    instance->glare_nodes.push_back(ObjectID());
+                    continue;
+                }
+                MeshInstance3D *glare = memnew(MeshInstance3D);
+                glare->set_mesh(glare_mesh);
+                glare->set_material_override(glare_material);
+                glare->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
+                light->add_child(glare, false, Node::INTERNAL_MODE_BACK);
+                instance->glare_nodes.push_back(ObjectID(glare->get_instance_id()));
+            }
+        }
         PhysicsServer3D *ps = PhysicsServer3D::get_singleton();
         for (const ShapePart &shape: instance->shapes) {
             const RID body = ps->body_create();
@@ -525,6 +1015,16 @@ namespace godot {
             ps->body_set_collision_mask(body, 0);
             ps->body_set_space(body, instance->space);
             instance->bodies.push_back(body);
+        }
+        // its emitters, of the particles of the SmokeServer, standing in the instance's scenario
+        if (SmokeServer *smoke = SmokeServer::get_instance(); smoke != nullptr) {
+            for (const EmitterControl &control: instance->emitter_controls) {
+                const RID emitter = smoke->smoke_create(dynamic ? SmokeServer::KIND_DYNAMIC : SmokeServer::KIND_STATIC);
+                smoke->smoke_set_source(emitter, control.source);
+                smoke->smoke_set_sprite(emitter, smoke->smoke_material_get_sprite(control.material));
+                smoke->smoke_set_scenario(emitter, instance->scenario);
+                instance->emitters.push_back(emitter);
+            }
         }
         instance->built = true;
         _apply(*instance);
@@ -646,6 +1146,22 @@ namespace godot {
             }
         }
         _apply(*instance);
+    }
+
+    void SceneModelRenderingBackend::glare_set_material(const Ref<Material> &p_material) {
+        glare_material = p_material;
+    }
+
+    void SceneModelRenderingBackend::instance_set_channels(const RID &p_instance, const Dictionary &p_channels) {
+        InstanceData *instance = instances.getptr(p_instance);
+        ERR_FAIL_NULL(instance);
+        instance->channels = p_channels.duplicate();
+        // a light or a lens of another level redrawn whole - its materials - else only moved
+        if (_pose_channels(*instance)) {
+            _apply(*instance);
+        } else {
+            _apply_poses(*instance);
+        }
     }
 
     void SceneModelRenderingBackend::instance_set_part_visible(

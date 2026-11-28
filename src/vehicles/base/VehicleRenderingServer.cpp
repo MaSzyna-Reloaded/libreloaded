@@ -45,6 +45,12 @@ namespace godot {
             vehicle_server->connect(
                     VehicleServer::vehicle_config_changed_signal,
                     callable_mp(this, &VehicleRenderingServer::_on_vehicle_config_changed));
+            vehicle_server->connect(
+                    VehicleServer::light_channel_level_changed_signal,
+                    callable_mp(this, &VehicleRenderingServer::_on_channel_level_changed));
+            vehicle_server->connect(
+                    VehicleServer::emitter_channel_level_changed_signal,
+                    callable_mp(this, &VehicleRenderingServer::_on_channel_level_changed));
         }
         if (ModelRenderingServer *models = ModelRenderingServer::get_instance(); models != nullptr) {
             models->connect(
@@ -284,6 +290,8 @@ namespace godot {
                 D_METHOD("vehicle_set_models", "vehicle", "model", "low_poly"),
                 &VehicleRenderingServer::vehicle_set_models);
         ClassDB::bind_method(D_METHOD("vehicle_get_model", "vehicle"), &VehicleRenderingServer::vehicle_get_model);
+        ClassDB::bind_method(
+                D_METHOD("vehicle_get_channels", "vehicle"), &VehicleRenderingServer::vehicle_get_channels);
         ClassDB::bind_method(
                 D_METHOD("vehicle_get_low_poly_interior", "vehicle"),
                 &VehicleRenderingServer::vehicle_get_low_poly_interior);
@@ -583,6 +591,14 @@ namespace godot {
         return visual->model;
     }
 
+    /// The values of the channels its models' parts are driven by, as its kind's renderer gives them
+    /// while it is drawn in detail: a copy
+    Dictionary VehicleRenderingServer::vehicle_get_channels(const RID &p_vehicle) const {
+        const Visual *visual = vehicles.getptr(p_vehicle);
+        ERR_FAIL_NULL_V(visual, Dictionary());
+        return visual->channels.duplicate();
+    }
+
     RID VehicleRenderingServer::vehicle_get_low_poly_interior(const RID &p_vehicle) const {
         const Visual *visual = vehicles.getptr(p_vehicle);
         ERR_FAIL_NULL_V(visual, RID());
@@ -781,6 +797,14 @@ namespace godot {
         ModelRenderingServer *models = ModelRenderingServer::get_instance();
         const Ref<VehicleAppearance> &appearance = p_visual.appearance;
         p_visual.poses.clear();
+        // its lights as they shine now, the moving parts' channels added as they are posed
+        const VehicleServer *vehicle_server = VehicleServer::get_instance();
+        p_visual.channels =
+                vehicle_server != nullptr ? vehicle_server->light_channel_get_levels(p_vehicle) : Dictionary();
+        if (vehicle_server != nullptr) {
+            p_visual.channels.merge(vehicle_server->emitter_channel_get_levels(p_vehicle));
+        }
+        _send_channels(p_visual);
         if (appearance.is_null() || models == nullptr || !p_visual.model.is_valid()) {
             _vehicle_parts_bound(p_vehicle);
             return;
@@ -854,9 +878,40 @@ namespace godot {
         }
     }
 
+    /* The model's parts and the low-poly interior's lights and lenses driven by the vehicle's
+     * channels as they stand */
+    void VehicleRenderingServer::_send_channels(const Visual &p_visual) {
+        ModelRenderingServer *models = ModelRenderingServer::get_instance();
+        if (models == nullptr || !p_visual.model.is_valid() || p_visual.channels.is_empty()) {
+            return;
+        }
+        models->instance_set_channels(p_visual.model, p_visual.channels);
+        if (p_visual.low_poly.is_valid()) {
+            models->instance_set_channels(p_visual.low_poly, p_visual.channels);
+        }
+    }
+
+    /* A light of the vehicle shining or an emitter emitting at another level
+     * (VehicleServer.light_channel_level_changed, emitter_channel_level_changed): its models drawn so
+     * at once, whether drawn in detail or not */
+    void VehicleRenderingServer::_on_channel_level_changed(
+            const RID &p_vehicle, const StringName &p_channel, const double p_level) {
+        Visual *visual = _get_visual(p_vehicle);
+        if (visual == nullptr) {
+            return;
+        }
+        visual->channels[p_channel] = p_level;
+        _send_channels(*visual);
+    }
+
     void VehicleRenderingServer::_send_poses(Visual &p_visual) {
         ModelRenderingServer *models = ModelRenderingServer::get_instance();
-        if (models != nullptr && p_visual.model.is_valid() && !p_visual.poses.is_empty()) {
+        if (models == nullptr || !p_visual.model.is_valid()) {
+            return;
+        }
+        // the wheels' channels turned with the poses
+        _send_channels(p_visual);
+        if (!p_visual.poses.is_empty()) {
             models->instance_set_part_poses(p_visual.model, p_visual.poses);
         }
     }

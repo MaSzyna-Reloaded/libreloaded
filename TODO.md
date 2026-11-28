@@ -493,6 +493,17 @@ and a catalog `state_light`. The lamps also light without low voltage - TGauge g
 
 ## Rendering
 
+* **A model's parts driven by channels: only `rotation_control`, `light_control` and `light_id`
+  (#128).** `SceneModelRenderingBackend` turns the nodes of the glTF extras' `rotation_control` and
+  dims the lights of `light_control` and their lenses of `light_id` by
+  `ModelRenderingServer.instance_set_channels()`: `RailVehicleRenderingServer` gives
+  `axle.<n>.angle`, and the lights' channels (`headlight.<end>.<side>.level`,
+  `redmarker.<end>.<side>.level`, `interior.level`, `cab.<end>.level`) come from
+  `VehicleServer.light_channel_set_level()` as the backend and the cab set them. A scene's lights are
+  not drawn optimized. Not yet: `visibility_control`, `translation_control` (suspension, buffers),
+  the other channels of the model format (`bogie.<n>.yaw`, `door.<side>.<n>.open_fraction` with the
+  clips of `playback`, #126).
+
 * **GPU 22 ms of a 33 ms frame** (RX 580, 3607 draw calls) - measure on `make compile-profiling`
   and split by pass before any hypothesis.
 * **Mirror reflections (`PlanarMirror3D`) are smeared** (Impuls 36WEa, `td_impuls`). Not

@@ -9,6 +9,13 @@
 	<tutorials>
 	</tutorials>
 	<methods>
+		<method name="glare_set_material">
+			<return type="void" />
+			<param index="0" name="material" type="Material" />
+			<description>
+				What [method ModelRenderingServer.glare_set_material] hands the backend: the material a lit lamp's glare is drawn with, for the instances built from then on. The base does nothing - a backend of no lamps of its models' own leaves it so.
+			</description>
+		</method>
 		<method name="instance_attach_object_instance_id">
 			<return type="void" />
 			<param index="0" name="instance" type="RID" />
@@ -107,6 +114,14 @@
 			<description>
 				Registers a placement of the model of [param name] for streaming instead of building it right away. Nothing is loaded or built until [SceneryStreamingServer]'s camera comes within [param range_end] of the chunk the [param transform] falls into; the instance is cleared again when the camera leaves. [param range_end] of [code]0[/code] (a scenery node that declares no range) means the global draw distance.
 				Without a streaming camera a registered instance is never built. The backend emits [signal instance_created] for it. Free it with [method instance_free] like any other instance.
+			</description>
+		</method>
+		<method name="instance_set_channels">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="channels" type="Dictionary" />
+			<description>
+				What [method ModelRenderingServer.instance_set_channels] asks of the backend: the values of the channels the model's parts are driven by, [code]{channel: value}[/code], kept across rebuilds. The base does nothing - a backend of no driven parts leaves it so.
 			</description>
 		</method>
 		<method name="instance_set_emission_energy">

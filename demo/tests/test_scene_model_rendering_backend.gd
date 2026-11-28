@@ -328,3 +328,313 @@ func test_a_model_in_no_space_collides_with_nothing() -> void:
     ModelRenderingServer.instance_set_space(instance, space)
     await wait_physics_frames(2)
     assert_false(_ray_hit(space, Vector3.ZERO, body_layer).is_empty(), "in the space once set")
+
+
+## A model's nodes turned by channels (the model format's rotation_control): a crank by an axle's
+## angle, the coupling rod on its pin turned back by the same angle, so it keeps level as its pin
+## goes round; a lever of no channel's value at its default, within its limits
+const RODS_MODEL:String = "res://tests/fixtures/scene_model_rods.tscn"
+const CRANK_ORIGIN:Vector3 = Vector3(0.0, 0.5, 0.0)
+const CRANK_PIN:Vector3 = Vector3(0.0, 0.0, 0.25)
+const AXLE_CHANNEL:String = "axle.1.angle"
+const LEVER_LIMIT:float = 0.25
+const ROD_HALF_LENGTH:float = 1.0
+const QUARTER_TURNS:int = 4
+
+
+func _rods_instance(instancer:ModelRenderingServer.Instancer) -> RID:
+    var model:Resource = ModelRenderingServer.model_load(BACKEND, RODS_MODEL)
+    _instance = ModelRenderingServer.instance_create(BACKEND, model, instancer,
+            ModelRenderingServer.INSTANCE_KIND_DYNAMIC)
+    return _instance
+
+
+func test_a_coupling_rod_keeps_level_on_its_crank_pin() -> void:
+    var attached:Node3D = Node3D.new()
+    add_child_autofree(attached)
+    var instance:RID = _rods_instance(ModelRenderingServer.INSTANCER_NODES)
+    ModelRenderingServer.instance_attach_object_instance_id(instance, attached.get_instance_id())
+    ModelRenderingServer.instance_build(instance)
+    var rod:Node3D = attached.find_child("Rod", true, false) as Node3D
+
+    for quarter:int in QUARTER_TURNS:
+        var angle:float = quarter * PI / 2.0
+        ModelRenderingServer.instance_set_channels(instance, {AXLE_CHANNEL: angle})
+        var pin:Vector3 = CRANK_ORIGIN + Basis(Vector3.RIGHT, angle) * CRANK_PIN
+        assert_true(rod.global_transform.origin.is_equal_approx(pin), "the rod on the pin at %d deg" % (quarter * 90))
+        assert_true(rod.global_transform.basis.is_equal_approx(Basis()), "the rod level at %d deg" % (quarter * 90))
+
+
+func test_a_part_of_no_channels_value_stands_at_its_default_within_its_limits() -> void:
+    var attached:Node3D = Node3D.new()
+    add_child_autofree(attached)
+    var instance:RID = _rods_instance(ModelRenderingServer.INSTANCER_NODES)
+    ModelRenderingServer.instance_attach_object_instance_id(instance, attached.get_instance_id())
+    ModelRenderingServer.instance_build(instance)
+
+    var lever:Node3D = attached.find_child("Lever", true, false) as Node3D
+    assert_true(lever.transform.basis.is_equal_approx(Basis(Vector3.UP, LEVER_LIMIT)), "the default clamped to the limit")
+
+
+func test_channels_set_before_the_build_pose_the_meshes_drawn_optimized() -> void:
+    var instance:RID = _rods_instance(ModelRenderingServer.INSTANCER_OPTIMIZED)
+    ModelRenderingServer.instance_set_channels(instance, {AXLE_CHANNEL: PI})
+    ModelRenderingServer.instance_build(instance)
+
+    # the rod half a turn round: its pin under the crank, the rod still along Z
+    var pin:Vector3 = CRANK_ORIGIN + Basis(Vector3.RIGHT, PI) * CRANK_PIN
+    var hit:Dictionary = ModelRenderingServer.instance_intersect_segment(
+            instance, pin + Vector3(0.0, 0.0, 2.0 * ROD_HALF_LENGTH), pin - Vector3(0.0, 0.0, 2.0 * ROD_HALF_LENGTH))
+    assert_almost_eq(float(hit.get("distance", -1.0)), ROD_HALF_LENGTH, 0.001, "the rod's end where the pin took it")
+
+
+func test_a_part_driven_by_its_data_turns_by_its_channel_alone() -> void:
+    var attached:Node3D = Node3D.new()
+    add_child_autofree(attached)
+    var instance:RID = _rods_instance(ModelRenderingServer.INSTANCER_NODES)
+    ModelRenderingServer.instance_attach_object_instance_id(instance, attached.get_instance_id())
+    ModelRenderingServer.instance_build(instance)
+    var crank:Node3D = attached.find_child("Crank", true, false) as Node3D
+
+    # the crank posed as a wheel too, by the same angle: turned once, as the rod on it
+    ModelRenderingServer.instance_set_part_poses(instance, {"Crank": Transform3D(Basis(Vector3.RIGHT, PI / 2.0))})
+    ModelRenderingServer.instance_set_channels(instance, {AXLE_CHANNEL: PI / 2.0})
+    assert_true(crank.transform.basis.is_equal_approx(Basis(Vector3.RIGHT, PI / 2.0)), "a quarter turn, not a half")
+
+
+## A model's headlight dimmed by its channel (the model format's light_control): off of no value, at
+## its own energy times the level, and its lens (light_id) lit at the same level
+const LIGHTS_MODEL:String = "res://tests/fixtures/scene_model_lights.tscn"
+const HEADLIGHT_CHANNEL:String = "headlight.front.left.level"
+const HEADLIGHT_ENERGY:float = 8.0
+const LENS_EMISSION:float = 4.0
+const DIMMED:float = 0.5
+const INTERIOR_CHANNEL:String = "interior.level"
+
+
+func test_a_headlight_and_its_lens_shine_at_the_level_of_their_channel() -> void:
+    var attached:Node3D = Node3D.new()
+    add_child_autofree(attached)
+    var model:Resource = ModelRenderingServer.model_load(BACKEND, LIGHTS_MODEL)
+    _instance = ModelRenderingServer.instance_create(BACKEND, model, ModelRenderingServer.INSTANCER_NODES,
+            ModelRenderingServer.INSTANCE_KIND_DYNAMIC)
+    ModelRenderingServer.instance_attach_object_instance_id(_instance, attached.get_instance_id())
+    ModelRenderingServer.instance_build(_instance)
+    var light:SpotLight3D = attached.find_child("Headlight", true, false) as SpotLight3D
+    var lens:MeshInstance3D = attached.find_child("Lens", true, false) as MeshInstance3D
+    var lens_emission:Callable = func() -> float:
+        var drawn:BaseMaterial3D = lens.get_surface_override_material(0) as BaseMaterial3D
+        return drawn.emission_energy_multiplier if drawn else -1.0
+
+    assert_false(light.visible, "off of no value: its default")
+    assert_almost_eq(lens_emission.call(), 0.0, 0.001, "the lens dark")
+
+    ModelRenderingServer.instance_set_channels(_instance, {HEADLIGHT_CHANNEL: DIMMED})
+    assert_true(light.visible)
+    assert_almost_eq(light.light_energy, HEADLIGHT_ENERGY * DIMMED, 0.001, "its energy times the level")
+    assert_almost_eq(lens_emission.call(), LENS_EMISSION * DIMMED, 0.001, "the lens at the same level")
+
+    ModelRenderingServer.instance_set_channels(_instance, {HEADLIGHT_CHANNEL: 0.0})
+    assert_false(light.visible, "off at 0")
+
+
+## A part glowing of a channel of its own (its light_control beside its light_id), of no light of the
+## model: lit at its channel's level as a light's lens is, dark of no value
+func test_a_part_of_a_channel_of_its_own_glows_at_its_level() -> void:
+    var root:Node3D = Node3D.new()
+    root.name = "Coach"
+    var glass:MeshInstance3D = MeshInstance3D.new()
+    glass.name = "Glass"
+    glass.mesh = BoxMesh.new()
+    var material:StandardMaterial3D = StandardMaterial3D.new()
+    material.emission_enabled = true
+    material.emission_energy_multiplier = LENS_EMISSION
+    glass.mesh.surface_set_material(0, material)
+    glass.set_meta(&"extras", {"light_id": "vehicle.interior_light",
+            "light_control": {"source": INTERIOR_CHANNEL, "default": 0.0}})
+    root.add_child(glass)
+    glass.owner = root
+    var scene:PackedScene = PackedScene.new()
+    scene.pack(root)
+    root.free()
+    var attached:Node3D = Node3D.new()
+    add_child_autofree(attached)
+    _instance = ModelRenderingServer.instance_create(BACKEND, scene, ModelRenderingServer.INSTANCER_NODES,
+            ModelRenderingServer.INSTANCE_KIND_DYNAMIC)
+    ModelRenderingServer.instance_attach_object_instance_id(_instance, attached.get_instance_id())
+    ModelRenderingServer.instance_build(_instance)
+    var drawn:MeshInstance3D = attached.find_child("Glass", true, false) as MeshInstance3D
+    var emission:Callable = func() -> float:
+        var lit:BaseMaterial3D = drawn.get_surface_override_material(0) as BaseMaterial3D
+        return lit.emission_energy_multiplier if lit else -1.0
+
+    assert_almost_eq(emission.call(), 0.0, 0.001, "dark of no value: its default")
+    ModelRenderingServer.instance_set_channels(_instance, {INTERIOR_CHANNEL: DIMMED})
+    assert_almost_eq(emission.call(), LENS_EMISSION * DIMMED, 0.001, "at its channel's level")
+    ModelRenderingServer.instance_set_channels(_instance, {INTERIOR_CHANNEL: 0.0})
+    assert_almost_eq(emission.call(), 0.0, 0.001, "dark at 0")
+
+
+## A node of the format's smoke_source an emitter of the SmokeServer while the instance is built, of
+## the particles it describes; none once the instance is freed
+func test_an_emitter_of_the_model_is_built_with_it() -> void:
+    var root:Node3D = Node3D.new()
+    root.name = "Engine"
+    var exhaust:Node3D = Node3D.new()
+    exhaust.name = "Exhaust_0"
+    exhaust.position = Vector3(0.0, 3.0, 0.0)
+    exhaust.set_meta(&"extras", {"smoke_source": {"rate": 40.0, "max_particles": 600, "lifetime": [3.0, 7.0],
+            "speed": [1.5, 3.0], "size": [0.15, 0.3], "cone_angle": 0.12, "growth": 0.5,
+            "acceleration": [0.0, 0.3, 0.0], "drag": 0.2, "inherit_velocity": 1.0,
+            "material": "effects.diesel_smoke", "source": "engine.exhaust.0.output", "default": 0.0}})
+    root.add_child(exhaust)
+    exhaust.owner = root
+    var scene:PackedScene = PackedScene.new()
+    scene.pack(root)
+    root.free()
+    var before:int = int(SmokeServer.smoke_get_statistics()["total"])
+
+    _instance = ModelRenderingServer.instance_create(BACKEND, scene, ModelRenderingServer.INSTANCER_OPTIMIZED,
+            ModelRenderingServer.INSTANCE_KIND_DYNAMIC)
+    ModelRenderingServer.instance_build(_instance)
+    ModelRenderingServer.instance_set_channels(_instance, {"engine.exhaust.0.output": 0.5})
+
+    assert_eq(int(SmokeServer.smoke_get_statistics()["total"]), before + 1, "an emitter of the node")
+    ModelRenderingServer.instance_free(_instance)
+    _instance = RID()
+    assert_eq(int(SmokeServer.smoke_get_statistics()["total"]), before, "gone with the instance")
+
+
+## A part of the model it governs not the visibility of - none hidden, no lens of a state - left as
+## whoever else shows it leaves it as the lights' levels change (a cab's controls showing their lamps)
+func test_a_part_it_governs_not_is_left_as_it_is_shown() -> void:
+    var attached:Node3D = Node3D.new()
+    add_child_autofree(attached)
+    var model:Resource = ModelRenderingServer.model_load(BACKEND, LIGHTS_MODEL)
+    _instance = ModelRenderingServer.instance_create(BACKEND, model, ModelRenderingServer.INSTANCER_NODES,
+            ModelRenderingServer.INSTANCE_KIND_DYNAMIC)
+    ModelRenderingServer.instance_attach_object_instance_id(_instance, attached.get_instance_id())
+    ModelRenderingServer.instance_build(_instance)
+    var lens:Node3D = attached.find_child("Lens", true, false) as Node3D
+    lens.visible = false
+
+    ModelRenderingServer.instance_set_channels(_instance, {HEADLIGHT_CHANNEL: DIMMED})
+    ModelRenderingServer.instance_set_channels(_instance, {HEADLIGHT_CHANNEL: 0.0})
+    ModelRenderingServer.instance_set_channels(_instance, {HEADLIGHT_CHANNEL: DIMMED})
+
+    assert_false(lens.visible, "hidden as it was hidden")
+    assert_true((attached.find_child("Headlight", true, false) as Light3D).visible, "a light lit again")
+
+
+## A model changed - its scene packed anew and announced (Resource.changed) - is built of as it is
+## now: its light of the energy it has now, at its channel's level
+func test_a_model_changed_is_built_of_as_it_is_now() -> void:
+    var attached:Node3D = Node3D.new()
+    add_child_autofree(attached)
+    var scene:PackedScene = PackedScene.new()
+    var made:Node = (ModelRenderingServer.model_load(BACKEND, LIGHTS_MODEL) as PackedScene).instantiate()
+    scene.pack(made)
+    made.free()
+    _instance = ModelRenderingServer.instance_create(BACKEND, scene, ModelRenderingServer.INSTANCER_NODES,
+            ModelRenderingServer.INSTANCE_KIND_DYNAMIC)
+    ModelRenderingServer.instance_attach_object_instance_id(_instance, attached.get_instance_id())
+    ModelRenderingServer.instance_build(_instance)
+    ModelRenderingServer.instance_set_channels(_instance, {HEADLIGHT_CHANNEL: DIMMED})
+    var changed:Node = scene.instantiate()
+    (changed.find_child("Headlight", true, false) as Light3D).light_energy = HEADLIGHT_ENERGY * 2.0
+    scene.pack(changed)
+    changed.free()
+    scene.emit_changed()
+
+    ModelRenderingServer.instance_build(_instance)
+    # the nodes built before let go of at the frame's end
+    await get_tree().process_frame
+
+    var light:SpotLight3D = attached.find_child("Headlight", true, false) as SpotLight3D
+    assert_almost_eq(light.light_energy, HEADLIGHT_ENERGY * 2.0 * DIMMED, 0.001, "its energy now times its level")
+
+
+## A lens of a state of its light (the model format's light_state) drawn only in that state: the lit
+## lamp's mesh while its light shines, the unlit one's while it does not; one of no state always
+func test_a_lens_of_a_state_of_its_light_is_drawn_only_in_that_state() -> void:
+    var attached:Node3D = Node3D.new()
+    add_child_autofree(attached)
+    var model:Resource = ModelRenderingServer.model_load(BACKEND, LIGHTS_MODEL)
+    _instance = ModelRenderingServer.instance_create(BACKEND, model, ModelRenderingServer.INSTANCER_NODES,
+            ModelRenderingServer.INSTANCE_KIND_DYNAMIC)
+    ModelRenderingServer.instance_attach_object_instance_id(_instance, attached.get_instance_id())
+    ModelRenderingServer.instance_build(_instance)
+    var lit:Node3D = attached.find_child("LensLit", true, false) as Node3D
+    var unlit:Node3D = attached.find_child("LensUnlit", true, false) as Node3D
+    var lens:Node3D = attached.find_child("Lens", true, false) as Node3D
+
+    assert_false(lit.visible, "the lit lamp's mesh hidden while off")
+    assert_true(unlit.visible, "the unlit lamp's mesh drawn while off")
+    assert_true(lens.visible, "a lens of no state drawn")
+
+    ModelRenderingServer.instance_set_channels(_instance, {HEADLIGHT_CHANNEL: DIMMED})
+    assert_true(lit.visible, "the lit lamp's mesh drawn while lit")
+    assert_false(unlit.visible, "the unlit lamp's mesh hidden while lit")
+    assert_true(lens.visible)
+
+
+## A lit lamp's glare (ModelRenderingServer.glare_set_material()): built under its light as nodes,
+## shown at its light's level, hidden while the light is off; none of a light of light_glare false
+func test_a_lamp_lit_has_a_glare_at_its_level() -> void:
+    var material:ShaderMaterial = ShaderMaterial.new()
+    ModelRenderingServer.glare_set_material(material)
+    var attached:Node3D = Node3D.new()
+    add_child_autofree(attached)
+    var model:Resource = ModelRenderingServer.model_load(BACKEND, LIGHTS_MODEL)
+    _instance = ModelRenderingServer.instance_create(BACKEND, model, ModelRenderingServer.INSTANCER_NODES,
+            ModelRenderingServer.INSTANCE_KIND_DYNAMIC)
+    ModelRenderingServer.instance_attach_object_instance_id(_instance, attached.get_instance_id())
+    ModelRenderingServer.instance_build(_instance)
+    var light:SpotLight3D = attached.find_child("Headlight", true, false) as SpotLight3D
+    var glares:Array[Node] = light.get_children(true).filter(func(child:Node) -> bool: return child is MeshInstance3D)
+    ModelRenderingServer.glare_set_material(null)
+
+    assert_eq(glares.size(), 1, "a glare under its light")
+    var glare:MeshInstance3D = glares[0]
+    assert_eq(glare.material_override, material)
+    assert_false(glare.visible, "none while the light is off")
+    ModelRenderingServer.instance_set_channels(_instance, {HEADLIGHT_CHANNEL: DIMMED})
+    assert_true(glare.visible)
+    assert_almost_eq(float(glare.get_instance_shader_parameter("glare_level")), DIMMED, 0.001, "at its level")
+    var lamp:Node = attached.find_child("CabLamp", true, false)
+    assert_eq(lamp.get_children(true).filter(func(child:Node) -> bool: return child is MeshInstance3D).size(), 0,
+            "none of a light of light_glare false")
+
+
+## A model of a part it hides itself, saved where the backend loads it of
+const HIDDEN_PART_MODEL:String = "user://scene_model_hidden_part.scn"
+
+
+## A part the model hides (its KHR_node_visibility) stays hidden as it is drawn - the format's visible
+## applies till it is told otherwise - and is drawn once instance_set_part_visible() shows it
+func test_a_part_the_model_hides_stays_hidden_till_shown() -> void:
+    var root:Node3D = Node3D.new()
+    for part:Array in [["Lit", false], ["Unlit", true]]:
+        var mesh:MeshInstance3D = MeshInstance3D.new()
+        mesh.name = part[0]
+        mesh.mesh = BoxMesh.new()
+        mesh.visible = part[1]
+        root.add_child(mesh)
+        mesh.owner = root
+    var scene:PackedScene = PackedScene.new()
+    scene.pack(root)
+    root.free()
+    assert_eq(ResourceSaver.save(scene, HIDDEN_PART_MODEL), OK)
+    var attached:Node3D = Node3D.new()
+    add_child_autofree(attached)
+    _instance = ModelRenderingServer.instance_create(BACKEND, ModelRenderingServer.model_load(BACKEND, HIDDEN_PART_MODEL),
+            ModelRenderingServer.INSTANCER_NODES, ModelRenderingServer.INSTANCE_KIND_DYNAMIC)
+    ModelRenderingServer.instance_attach_object_instance_id(_instance, attached.get_instance_id())
+    ModelRenderingServer.instance_build(_instance)
+    var lit:Node3D = attached.find_child("Lit", true, false) as Node3D
+
+    assert_false(lit.visible, "hidden as the model hides it")
+    assert_true((attached.find_child("Unlit", true, false) as Node3D).visible, "the other drawn")
+
+    ModelRenderingServer.instance_set_part_visible(_instance, "Lit", true)
+    assert_true(lit.visible, "drawn once shown")
