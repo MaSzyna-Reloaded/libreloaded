@@ -7,7 +7,8 @@
 //   to none seen square to the lamp's axis, none behind it
 // - by day it fades away (reloaded_light_level, the environment's)
 // - the rays turn as the camera goes round the lamp, not on their own
-// - from afar it keeps min_screen_size of the screen's height
+// - from afar it keeps min_screen_size of the screen's height, a bright point: its rays and ring fade
+//   as it is held at that size, as a far lamp's are lost to the eye
 // - hidden by what stands between it and the camera: the scene's depth sampled at its centre and on a
 //   ring round it, the glare fading with the share of samples that see it
 shader_type spatial;
@@ -23,11 +24,11 @@ instance uniform float cos_outer = -1.0;
 
 // the quad's size [m] near the camera, and the least of the screen's height it keeps from afar
 uniform float glare_size = 1.6;
-uniform float min_screen_size = 0.08;
+uniform float min_screen_size = 0.03;
 // the light level from which the glare is gone, and the one up to which it is whole
 uniform float day_light_level = 0.6;
 uniform float night_light_level = 0.15;
-uniform float intensity = 1.0;
+uniform float intensity = 0.7;
 // the rays: how many, how thin, how far they reach of the quad's half
 uniform int ray_count = 6;
 uniform float ray_width = 120.0;
@@ -43,6 +44,8 @@ const float TAU_ = 6.28318530718;
 
 varying float glare_strength;
 varying float ray_angle;
+// how far it is held above its own size from afar: 0 near, towards 1 far
+varying float far;
 varying vec3 centre_view;
 
 void vertex() {
@@ -66,7 +69,9 @@ void vertex() {
 	vec4 bottom = PROJECTION_MATRIX * vec4(centre_view, 1.0);
 	vec4 top = PROJECTION_MATRIX * vec4(centre_view + vec3(0.0, glare_size, 0.0), 1.0);
 	float screen_size = abs(top.y / top.w - bottom.y / bottom.w) * 0.5;
-	float size = glare_size * max(1.0, min_screen_size / max(screen_size, 0.0001)) * beam;
+	float held = max(1.0, min_screen_size / max(screen_size, 0.0001));
+	far = 1.0 - 1.0 / held;
+	float size = glare_size * held * beam;
 	// a quad facing the camera, at the lamp's centre
 	VERTEX = vec3(VERTEX.xy * size, 0.0);
 	MODELVIEW_MATRIX = mat4(vec4(1.0, 0.0, 0.0, 0.0), vec4(0.0, 1.0, 0.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), vec4(centre_view, 1.0));
@@ -109,7 +114,8 @@ void fragment() {
 		float length_of = ray_length * (0.6 + 0.4 * fract(sin(float(index) * 12.9898) * 43758.5453));
 		rays += exp(-across * ray_width * (0.4 + along)) * (1.0 - smoothstep(0.0, length_of, along));
 	}
-	rays *= 0.25;
+	rays *= 0.25 * (1.0 - far);
+	ring *= 1.0 - far;
 	// the projected centre on the screen, to see whether anything hides it
 	vec4 centre_clip = PROJECTION_MATRIX * vec4(centre_view, 1.0);
 	vec2 centre_screen = centre_clip.xy / centre_clip.w * 0.5 + 0.5;
