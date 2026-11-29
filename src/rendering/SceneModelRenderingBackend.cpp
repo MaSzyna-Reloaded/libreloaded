@@ -97,6 +97,7 @@ namespace godot {
         p_instance.lens_controls.clear();
         p_instance.part_local_transforms.clear();
         p_instance.part_model_transforms.clear();
+        p_instance.part_model_hidden.clear();
         p_instance.part_paths.clear();
         if (p_instance.model.is_null()) {
             return;
@@ -237,6 +238,9 @@ namespace godot {
             }
             p_instance.part_local_transforms[path] = spatial->get_transform();
             p_instance.part_model_transforms[path] = model_transform;
+            if (!spatial->is_visible()) {
+                p_instance.part_model_hidden.insert(path);
+            }
             // a name of more nodes names none of them
             p_instance.part_paths[name] = p_instance.part_paths.has(name) ? StringName() : path;
             // a node turned by a channel (the model format's rotation_control): of a source and an axis
@@ -391,16 +395,22 @@ namespace godot {
         return transform;
     }
 
-    /// Whether no node down to a mesh or a shape is hidden (instance_set_part_visible())
+    /// Whether no node down to a mesh or a shape is hidden (_is_part_visible())
     bool
     SceneModelRenderingBackend::_is_path_visible(const InstanceData &p_instance, const Vector<StringName> &p_names) {
         for (const StringName &name: p_names) {
-            const bool *visible = p_instance.part_visible.getptr(name);
-            if (visible != nullptr && !*visible) {
+            if (!_is_part_visible(p_instance, name)) {
                 return false;
             }
         }
         return true;
+    }
+
+    /// Whether a part is drawn: as instance_set_part_visible() tells, else as the model has it -
+    /// the format's visible of its KHR_node_visibility applies until a channel changes it
+    bool SceneModelRenderingBackend::_is_part_visible(const InstanceData &p_instance, const StringName &p_part) {
+        const bool *visible = p_instance.part_visible.getptr(p_part);
+        return visible != nullptr ? *visible : !p_instance.part_model_hidden.has(p_part);
     }
 
     /// What a surface of the mesh is drawn with instead of its own material: the override of the
@@ -557,8 +567,7 @@ namespace godot {
             if (node == nullptr) {
                 continue;
             }
-            const bool *visible = p_instance.part_visible.getptr(part.key);
-            node->set_visible(visible == nullptr || *visible);
+            node->set_visible(_is_part_visible(p_instance, part.key));
         }
         // the lights the channels dim, at their levels - off at 0; drawn optimized, a scene's
         // lights are not drawn at all

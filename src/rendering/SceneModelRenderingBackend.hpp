@@ -9,6 +9,7 @@
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/shape3d.hpp>
 #include <godot_cpp/templates/hash_map.hpp>
+#include <godot_cpp/templates/hash_set.hpp>
 #include <godot_cpp/templates/vector.hpp>
 
 namespace godot {
@@ -153,6 +154,9 @@ namespace godot {
                     Vector<MeshPart> meshes;
                     HashMap<StringName, Transform3D> part_local_transforms;
                     HashMap<StringName, Transform3D> part_model_transforms;
+                    /// The parts the model hides itself (its KHR_node_visibility): hidden while
+                    /// instance_set_part_visible() tells nothing of them
+                    HashSet<StringName> part_model_hidden;
                     /// A part named by its name alone: the path of the one node of that name; an
                     /// empty path for a name more nodes have
                     HashMap<StringName, StringName> part_paths;
@@ -186,6 +190,7 @@ namespace godot {
                     const Vector<Transform3D> &p_transforms);
             Node3D *_get_root(const InstanceData &p_instance) const;
             static bool _is_path_visible(const InstanceData &p_instance, const Vector<StringName> &p_names);
+            static bool _is_part_visible(const InstanceData &p_instance, const StringName &p_part);
             Ref<Material>
             _get_surface_material(const InstanceData &p_instance, const MeshPart &p_mesh, int p_surface) const;
             void _apply(InstanceData &p_instance) const;
