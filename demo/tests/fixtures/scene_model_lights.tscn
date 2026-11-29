@@ -41,3 +41,13 @@ metadata/extras = {
 "light_id": "vehicle.headlight.front.left",
 "light_state": "off"
 }
+
+[node name="CabLamp" type="OmniLight3D" parent="."]
+light_energy = 2.0
+metadata/extras = {
+"light_control": {
+"default": 0.0,
+"source": "headlight.front.left.level"
+},
+"light_glare": false
+}

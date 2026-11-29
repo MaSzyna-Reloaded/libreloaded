@@ -95,6 +95,8 @@ namespace godot {
                     Vector<Transform3D> path_transforms;
                     Color color;
                     float cos_outer = -1.0F;
+                    /* Whether it has a glare (its extras' light_glare, true of none) */
+                    bool glare = true;
             };
             /* Which state of its light a lens's mesh is (the model format's light_state): drawn always,
              * dimmed by the light's level, or only while it is lit, or only while it is not */

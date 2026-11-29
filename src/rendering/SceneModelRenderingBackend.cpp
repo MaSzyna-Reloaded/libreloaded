@@ -72,6 +72,8 @@ namespace godot {
         /* The keys of a light's extras dimming it by a channel, and of a lens naming its light */
         const char *const LIGHT_CONTROL_KEY = "light_control";
         const char *const LIGHT_ID_KEY = "light_id";
+        /* The key of a light's extras saying whether it has a glare - a lamp's: true of none */
+        const char *const LIGHT_GLARE_KEY = "light_glare";
         /* The key of a lens's extras naming the state of its light its mesh is, and its values */
         const char *const LIGHT_STATE_KEY = "light_state";
         const char *const LIGHT_STATE_LIT = "on";
@@ -296,7 +298,8 @@ namespace godot {
                                     spot != nullptr
                                             ? static_cast<float>(Math::cos(
                                                       Math::deg_to_rad(spot->get_param(Light3D::PARAM_SPOT_ANGLE))))
-                                            : -1.0F});
+                                            : -1.0F,
+                                    extras.get(LIGHT_GLARE_KEY, true)});
                 }
             }
             const String light_id = extras.get(LIGHT_ID_KEY, String());
@@ -515,6 +518,9 @@ namespace godot {
             }
             for (int index = 0; index < p_instance.glare_instances.size(); ++index) {
                 const LightControl &control = p_instance.light_controls[index];
+                if (!p_instance.glare_instances[index].is_valid()) {
+                    continue;
+                }
                 rs->instance_set_transform(
                         p_instance.glare_instances[index],
                         p_instance.transform *
@@ -578,6 +584,9 @@ namespace godot {
                 const float *level = p_instance.light_levels.getptr(control.part);
                 const float lit = level != nullptr ? *level : 0.0F;
                 const RID glare = p_instance.glare_instances[index];
+                if (!glare.is_valid()) {
+                    continue;
+                }
                 rs->instance_set_scenario(glare, p_instance.scenario);
                 rs->instance_set_layer_mask(glare, p_instance.layer_mask);
                 rs->instance_set_visible(
@@ -651,7 +660,9 @@ namespace godot {
         }
         p_instance.render_instances.clear();
         for (const RID &glare: p_instance.glare_instances) {
-            rs->free_rid(glare);
+            if (glare.is_valid()) {
+                rs->free_rid(glare);
+            }
         }
         p_instance.glare_instances.clear();
         // a glare built as a node goes with the scene's root, freed here too
@@ -851,6 +862,15 @@ namespace godot {
             RenderingServer *rs = RenderingServer::get_singleton();
             Node3D *root = _get_root(*instance);
             for (const LightControl &control: instance->light_controls) {
+                // a light of no glare keeps its place of none: the glares by the lights' own order
+                if (!control.glare) {
+                    if (instance->instancer == ModelRenderingServer::INSTANCER_OPTIMIZED) {
+                        instance->glare_instances.push_back(RID());
+                    } else {
+                        instance->glare_nodes.push_back(ObjectID());
+                    }
+                    continue;
+                }
                 if (instance->instancer == ModelRenderingServer::INSTANCER_OPTIMIZED) {
                     const RID glare = rs->instance_create();
                     rs->instance_set_base(glare, glare_mesh->get_rid());
