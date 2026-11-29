@@ -5,6 +5,7 @@
 	</brief_description>
 	<description>
 		The model format writes a light ([code]KHR_lights_punctual[/code]) in physical units, which Godot's glTF reading takes as its own as they are. Registered with [GLTFDocument] as the library starts, this extension turns them into Godot's on every glTF read - imported into a project and its packs, or read at run time: a point's or a spot's intensity [lb]cd[rb] over [code]reloaded/models/light_energy_candela[/code] - the candelas of a light of energy 1, 3000 by default: a headlight of 3000 cd as bright as a vehicle's lamps of other models - is its energy, and a light of no range reaches [code]reloaded/models/light_default_range[/code] [lb]m[rb] (60 by default). A directional light [lb]lx[rb] is left as it is.
+		A light's falloff, which the physical units have none of, is taken of its node's extras: [code]light_attenuation[/code] - how it dims with the distance, as [constant Light3D.PARAM_ATTENUATION]: 0 none, a lamp as bright to its range as at its source; 2 the physical; a light of none dims as [code]reloaded/models/light_attenuation[/code] says, 0 by default - and [code]light_angle_attenuation[/code], how it dims towards its cone's edge ([constant Light3D.PARAM_SPOT_ATTENUATION]).
 	</description>
 	<tutorials>
 	</tutorials>
