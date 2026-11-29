@@ -863,6 +863,10 @@ namespace godot {
         }
         if (!p_visual.channels.is_empty()) {
             models->instance_set_channels(p_visual.model, p_visual.channels);
+            // the low-poly interior's lights and lenses by the same channels
+            if (p_visual.low_poly.is_valid()) {
+                models->instance_set_channels(p_visual.low_poly, p_visual.channels);
+            }
         }
         if (!p_visual.poses.is_empty()) {
             models->instance_set_part_poses(p_visual.model, p_visual.poses);

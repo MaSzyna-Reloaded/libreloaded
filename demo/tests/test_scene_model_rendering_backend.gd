@@ -475,6 +475,30 @@ func test_a_part_of_a_channel_of_its_own_glows_at_its_level() -> void:
     assert_almost_eq(emission.call(), 0.0, 0.001, "dark at 0")
 
 
+## A lens of a state of its light (the model format's light_state) drawn only in that state: the lit
+## lamp's mesh while its light shines, the unlit one's while it does not; one of no state always
+func test_a_lens_of_a_state_of_its_light_is_drawn_only_in_that_state() -> void:
+    var attached:Node3D = Node3D.new()
+    add_child_autofree(attached)
+    var model:Resource = ModelRenderingServer.model_load(BACKEND, LIGHTS_MODEL)
+    _instance = ModelRenderingServer.instance_create(BACKEND, model, ModelRenderingServer.INSTANCER_NODES,
+            ModelRenderingServer.INSTANCE_KIND_DYNAMIC)
+    ModelRenderingServer.instance_attach_object_instance_id(_instance, attached.get_instance_id())
+    ModelRenderingServer.instance_build(_instance)
+    var lit:Node3D = attached.find_child("LensLit", true, false) as Node3D
+    var unlit:Node3D = attached.find_child("LensUnlit", true, false) as Node3D
+    var lens:Node3D = attached.find_child("Lens", true, false) as Node3D
+
+    assert_false(lit.visible, "the lit lamp's mesh hidden while off")
+    assert_true(unlit.visible, "the unlit lamp's mesh drawn while off")
+    assert_true(lens.visible, "a lens of no state drawn")
+
+    ModelRenderingServer.instance_set_channels(_instance, {HEADLIGHT_CHANNEL: DIMMED})
+    assert_true(lit.visible, "the lit lamp's mesh drawn while lit")
+    assert_false(unlit.visible, "the unlit lamp's mesh hidden while lit")
+    assert_true(lens.visible)
+
+
 ## A lit lamp's glare (ModelRenderingServer.glare_set_material()): built under its light as nodes,
 ## shown at its light's level, hidden while the light is off
 func test_a_lamp_lit_has_a_glare_at_its_level() -> void:

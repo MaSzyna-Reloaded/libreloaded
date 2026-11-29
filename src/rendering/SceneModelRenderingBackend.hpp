@@ -96,10 +96,14 @@ namespace godot {
                     Color color;
                     float cos_outer = -1.0F;
             };
+            /* Which state of its light a lens's mesh is (the model format's light_state): drawn always,
+             * dimmed by the light's level, or only while it is lit, or only while it is not */
+            enum LightState { LIGHT_STATE_ANY, LIGHT_STATE_ON, LIGHT_STATE_OFF };
             struct LensControl {
                     StringName part;
                     StringName source;
                     double default_value = 0.0;
+                    LightState state = LIGHT_STATE_ANY;
             };
 
             struct InstanceData {
@@ -124,6 +128,9 @@ namespace godot {
                     Vector<LensControl> lens_controls;
                     HashMap<StringName, float> light_levels;
                     HashMap<StringName, float> lens_levels;
+                    /* The lenses of a state of their light by their parts (_read_model()), drawn only
+                     * in that state (_is_part_visible()) */
+                    HashMap<StringName, LightState> lens_states;
                     /* The lit lamps' glares, one a light of light_control: built optimized, a
                      * RenderingServer instance each; built as nodes, a mesh under the light's node -
                      * both by the lights' order */

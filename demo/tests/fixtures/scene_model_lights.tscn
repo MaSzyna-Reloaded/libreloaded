@@ -27,3 +27,17 @@ mesh = SubResource("BoxMesh_lens")
 metadata/extras = {
 "light_id": "vehicle.headlight.front.left"
 }
+
+[node name="LensLit" type="MeshInstance3D" parent="."]
+mesh = SubResource("BoxMesh_lens")
+metadata/extras = {
+"light_id": "vehicle.headlight.front.left",
+"light_state": "on"
+}
+
+[node name="LensUnlit" type="MeshInstance3D" parent="."]
+mesh = SubResource("BoxMesh_lens")
+metadata/extras = {
+"light_id": "vehicle.headlight.front.left",
+"light_state": "off"
+}
