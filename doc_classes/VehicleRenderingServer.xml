@@ -50,6 +50,13 @@
 				What the vehicle looks like, as last set.
 			</description>
 		</method>
+		<method name="vehicle_get_channels" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="vehicle" type="RID" />
+			<description>
+				The values of the channels the vehicle's models' parts are driven by - [code]{channel: value}[/code], as [method ModelRenderingServer.instance_set_channels] takes them: its lamps' levels, its compartments' and its cabs' lights, its axles' turns - as its kind's renderer gives them every frame it is drawn in detail; a copy. A model drawn of the vehicle elsewhere (its cab's) is driven by them so.
+			</description>
+		</method>
 		<method name="vehicle_get_low_poly_interior" qualifiers="const">
 			<return type="RID" />
 			<param index="0" name="vehicle" type="RID" />

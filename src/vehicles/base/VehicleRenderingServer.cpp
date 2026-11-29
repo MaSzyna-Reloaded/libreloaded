@@ -285,6 +285,8 @@ namespace godot {
                 &VehicleRenderingServer::vehicle_set_models);
         ClassDB::bind_method(D_METHOD("vehicle_get_model", "vehicle"), &VehicleRenderingServer::vehicle_get_model);
         ClassDB::bind_method(
+                D_METHOD("vehicle_get_channels", "vehicle"), &VehicleRenderingServer::vehicle_get_channels);
+        ClassDB::bind_method(
                 D_METHOD("vehicle_get_low_poly_interior", "vehicle"),
                 &VehicleRenderingServer::vehicle_get_low_poly_interior);
         ClassDB::bind_method(
@@ -581,6 +583,14 @@ namespace godot {
         const Visual *visual = vehicles.getptr(p_vehicle);
         ERR_FAIL_NULL_V(visual, RID());
         return visual->model;
+    }
+
+    /// The values of the channels its models' parts are driven by, as its kind's renderer gives them
+    /// while it is drawn in detail: a copy
+    Dictionary VehicleRenderingServer::vehicle_get_channels(const RID &p_vehicle) const {
+        const Visual *visual = vehicles.getptr(p_vehicle);
+        ERR_FAIL_NULL_V(visual, Dictionary());
+        return visual->channels.duplicate();
     }
 
     RID VehicleRenderingServer::vehicle_get_low_poly_interior(const RID &p_vehicle) const {

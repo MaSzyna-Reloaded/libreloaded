@@ -475,6 +475,27 @@ func test_a_part_of_a_channel_of_its_own_glows_at_its_level() -> void:
     assert_almost_eq(emission.call(), 0.0, 0.001, "dark at 0")
 
 
+## A part of the model it governs not the visibility of - none hidden, no lens of a state - left as
+## whoever else shows it leaves it as the lights' levels change (a cab's controls showing their lamps)
+func test_a_part_it_governs_not_is_left_as_it_is_shown() -> void:
+    var attached:Node3D = Node3D.new()
+    add_child_autofree(attached)
+    var model:Resource = ModelRenderingServer.model_load(BACKEND, LIGHTS_MODEL)
+    _instance = ModelRenderingServer.instance_create(BACKEND, model, ModelRenderingServer.INSTANCER_NODES,
+            ModelRenderingServer.INSTANCE_KIND_DYNAMIC)
+    ModelRenderingServer.instance_attach_object_instance_id(_instance, attached.get_instance_id())
+    ModelRenderingServer.instance_build(_instance)
+    var lens:Node3D = attached.find_child("Lens", true, false) as Node3D
+    lens.visible = false
+
+    ModelRenderingServer.instance_set_channels(_instance, {HEADLIGHT_CHANNEL: DIMMED})
+    ModelRenderingServer.instance_set_channels(_instance, {HEADLIGHT_CHANNEL: 0.0})
+    ModelRenderingServer.instance_set_channels(_instance, {HEADLIGHT_CHANNEL: DIMMED})
+
+    assert_false(lens.visible, "hidden as it was hidden")
+    assert_true((attached.find_child("Headlight", true, false) as Light3D).visible, "a light lit again")
+
+
 ## A model changed - its scene packed anew and announced (Resource.changed) - is built of as it is
 ## now: its light of the energy it has now, at its channel's level
 func test_a_model_changed_is_built_of_as_it_is_now() -> void:

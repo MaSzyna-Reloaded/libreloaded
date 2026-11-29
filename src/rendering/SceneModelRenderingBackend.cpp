@@ -608,7 +608,13 @@ namespace godot {
         }
         root->set_transform(p_instance.node_transform);
         root->set_visible(p_instance.visible);
+        // the parts it governs the visibility of - hidden by the model, set shown or hidden, a lens of
+        // a state of its light - the others as whoever else shows them leaves them (a cab's controls)
         for (const KeyValue<StringName, Transform3D> &part: p_instance.part_local_transforms) {
+            if (!p_instance.part_visible.has(part.key) && !p_instance.part_model_hidden.has(part.key) &&
+                !p_instance.lens_states.has(part.key)) {
+                continue;
+            }
             Node3D *node = Object::cast_to<Node3D>(root->get_node_or_null(NodePath(String(part.key))));
             if (node == nullptr) {
                 continue;
@@ -624,7 +630,7 @@ namespace godot {
                 continue;
             }
             light->set_param(Light3D::PARAM_ENERGY, control.energy * *level);
-            light->set_visible(light->is_visible() && *level > 0.0F);
+            light->set_visible(_is_part_visible(p_instance, control.part) && *level > 0.0F);
         }
         // the glares of the lamps lit, at their levels
         for (int index = 0; index < p_instance.glare_nodes.size(); ++index) {
