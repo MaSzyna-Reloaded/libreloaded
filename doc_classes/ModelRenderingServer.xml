@@ -140,6 +140,16 @@
 				Where the segment [param from]..[param to] (world space) first meets the meshes of the instance: [code]{position, distance}[/code], the distance measured from [param from]. Empty when it misses, or when the instance is hidden or not built (not streamed in).
 			</description>
 		</method>
+		<method name="instance_part_intersect_segment" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="part" type="StringName" />
+			<param index="2" name="from" type="Vector3" />
+			<param index="3" name="to" type="Vector3" />
+			<description>
+				The nearest hit of the segment from [param from] to [param to] on the meshes of the [param instance]'s part [param part] and its children, as [method instance_intersect_segment] gives it: [code]{position, distance}[/code], empty for none. The part is named as [method instance_has_part] takes it, or by the [code]semantic_id[/code] of its node. A backend of no such parts meets none - a click on one part of a model, not on the model ([SceneryHUDMouseServer]).
+			</description>
+		</method>
 		<method name="instance_register">
 			<return type="RID" />
 			<param index="0" name="provider" type="StringName" />
@@ -250,6 +260,15 @@
 				The self-illumination energy of a part, by name, and of everything under it, kept across rebuilds; below 0 gives it the instance's own again - one cab of a low-poly interior lit by its cab light.
 			</description>
 		</method>
+		<method name="instance_set_part_material_overlay">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="part" type="StringName" />
+			<param index="2" name="material" type="Material" />
+			<description>
+				Draws [param material] over the materials of the [param instance]'s part [param part] and its children - an outline of the part the pointer is over; null takes it off. One part of the instance at a time; the instance's own overlay ([method instance_set_material_overlay]) is drawn over all its meshes instead. A backend of no such parts draws none.
+			</description>
+		</method>
 		<method name="instance_set_part_material_override">
 			<return type="void" />
 			<param index="0" name="instance" type="RID" />
@@ -265,6 +284,15 @@
 			<param index="1" name="poses" type="Dictionary" />
 			<description>
 				Poses parts, by name, on top of their own transform, kept across rebuilds.
+			</description>
+		</method>
+		<method name="instance_set_part_rotation_control">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="part" type="StringName" />
+			<param index="2" name="control" type="Dictionary" />
+			<description>
+				Turns the [param instance]'s part [param part] by a channel as [param control] says - the model format's [code]rotation_control[/code]: [code]{source, axis, scale, offset, default, limits}[/code] - in place of what its model says, at once and across rebuilds. The part is named as [method instance_has_part] takes it, or by its [code]semantic_id[/code]. A vehicle's interactive part is turned so by its configuration ([VehicleInteractivePart]). A backend of no such parts turns none.
 			</description>
 		</method>
 		<method name="instance_set_part_visible">

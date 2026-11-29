@@ -638,3 +638,72 @@ func test_a_part_the_model_hides_stays_hidden_till_shown() -> void:
 
     ModelRenderingServer.instance_set_part_visible(_instance, "Lit", true)
     assert_true(lit.visible, "drawn once shown")
+
+
+## A model of a hull and a hood above its front, the hood a part the player operates
+## (vehicle.part.hood): picked and outlined alone, by its semantic_id
+const PARTS_MODEL:String = "res://tests/fixtures/scene_model_parts.tscn"
+const HOOD:String = "vehicle.part.hood"
+## Down through the hood, and down through the hull's rear behind it
+const OVER_HOOD:Vector3 = Vector3(0.0, RAY_LENGTH, 1.0)
+const OVER_REAR:Vector3 = Vector3(0.0, RAY_LENGTH, -1.5)
+## The hood's top: its node's height and half its panel's thickness [m]
+const HOOD_TOP:float = 1.05
+
+
+func _parts_instance(instancer:ModelRenderingServer.Instancer) -> RID:
+    _instance = ModelRenderingServer.instance_create(BACKEND, ModelRenderingServer.model_load(BACKEND, PARTS_MODEL),
+            instancer, ModelRenderingServer.INSTANCE_KIND_DYNAMIC)
+    return _instance
+
+
+func test_a_part_is_named_by_its_semantic_id_and_hit_alone() -> void:
+    var instance:RID = _parts_instance(ModelRenderingServer.INSTANCER_OPTIMIZED)
+    ModelRenderingServer.instance_build(instance)
+
+    assert_true(ModelRenderingServer.instance_has_part(instance, HOOD))
+    var hit:Dictionary = ModelRenderingServer.instance_part_intersect_segment(
+            instance, HOOD, OVER_HOOD, OVER_HOOD * Vector3(1.0, -1.0, 1.0))
+    assert_almost_eq(float(hit.get("distance", -1.0)), RAY_LENGTH - HOOD_TOP, 0.001, "its panel hit")
+    assert_eq(ModelRenderingServer.instance_part_intersect_segment(
+            instance, HOOD, OVER_REAR, OVER_REAR * Vector3(1.0, -1.0, 1.0)), {}, "the hull is not the hood")
+    assert_false(ModelRenderingServer.instance_intersect_segment(
+            instance, OVER_REAR, OVER_REAR * Vector3(1.0, -1.0, 1.0)).is_empty(), "the hull of the model hit")
+
+
+func test_a_parts_overlay_is_drawn_over_its_meshes_alone() -> void:
+    var attached:Node3D = Node3D.new()
+    add_child_autofree(attached)
+    var instance:RID = _parts_instance(ModelRenderingServer.INSTANCER_NODES)
+    ModelRenderingServer.instance_attach_object_instance_id(instance, attached.get_instance_id())
+    ModelRenderingServer.instance_build(instance)
+    var outline:StandardMaterial3D = StandardMaterial3D.new()
+
+    ModelRenderingServer.instance_set_part_material_overlay(instance, HOOD, outline)
+
+    var panel:MeshInstance3D = attached.find_child("Panel", true, false) as MeshInstance3D
+    var hull:MeshInstance3D = attached.find_child("Hull", true, false) as MeshInstance3D
+    assert_eq(panel.material_overlay, outline, "the hood's panel outlined")
+    assert_null(hull.material_overlay, "the hull not")
+    ModelRenderingServer.instance_set_part_material_overlay(instance, HOOD, null)
+    assert_null(panel.material_overlay, "taken off")
+
+
+## A part turned as set (instance_set_part_rotation_control()), in place of what its model says, by its
+## semantic_id - at once, and kept as the model is built anew
+func test_a_part_is_turned_as_its_rotation_control_is_set() -> void:
+    var attached:Node3D = Node3D.new()
+    add_child_autofree(attached)
+    var instance:RID = _parts_instance(ModelRenderingServer.INSTANCER_NODES)
+    ModelRenderingServer.instance_attach_object_instance_id(instance, attached.get_instance_id())
+    ModelRenderingServer.instance_build(instance)
+    var hood:Node3D = attached.find_child("Hood", true, false) as Node3D
+
+    ModelRenderingServer.instance_set_part_rotation_control(instance, HOOD,
+            {"source": "part.hood.position", "axis": [1.0, 0.0, 0.0], "scale": PI / 2.0})
+    ModelRenderingServer.instance_set_channels(instance, {"part.hood.position": 1.0})
+
+    assert_true(hood.transform.basis.is_equal_approx(Basis(Vector3.RIGHT, PI / 2.0)), "a quarter turn open")
+    ModelRenderingServer.instance_build(instance)
+    hood = attached.find_child("Hood", true, false) as Node3D
+    assert_true(hood.transform.basis.is_equal_approx(Basis(Vector3.RIGHT, PI / 2.0)), "built anew, still")

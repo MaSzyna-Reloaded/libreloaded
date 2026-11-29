@@ -136,5 +136,17 @@ namespace godot {
             /// The nearest hit of the segment on the instance's meshes: {position, distance}, empty for none
             virtual Dictionary
             instance_intersect_segment(const RID &p_instance, const Vector3 &p_from, const Vector3 &p_to) const = 0;
+            /// The nearest hit of the segment on the meshes of the instance's part and its children, as
+            /// instance_intersect_segment() gives it; a backend of no such parts meets none
+            virtual Dictionary instance_part_intersect_segment(
+                    const RID &p_instance, const StringName &p_part, const Vector3 &p_from, const Vector3 &p_to) const;
+            /// Drawn over the materials of the instance's part and its children (an outline), none for
+            /// nothing; a backend of no such parts draws none
+            virtual void instance_set_part_material_overlay(
+                    const RID &p_instance, const StringName &p_part, const Ref<Material> &p_material);
+            /// The part turned by a channel as p_control says (the model format's rotation_control), in
+            /// place of what its model says; a backend of no such parts turns none
+            virtual void instance_set_part_rotation_control(
+                    const RID &p_instance, const StringName &p_part, const Dictionary &p_control);
     };
 } // namespace godot
