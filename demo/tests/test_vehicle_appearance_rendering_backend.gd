@@ -144,6 +144,10 @@ func test_a_livery_replaces_the_textures_of_the_materials_of_its_slot() -> void:
         assert_eq(paint.roughness_texture, orm, "its roughness of the occlusion-roughness-metalness one")
         assert_eq(paint.roughness_texture_channel, BaseMaterial3D.TEXTURE_CHANNEL_GREEN)
     assert_null(_drawn_material("Frame"), "a material of no slot its own")
+    var glass:BaseMaterial3D = _drawn_material("Lamp")
+    assert_eq(glass.emission_texture if glass else null, base_color, "a glass of the slot glowing of it too")
+    if paint:
+        assert_null(paint.emission_texture, "a paint of no glow given none")
 
 
 func test_another_livery_replaces_the_textures_of_the_vehicle_drawn() -> void:
