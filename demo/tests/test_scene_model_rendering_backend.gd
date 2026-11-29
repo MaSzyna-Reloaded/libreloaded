@@ -528,7 +528,7 @@ func test_a_lens_of_a_state_of_its_light_is_drawn_only_in_that_state() -> void:
 
 
 ## A lit lamp's glare (ModelRenderingServer.glare_set_material()): built under its light as nodes,
-## shown at its light's level, hidden while the light is off
+## shown at its light's level, hidden while the light is off; none of a light of light_glare false
 func test_a_lamp_lit_has_a_glare_at_its_level() -> void:
     var material:ShaderMaterial = ShaderMaterial.new()
     ModelRenderingServer.glare_set_material(material)
@@ -550,6 +550,9 @@ func test_a_lamp_lit_has_a_glare_at_its_level() -> void:
     ModelRenderingServer.instance_set_channels(_instance, {HEADLIGHT_CHANNEL: DIMMED})
     assert_true(glare.visible)
     assert_almost_eq(float(glare.get_instance_shader_parameter("glare_level")), DIMMED, 0.001, "at its level")
+    var lamp:Node = attached.find_child("CabLamp", true, false)
+    assert_eq(lamp.get_children(true).filter(func(child:Node) -> bool: return child is MeshInstance3D).size(), 0,
+            "none of a light of light_glare false")
 
 
 ## A model of a part it hides itself, saved where the backend loads it of

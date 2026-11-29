@@ -9,10 +9,10 @@ namespace godot {
     /* A glTF model's lights (KHR_lights_punctual) in Godot's units, as the model format writes them in
      * the physical ones: a point's or a spot's intensity [cd] over LIGHT_ENERGY_CANDELA_SETTING its
      * energy, a light of no range LIGHT_DEFAULT_RANGE_SETTING far; a directional light [lx] as it
-     * is; a light's falloff its node's extras give (LIGHT_ATTENUATION_KEY, LIGHT_ANGLE_ATTENUATION_KEY),
-     * which the extension's physical units have none of. Registered with GLTFDocument as the library
-     * starts, it works on every glTF read - imported into a project and its packs, or read at run
-     * time. */
+     * is; a light's falloff and its shadows its node's extras give (LIGHT_ATTENUATION_KEY,
+     * LIGHT_ANGLE_ATTENUATION_KEY, LIGHT_SHADOWS_KEY) and an area light of its shape (LIGHT_SHAPE_KEY),
+     * which the extension has none of. Registered with GLTFDocument as
+     * the library starts, it works on every glTF read - imported into a project and its packs, or read at run time. */
     class GltfLightUnits : public GLTFDocumentExtension {
             GDCLASS(GltfLightUnits, GLTFDocumentExtension)
 
@@ -33,6 +33,14 @@ namespace godot {
             static constexpr const char *LIGHT_ATTENUATION_SETTING = "reloaded/models/light_attenuation";
             static constexpr double DEFAULT_LIGHT_ATTENUATION = 0.0;
             static constexpr const char *LIGHT_ANGLE_ATTENUATION_KEY = "light_angle_attenuation";
+            /// Whether a light casts shadows, of its node's extras: as Godot reads a light of none, not
+            static constexpr const char *LIGHT_SHADOWS_KEY = "light_shadows";
+            /// A light's shape of its node's extras, which the format's lights have none of: "area", a
+            /// rectangle of area_size [m, its X by its Y] shining along its -Z (AreaLight3D), its
+            /// intensity [cd] as a point's, its energy kept whatever its size
+            static constexpr const char *LIGHT_SHAPE_KEY = "light_shape";
+            static constexpr const char *LIGHT_SHAPE_AREA = "area";
+            static constexpr const char *AREA_SIZE_KEY = "area_size";
 
         protected:
             static void _bind_methods() {}
@@ -41,6 +49,8 @@ namespace godot {
             static void project_settings_register();
 
             Error _import_post_parse(const Ref<GLTFState> &p_state) override;
+            Node3D *_generate_scene_node(
+                    const Ref<GLTFState> &p_state, const Ref<GLTFNode> &p_gltf_node, Node *p_scene_parent) override;
             Error _import_node(
                     const Ref<GLTFState> &p_state, const Ref<GLTFNode> &p_gltf_node, const Dictionary &p_json,
                     Node *p_node) override;
