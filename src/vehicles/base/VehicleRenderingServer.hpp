@@ -120,8 +120,9 @@ namespace godot {
                     Vector<Part> wheels[3];
                     /* Every pose of the exterior, sent to it in one call */
                     Dictionary poses;
-                    /* The values of the channels the exterior's parts are driven by (the kind's
-                     * _pose_running_gear()), sent with the poses */
+                    /* The values of the channels the exterior's parts are driven by: its lights' levels
+                     * (VehicleServer.light_channel_get_levels()), its moving parts' as the kind's
+                     * _pose_running_gear() poses them */
                     Dictionary channels;
                     /* Born optimized: a scenery's vehicles built as node hierarchies (cars,
                      * interiors) filled the load; _update_detail() details the near ones */
@@ -142,9 +143,6 @@ namespace godot {
              * before the poses are sent, every frame the vehicle is drawn in detail */
             virtual void _bind_running_gear(const RID &p_vehicle, Visual &p_visual) {}
             virtual void _pose_running_gear(const RID &p_vehicle, Visual &p_visual) {}
-            /* The kind's channels of the vehicle's state the exterior's parts are driven by (its
-             * lights' levels), every frame the vehicle is drawn in detail, before its poses are sent */
-            virtual void _fill_channels(const RID &p_vehicle, Visual &p_visual) {}
             /* The kind's server announces by p_placed that it placed a vehicle and by p_changed that
              * it moved one: the vehicle is drawn there from then on */
             void _follow_placements(Object *p_server, const char *p_placed, const char *p_changed);
@@ -259,6 +257,8 @@ namespace godot {
             void _on_vehicle_placed(const RID &p_vehicle);
             void _on_vehicle_config_changed(const RID &p_vehicle);
             void _on_vehicle_freed(const RID &p_vehicle);
+            void _on_light_channel_level_changed(const RID &p_vehicle, const StringName &p_channel, double p_level);
+            void _send_channels(const Visual &p_visual);
             void _on_instance_built(const RID &p_instance);
 
         public:

@@ -113,3 +113,6 @@ namespace godot {
             virtual void light_switch(const String &p_light, bool p_enabled) = 0;
     };
 } // namespace godot
+
+VARIANT_ENUM_CAST(RailVehicleLighting::LightEnd);
+VARIANT_ENUM_CAST(RailVehicleLighting::LightType);

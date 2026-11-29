@@ -145,6 +145,22 @@
 				Nothing simulates the vehicles whose controller names [param name] any more.
 			</description>
 		</method>
+		<method name="light_channel_get_levels" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="vehicle" type="RID" />
+			<description>
+				The level each channel of the [param vehicle]'s lights shines at, by the channel's name, as [method light_channel_set_level] left them. Empty for a vehicle none was set for.
+			</description>
+		</method>
+		<method name="light_channel_set_level">
+			<return type="void" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="channel" type="StringName" />
+			<param index="2" name="level" type="float" />
+			<description>
+				Sets the [param level] the [param channel] of the [param vehicle]'s lights shines at - [code]0[/code] dark, [code]1[/code] full - and emits [signal light_channel_level_changed] when it changes. The channel is the model format's ([method RailVehicleServer.lamp_get_channel], [method RailVehicleServer.interior_light_get_channel], [method RailVehicleServer.cab_light_get_channel]). Set only by whoever decides the light: the simulation for the vehicle's lamps and compartments, the cab for its own light, each with the power it has; what draws or shows the lights only reads it.
+			</description>
+		</method>
 		<method name="person_get_cabin" qualifiers="const">
 			<return type="RID" />
 			<param index="0" name="person" type="RID" />
@@ -483,6 +499,14 @@
 			<param index="2" name="role" type="int" enum="VehiclePersonRole.Role" />
 			<description>
 				[param person] took [param role] in [param cabin].
+			</description>
+		</signal>
+		<signal name="light_channel_level_changed">
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="channel" type="StringName" />
+			<param index="2" name="level" type="float" />
+			<description>
+				A channel of the [param vehicle]'s lights shines at another [param level] ([method light_channel_set_level]) - emitted as it changes, not again for the same level.
 			</description>
 		</signal>
 		<signal name="vehicle_built">

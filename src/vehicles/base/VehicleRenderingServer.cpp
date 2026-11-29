@@ -45,6 +45,9 @@ namespace godot {
             vehicle_server->connect(
                     VehicleServer::vehicle_config_changed_signal,
                     callable_mp(this, &VehicleRenderingServer::_on_vehicle_config_changed));
+            vehicle_server->connect(
+                    VehicleServer::light_channel_level_changed_signal,
+                    callable_mp(this, &VehicleRenderingServer::_on_light_channel_level_changed));
         }
         if (ModelRenderingServer *models = ModelRenderingServer::get_instance(); models != nullptr) {
             models->connect(
@@ -791,7 +794,11 @@ namespace godot {
         ModelRenderingServer *models = ModelRenderingServer::get_instance();
         const Ref<VehicleAppearance> &appearance = p_visual.appearance;
         p_visual.poses.clear();
-        p_visual.channels.clear();
+        // its lights as they shine now, the moving parts' channels added as they are posed
+        const VehicleServer *vehicle_server = VehicleServer::get_instance();
+        p_visual.channels =
+                vehicle_server != nullptr ? vehicle_server->light_channel_get_levels(p_vehicle) : Dictionary();
+        _send_channels(p_visual);
         if (appearance.is_null() || models == nullptr || !p_visual.model.is_valid()) {
             _vehicle_parts_bound(p_vehicle);
             return;
@@ -849,7 +856,6 @@ namespace godot {
         }
         if (p_visual.detailed) {
             _pose_running_gear(p_vehicle, p_visual);
-            _fill_channels(p_vehicle, p_visual);
             _send_poses(p_visual);
         }
     }
@@ -866,18 +872,38 @@ namespace godot {
         }
     }
 
+    /* The model's parts and the low-poly interior's lights and lenses driven by the vehicle's
+     * channels as they stand */
+    void VehicleRenderingServer::_send_channels(const Visual &p_visual) {
+        ModelRenderingServer *models = ModelRenderingServer::get_instance();
+        if (models == nullptr || !p_visual.model.is_valid() || p_visual.channels.is_empty()) {
+            return;
+        }
+        models->instance_set_channels(p_visual.model, p_visual.channels);
+        if (p_visual.low_poly.is_valid()) {
+            models->instance_set_channels(p_visual.low_poly, p_visual.channels);
+        }
+    }
+
+    /* A light of the vehicle shining at another level (VehicleServer.light_channel_level_changed):
+     * its models lit so at once, whether drawn in detail or not */
+    void VehicleRenderingServer::_on_light_channel_level_changed(
+            const RID &p_vehicle, const StringName &p_channel, const double p_level) {
+        Visual *visual = _get_visual(p_vehicle);
+        if (visual == nullptr) {
+            return;
+        }
+        visual->channels[p_channel] = p_level;
+        _send_channels(*visual);
+    }
+
     void VehicleRenderingServer::_send_poses(Visual &p_visual) {
         ModelRenderingServer *models = ModelRenderingServer::get_instance();
         if (models == nullptr || !p_visual.model.is_valid()) {
             return;
         }
-        if (!p_visual.channels.is_empty()) {
-            models->instance_set_channels(p_visual.model, p_visual.channels);
-            // the low-poly interior's lights and lenses by the same channels
-            if (p_visual.low_poly.is_valid()) {
-                models->instance_set_channels(p_visual.low_poly, p_visual.channels);
-            }
-        }
+        // the wheels' channels turned with the poses
+        _send_channels(p_visual);
         if (!p_visual.poses.is_empty()) {
             models->instance_set_part_poses(p_visual.model, p_visual.poses);
         }
@@ -1193,7 +1219,6 @@ namespace godot {
             }
             ++visited;
             _vehicle_pose(vehicle);
-            _fill_channels(vehicle, visual);
             _send_poses(visual);
         }
         _frame_processed(delta);

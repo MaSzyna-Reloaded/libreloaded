@@ -239,4 +239,27 @@
 			</description>
 		</signal>
 	</signals>
+	<constants>
+		<constant name="LIGHT_END_FRONT" value="0" enum="LightEnd">
+			The vehicle's front end.
+		</constant>
+		<constant name="LIGHT_END_REAR" value="1" enum="LightEnd">
+			The vehicle's rear end.
+		</constant>
+		<constant name="LIGHT_TYPE_HEADLIGHT_UPPER" value="0" enum="LightType">
+			The upper headlight.
+		</constant>
+		<constant name="LIGHT_TYPE_HEADLIGHT_LEFT" value="1" enum="LightType">
+			The left headlight.
+		</constant>
+		<constant name="LIGHT_TYPE_HEADLIGHT_RIGHT" value="2" enum="LightType">
+			The right headlight.
+		</constant>
+		<constant name="LIGHT_TYPE_REDMARKER_LEFT" value="3" enum="LightType">
+			The left red marker.
+		</constant>
+		<constant name="LIGHT_TYPE_REDMARKER_RIGHT" value="4" enum="LightType">
+			The right red marker.
+		</constant>
+	</constants>
 </class>
