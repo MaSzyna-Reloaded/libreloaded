@@ -680,8 +680,28 @@ namespace godot {
         instance.instancer = p_instancer;
         instance.instance_kind = p_instance_kind;
         _read_model(instance);
+        _model_follow(instance);
         emit_signal(instance_created_signal, rid);
         return rid;
+    }
+
+    /// The changes of an instance's model followed from now on - its changed signal, connected once a
+    /// model - the instance marked read of the model as it is now
+    void SceneModelRenderingBackend::_model_follow(InstanceData &p_instance) {
+        if (p_instance.model.is_null()) {
+            return;
+        }
+        const uint64_t model = p_instance.model->get_instance_id();
+        if (!model_versions.has(model)) {
+            model_versions[model] = 0;
+            p_instance.model->connect(
+                    "changed", callable_mp(this, &SceneModelRenderingBackend::_on_model_changed).bind(model));
+        }
+        p_instance.model_version = model_versions[model];
+    }
+
+    void SceneModelRenderingBackend::_on_model_changed(const uint64_t p_model) {
+        model_versions[p_model] += 1;
     }
 
     /// Nothing is loaded until the camera comes within p_range_end of it (SceneryStreamingServer);
@@ -709,6 +729,7 @@ namespace godot {
         if (instance->model.is_null()) {
             instance->model = model_load(instance->model_path);
             _read_model(*instance);
+            _model_follow(*instance);
         }
         instance_build(p_instance);
     }
@@ -762,6 +783,12 @@ namespace godot {
         _clear(*instance);
         if (instance->model.is_null()) {
             return;
+        }
+        // its model changed since it was read - its scene packed anew - read again as it is now
+        const uint64_t *version = model_versions.getptr(instance->model->get_instance_id());
+        if (version != nullptr && *version != instance->model_version) {
+            _read_model(*instance);
+            instance->model_version = *version;
         }
         const bool dynamic = instance->instance_kind == ModelRenderingServer::INSTANCE_KIND_DYNAMIC;
         if (instance->instancer == ModelRenderingServer::INSTANCER_OPTIMIZED) {

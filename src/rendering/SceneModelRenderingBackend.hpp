@@ -108,6 +108,8 @@ namespace godot {
 
             struct InstanceData {
                     Ref<PackedScene> model;
+                    /* The change of its model it was read of (_model_follow()) */
+                    uint64_t model_version = 0;
                     Instancer instancer = ModelRenderingServer::INSTANCER_OPTIMIZED;
                     /// A dynamic instance moves: it takes the GI without being baked into it
                     InstanceKind instance_kind = ModelRenderingServer::INSTANCE_KIND_STATIC;
@@ -183,8 +185,13 @@ namespace godot {
             Ref<Material> glare_material;
             Ref<QuadMesh> glare_mesh;
             int stream_owner = -1;
+            /* How many times each model read was changed (its Resource changed signal), by its id: an
+             * instance of a model changed since it was read is read again as it is built */
+            HashMap<uint64_t, uint64_t> model_versions;
 
             static void _read_model(InstanceData &p_instance);
+            void _model_follow(InstanceData &p_instance);
+            void _on_model_changed(uint64_t p_model);
             static void _replace_materials(InstanceData &p_instance);
             static StringName _part_path(const InstanceData &p_instance, const StringName &p_part);
             static void _read_node(
