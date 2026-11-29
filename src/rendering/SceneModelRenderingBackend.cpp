@@ -1,4 +1,5 @@
 #include "rendering/SceneModelRenderingBackend.hpp"
+#include "rendering/SmokeServer.hpp"
 #include "scenery/SceneryStreamingServer.hpp"
 #include "signalling/SignallingServer.hpp"
 
@@ -83,14 +84,68 @@ namespace godot {
         const char *const GLARE_COLOR_PARAMETER = "light_color";
         const char *const GLARE_COS_OUTER_PARAMETER = "cos_outer";
         const char *const GLARE_LEVEL_PARAMETER = "glare_level";
-        /* An axis written as its three components, limits as their two */
+        /* An axis written as its three components, limits and a range as their two */
         constexpr int64_t AXIS_COMPONENTS = 3;
         constexpr int64_t LIMITS_BOUNDS = 2;
+        constexpr int64_t RANGE_VALUES = 2;
+        /* The keys of an emitter's extras (the format's smoke_source) */
+        const char *const SMOKE_SOURCE_KEY = "smoke_source";
+        const char *const SMOKE_RATE_KEY = "rate";
+        const char *const SMOKE_MAX_PARTICLES_KEY = "max_particles";
+        const char *const SMOKE_LIFETIME_KEY = "lifetime";
+        const char *const SMOKE_SPEED_KEY = "speed";
+        const char *const SMOKE_CONE_ANGLE_KEY = "cone_angle";
+        const char *const SMOKE_SIZE_KEY = "size";
+        const char *const SMOKE_GROWTH_KEY = "growth";
+        const char *const SMOKE_ACCELERATION_KEY = "acceleration";
+        const char *const SMOKE_DRAG_KEY = "drag";
+        const char *const SMOKE_INHERIT_VELOCITY_KEY = "inherit_velocity";
+        const char *const SMOKE_MATERIAL_KEY = "material";
+
         /* The textures of a slot (ModelRenderingServer.instance_set_replaceable_textures()) */
         const char *const BASE_COLOR_TEXTURE = "base_color";
         const char *const ORM_TEXTURE = "orm";
         const char *const NORMAL_TEXTURE = "normal";
     } // namespace
+
+    /* The particles of an emitter as the format describes them (smoke_source): its rate, its
+     * particles' lifetime, speed, size and growth of their ranges, the cone they leave in (its
+     * half-angle [rad]), their acceleration, drag and the share of the emitter's velocity they take */
+    static Ref<SmokeSource> smoke_source_of(const Dictionary &p_smoke) {
+        Ref<SmokeSource> source;
+        source.instantiate();
+        const auto range = [&p_smoke](const char *p_key, double &p_r_min, double &p_r_max) {
+            const Array values = p_smoke.get(p_key, Array());
+            if (values.size() == RANGE_VALUES) {
+                p_r_min = values[0];
+                p_r_max = values[1];
+            }
+        };
+        double low = 0.0;
+        double high = 0.0;
+        source->set_spawn_rate(p_smoke.get(SMOKE_RATE_KEY, 0.0));
+        source->set_max_particles(p_smoke.get(SMOKE_MAX_PARTICLES_KEY, 0));
+        range(SMOKE_LIFETIME_KEY, low, high);
+        source->set_particle_lifetime_min(low);
+        source->set_particle_lifetime_max(high);
+        low = high = 0.0;
+        range(SMOKE_SPEED_KEY, low, high);
+        source->set_velocity_min(low);
+        source->set_velocity_max(high);
+        low = high = 0.0;
+        range(SMOKE_SIZE_KEY, low, high);
+        source->set_size_min(low);
+        source->set_size_max(high);
+        source->set_inclination_max(Math::rad_to_deg(static_cast<double>(p_smoke.get(SMOKE_CONE_ANGLE_KEY, 0.0))));
+        source->set_size_step(p_smoke.get(SMOKE_GROWTH_KEY, 0.0));
+        const Array acceleration = p_smoke.get(SMOKE_ACCELERATION_KEY, Array());
+        if (acceleration.size() == AXIS_COMPONENTS) {
+            source->set_acceleration(Vector3(acceleration[0], acceleration[1], acceleration[2]));
+        }
+        source->set_drag(p_smoke.get(SMOKE_DRAG_KEY, 0.0));
+        source->set_inherit_velocity(p_smoke.get(SMOKE_INHERIT_VELOCITY_KEY, 0.0));
+        return source;
+    }
 
     /// The model's nodes read off a scene made of it and freed at once: its meshes with the nodes
     /// above them, and every node's own transform by its path from the root; what was set of its
@@ -101,6 +156,7 @@ namespace godot {
         p_instance.rotation_controls.clear();
         p_instance.light_controls.clear();
         p_instance.lens_controls.clear();
+        p_instance.emitter_controls.clear();
         p_instance.lens_states.clear();
         p_instance.part_local_transforms.clear();
         p_instance.part_model_transforms.clear();
@@ -309,6 +365,16 @@ namespace godot {
                                     extras.get(LIGHT_GLARE_KEY, true)});
                 }
             }
+            // an emitter of particles (the format's smoke_source), of its channel or always on
+            const Variant smoke_data = extras.get(SMOKE_SOURCE_KEY, Variant());
+            if (smoke_data.get_type() == Variant::DICTIONARY) {
+                const Dictionary smoke = smoke_data;
+                p_instance.emitter_controls.push_back(
+                        EmitterControl{
+                                names, transforms, smoke_source_of(smoke),
+                                String(smoke.get(SMOKE_MATERIAL_KEY, String())),
+                                String(smoke.get(CONTROL_SOURCE_KEY, String())), smoke.get(CONTROL_DEFAULT_KEY, 1.0)});
+            }
             const String light_id = extras.get(LIGHT_ID_KEY, String());
             if (!light_id.is_empty()) {
                 const String state = extras.get(LIGHT_STATE_KEY, String());
@@ -504,10 +570,33 @@ namespace godot {
     }
 
     /// Where the instance's meshes, nodes and collision shapes stand, of their parts' poses
+    /* The emitters where their nodes are, drawn while the instance and their nodes are, at their
+     * channels' levels - of their level of none without a value */
+    void SceneModelRenderingBackend::_apply_emitters(const InstanceData &p_instance) const {
+        SmokeServer *smoke = SmokeServer::get_instance();
+        if (smoke == nullptr) {
+            return;
+        }
+        for (int index = 0; index < p_instance.emitters.size(); ++index) {
+            const EmitterControl &control = p_instance.emitter_controls[index];
+            const RID &emitter = p_instance.emitters[index];
+            smoke->smoke_set_transform(
+                    emitter, p_instance.transform *
+                                     _get_path_transform(p_instance, control.path_names, control.path_transforms));
+            smoke->smoke_set_visible(emitter, p_instance.visible && _is_path_visible(p_instance, control.path_names));
+            const double level =
+                    control.channel.is_empty()
+                            ? control.default_value
+                            : static_cast<double>(p_instance.channels.get(control.channel, control.default_value));
+            smoke->smoke_set_intensity(emitter, static_cast<float>(CLAMP(level, 0.0, 1.0)));
+        }
+    }
+
     void SceneModelRenderingBackend::_apply_poses(InstanceData &p_instance) const {
         if (!p_instance.built) {
             return;
         }
+        _apply_emitters(p_instance);
         PhysicsServer3D *ps = PhysicsServer3D::get_singleton();
         for (int index = 0; index < p_instance.bodies.size(); ++index) {
             const ShapePart &shape = p_instance.shapes[index];
@@ -686,6 +775,12 @@ namespace godot {
             ps->free_rid(body);
         }
         p_instance.bodies.clear();
+        if (SmokeServer *smoke = SmokeServer::get_instance(); smoke != nullptr) {
+            for (const RID &emitter: p_instance.emitters) {
+                smoke->smoke_free(emitter);
+            }
+        }
+        p_instance.emitters.clear();
         Node3D *root = _get_root(p_instance);
         if (root != nullptr) {
             root->queue_free();
@@ -920,6 +1015,16 @@ namespace godot {
             ps->body_set_collision_mask(body, 0);
             ps->body_set_space(body, instance->space);
             instance->bodies.push_back(body);
+        }
+        // its emitters, of the particles of the SmokeServer, standing in the instance's scenario
+        if (SmokeServer *smoke = SmokeServer::get_instance(); smoke != nullptr) {
+            for (const EmitterControl &control: instance->emitter_controls) {
+                const RID emitter = smoke->smoke_create(dynamic ? SmokeServer::KIND_DYNAMIC : SmokeServer::KIND_STATIC);
+                smoke->smoke_set_source(emitter, control.source);
+                smoke->smoke_set_sprite(emitter, smoke->smoke_material_get_sprite(control.material));
+                smoke->smoke_set_scenario(emitter, instance->scenario);
+                instance->emitters.push_back(emitter);
+            }
         }
         instance->built = true;
         _apply(*instance);

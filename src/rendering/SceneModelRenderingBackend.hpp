@@ -1,5 +1,6 @@
 #pragma once
 #include "rendering/ModelRenderingBackend.hpp"
+#include "rendering/SmokeSource.hpp"
 #include "utils/RIDHash.hpp"
 
 #include <godot_cpp/classes/mesh.hpp>
@@ -58,6 +59,19 @@ namespace godot {
             /* One collision shape of a model: the nodes from the scene's root down to its shape's node,
              * as a mesh's (MeshPart), so that it is posed as the meshes of its part are; the physics
              * layer of its body's role (ModelRenderingServer.BODY_LAYER_SETTING, .INTERIOR_...) */
+            /* An emitter of the model (the format's smoke_source): the nodes from the scene's root down
+             * to its node, as a mesh's (MeshPart), the particles it gives, the material it is drawn
+             * with - by its id, a library's (SmokeServer.smoke_material_set_sprite()) - and the
+             * channel its rate is times, of its level of none */
+            struct EmitterControl {
+                    Vector<StringName> path_names;
+                    Vector<Transform3D> path_transforms;
+                    Ref<SmokeSource> source;
+                    StringName material;
+                    StringName channel;
+                    double default_value = 1.0;
+            };
+
             struct ShapePart {
                     Ref<Shape3D> shape;
                     Vector<StringName> path_names;
@@ -130,6 +144,9 @@ namespace godot {
                      * them (_pose_channels()): a light's energy and a lens's emission times its level */
                     Vector<LightControl> light_controls;
                     Vector<LensControl> lens_controls;
+                    /* Its emitters (_read_model()), a SmokeServer emitter each once built, by their order */
+                    Vector<EmitterControl> emitter_controls;
+                    Vector<RID> emitters;
                     HashMap<StringName, float> light_levels;
                     HashMap<StringName, float> lens_levels;
                     /* The lenses of a state of their light by their parts (_read_model()), drawn only
@@ -200,6 +217,7 @@ namespace godot {
                     const Node *p_node, const Vector<StringName> &p_names, const Vector<Transform3D> &p_transforms,
                     InstanceData &p_instance);
             static bool _pose_channels(InstanceData &p_instance);
+            void _apply_emitters(const InstanceData &p_instance) const;
             static Transform3D _get_part_pose(const InstanceData &p_instance, const StringName &p_part);
             static Transform3D _get_path_transform(
                     const InstanceData &p_instance, const Vector<StringName> &p_names,

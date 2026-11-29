@@ -131,6 +131,13 @@
 				Whether an end of [param vehicle] couples as an automatic coupler, its adapter's or its own.
 			</description>
 		</method>
+		<method name="exhaust_get_channel" qualifiers="const">
+			<return type="StringName" />
+			<param index="0" name="exhaust" type="int" />
+			<description>
+				The channel of the model format the engine's exhaust [param exhaust] emits on: [code]engine.exhaust.&lt;n&gt;.output[/code] ([method VehicleServer.emitter_channel_set_level]).
+			</description>
+		</method>
 		<method name="interior_light_get_channel" qualifiers="const">
 			<return type="StringName" />
 			<description>

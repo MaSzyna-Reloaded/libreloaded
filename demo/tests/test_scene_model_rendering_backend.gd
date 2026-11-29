@@ -475,6 +475,36 @@ func test_a_part_of_a_channel_of_its_own_glows_at_its_level() -> void:
     assert_almost_eq(emission.call(), 0.0, 0.001, "dark at 0")
 
 
+## A node of the format's smoke_source an emitter of the SmokeServer while the instance is built, of
+## the particles it describes; none once the instance is freed
+func test_an_emitter_of_the_model_is_built_with_it() -> void:
+    var root:Node3D = Node3D.new()
+    root.name = "Engine"
+    var exhaust:Node3D = Node3D.new()
+    exhaust.name = "Exhaust_0"
+    exhaust.position = Vector3(0.0, 3.0, 0.0)
+    exhaust.set_meta(&"extras", {"smoke_source": {"rate": 40.0, "max_particles": 600, "lifetime": [3.0, 7.0],
+            "speed": [1.5, 3.0], "size": [0.15, 0.3], "cone_angle": 0.12, "growth": 0.5,
+            "acceleration": [0.0, 0.3, 0.0], "drag": 0.2, "inherit_velocity": 1.0,
+            "material": "effects.diesel_smoke", "source": "engine.exhaust.0.output", "default": 0.0}})
+    root.add_child(exhaust)
+    exhaust.owner = root
+    var scene:PackedScene = PackedScene.new()
+    scene.pack(root)
+    root.free()
+    var before:int = int(SmokeServer.smoke_get_statistics()["total"])
+
+    _instance = ModelRenderingServer.instance_create(BACKEND, scene, ModelRenderingServer.INSTANCER_OPTIMIZED,
+            ModelRenderingServer.INSTANCE_KIND_DYNAMIC)
+    ModelRenderingServer.instance_build(_instance)
+    ModelRenderingServer.instance_set_channels(_instance, {"engine.exhaust.0.output": 0.5})
+
+    assert_eq(int(SmokeServer.smoke_get_statistics()["total"]), before + 1, "an emitter of the node")
+    ModelRenderingServer.instance_free(_instance)
+    _instance = RID()
+    assert_eq(int(SmokeServer.smoke_get_statistics()["total"]), before, "gone with the instance")
+
+
 ## A part of the model it governs not the visibility of - none hidden, no lens of a state - left as
 ## whoever else shows it leaves it as the lights' levels change (a cab's controls showing their lamps)
 func test_a_part_it_governs_not_is_left_as_it_is_shown() -> void:
