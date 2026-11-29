@@ -475,6 +475,34 @@ func test_a_part_of_a_channel_of_its_own_glows_at_its_level() -> void:
     assert_almost_eq(emission.call(), 0.0, 0.001, "dark at 0")
 
 
+## A model changed - its scene packed anew and announced (Resource.changed) - is built of as it is
+## now: its light of the energy it has now, at its channel's level
+func test_a_model_changed_is_built_of_as_it_is_now() -> void:
+    var attached:Node3D = Node3D.new()
+    add_child_autofree(attached)
+    var scene:PackedScene = PackedScene.new()
+    var made:Node = (ModelRenderingServer.model_load(BACKEND, LIGHTS_MODEL) as PackedScene).instantiate()
+    scene.pack(made)
+    made.free()
+    _instance = ModelRenderingServer.instance_create(BACKEND, scene, ModelRenderingServer.INSTANCER_NODES,
+            ModelRenderingServer.INSTANCE_KIND_DYNAMIC)
+    ModelRenderingServer.instance_attach_object_instance_id(_instance, attached.get_instance_id())
+    ModelRenderingServer.instance_build(_instance)
+    ModelRenderingServer.instance_set_channels(_instance, {HEADLIGHT_CHANNEL: DIMMED})
+    var changed:Node = scene.instantiate()
+    (changed.find_child("Headlight", true, false) as Light3D).light_energy = HEADLIGHT_ENERGY * 2.0
+    scene.pack(changed)
+    changed.free()
+    scene.emit_changed()
+
+    ModelRenderingServer.instance_build(_instance)
+    # the nodes built before let go of at the frame's end
+    await get_tree().process_frame
+
+    var light:SpotLight3D = attached.find_child("Headlight", true, false) as SpotLight3D
+    assert_almost_eq(light.light_energy, HEADLIGHT_ENERGY * 2.0 * DIMMED, 0.001, "its energy now times its level")
+
+
 ## A lens of a state of its light (the model format's light_state) drawn only in that state: the lit
 ## lamp's mesh while its light shines, the unlit one's while it does not; one of no state always
 func test_a_lens_of_a_state_of_its_light_is_drawn_only_in_that_state() -> void:
