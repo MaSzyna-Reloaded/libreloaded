@@ -182,8 +182,10 @@ namespace godot {
 
 
     /// Each material of the model's meshes of a slot the replaceable textures have, copied with the
-    /// slot's textures: the base colour; occlusion, roughness and metalness of one texture's red,
-    /// green and blue; the normal map - none while there are none
+    /// slot's textures: the base colour - its glow's too, of a material glowing of its base colour's
+    /// texture or of none (a lamp's glass, a lit interior of the livery's colours); occlusion,
+    /// roughness and metalness of one texture's red, green and blue; the normal map - none while
+    /// there are none
     void SceneModelRenderingBackend::_replace_materials(InstanceData &p_instance) {
         p_instance.replaced_materials.clear();
         if (p_instance.replaceable_textures.is_empty()) {
@@ -204,6 +206,11 @@ namespace godot {
                 Ref<BaseMaterial3D> replaced = own->duplicate();
                 const Ref<Texture2D> base_color = textures.get(BASE_COLOR_TEXTURE, Variant());
                 if (base_color.is_valid()) {
+                    const Ref<Texture2D> glow = own->get_texture(BaseMaterial3D::TEXTURE_EMISSION);
+                    if (own->get_feature(BaseMaterial3D::FEATURE_EMISSION) &&
+                        (glow.is_null() || glow == own->get_texture(BaseMaterial3D::TEXTURE_ALBEDO))) {
+                        replaced->set_texture(BaseMaterial3D::TEXTURE_EMISSION, base_color);
+                    }
                     replaced->set_texture(BaseMaterial3D::TEXTURE_ALBEDO, base_color);
                 }
                 const Ref<Texture2D> orm = textures.get(ORM_TEXTURE, Variant());
