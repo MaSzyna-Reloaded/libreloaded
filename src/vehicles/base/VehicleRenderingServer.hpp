@@ -121,9 +121,9 @@ namespace godot {
                     /* Every pose of the exterior, sent to it in one call */
                     Dictionary poses;
                     /* The values of the channels the exterior's parts are driven by: its lights' and its
-                     * emitters' levels (VehicleServer.light_channel_get_levels(), emitter_...), its moving
-                     * parts' as the kind's
-                     * _pose_running_gear() poses them */
+                     * emitters' levels (VehicleServer.light_channel_get_levels(), emitter_...), its
+                     * interactive parts' positions (part_get_positions()), its moving parts' as the
+                     * kind's _pose_running_gear() poses them */
                     Dictionary channels;
                     /* Born optimized: a scenery's vehicles built as node hierarchies (cars,
                      * interiors) filled the load; _update_detail() details the near ones */
@@ -132,6 +132,8 @@ namespace godot {
                      * shown in the editor's Scene dock */
                     bool editable = false;
                     RID pickable;
+                    /* Its parts the player operates (VehicleInteractiveParts), each picked by a click on it */
+                    Vector<RID> part_pickables;
                     RID detection_area;
                     RID detection_shape;
                     /* vehicle_set_shown_cabin() */
@@ -259,6 +261,10 @@ namespace godot {
             void _on_vehicle_config_changed(const RID &p_vehicle);
             void _on_vehicle_freed(const RID &p_vehicle);
             void _on_channel_level_changed(const RID &p_vehicle, const StringName &p_channel, double p_level);
+            void _on_part_position_changed(const RID &p_vehicle, const StringName &p_part, double p_position);
+            /* The vehicle's interactive parts turned in its model as their configuration says
+             * (VehicleInteractivePart), by their channels */
+            void _part_rotations_send(const RID &p_vehicle, const Visual &p_visual);
             void _send_channels(const Visual &p_visual);
             void _on_instance_built(const RID &p_instance);
 

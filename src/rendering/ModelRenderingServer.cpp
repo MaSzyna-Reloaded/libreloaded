@@ -131,6 +131,15 @@ namespace godot {
         ClassDB::bind_method(
                 D_METHOD("instance_intersect_segment", "instance", "from", "to"),
                 &ModelRenderingServer::instance_intersect_segment);
+        ClassDB::bind_method(
+                D_METHOD("instance_part_intersect_segment", "instance", "part", "from", "to"),
+                &ModelRenderingServer::instance_part_intersect_segment);
+        ClassDB::bind_method(
+                D_METHOD("instance_set_part_material_overlay", "instance", "part", "material"),
+                &ModelRenderingServer::instance_set_part_material_overlay);
+        ClassDB::bind_method(
+                D_METHOD("instance_set_part_rotation_control", "instance", "part", "control"),
+                &ModelRenderingServer::instance_set_part_rotation_control);
 
         BIND_ENUM_CONSTANT(INSTANCER_OPTIMIZED);
         BIND_ENUM_CONSTANT(INSTANCER_NODES);
@@ -539,6 +548,27 @@ namespace godot {
         const ModelRenderingBackend *backend = _get_instance_backend(p_instance);
         ERR_FAIL_NULL_V(backend, Dictionary());
         return backend->instance_intersect_segment(p_instance, p_from, p_to);
+    }
+
+    Dictionary ModelRenderingServer::instance_part_intersect_segment(
+            const RID &p_instance, const StringName &p_part, const Vector3 &p_from, const Vector3 &p_to) const {
+        const ModelRenderingBackend *backend = _get_instance_backend(p_instance);
+        ERR_FAIL_NULL_V(backend, Dictionary());
+        return backend->instance_part_intersect_segment(p_instance, p_part, p_from, p_to);
+    }
+
+    void ModelRenderingServer::instance_set_part_material_overlay(
+            const RID &p_instance, const StringName &p_part, const Ref<Material> &p_material) {
+        ModelRenderingBackend *backend = _get_instance_backend(p_instance);
+        ERR_FAIL_NULL(backend);
+        backend->instance_set_part_material_overlay(p_instance, p_part, p_material);
+    }
+
+    void ModelRenderingServer::instance_set_part_rotation_control(
+            const RID &p_instance, const StringName &p_part, const Dictionary &p_control) {
+        ModelRenderingBackend *backend = _get_instance_backend(p_instance);
+        ERR_FAIL_NULL(backend);
+        backend->instance_set_part_rotation_control(p_instance, p_part, p_control);
     }
 
     Dictionary ModelRenderingServer::instance_find_nearest_hit(const Vector3 &p_from, const Vector3 &p_to) const {

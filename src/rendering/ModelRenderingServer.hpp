@@ -210,6 +210,20 @@ namespace godot {
             /// The nearest hit of the segment on the instance's meshes: {position, distance}, empty for none
             Dictionary
             instance_intersect_segment(const RID &p_instance, const Vector3 &p_from, const Vector3 &p_to) const;
+            /// The nearest hit of the segment on the meshes of the instance's part and its children - a
+            /// part named as instance_has_part() takes it, or by its semantic_id - as
+            /// instance_intersect_segment() gives it, empty for none
+            Dictionary instance_part_intersect_segment(
+                    const RID &p_instance, const StringName &p_part, const Vector3 &p_from, const Vector3 &p_to) const;
+            /// Drawn over the materials of the instance's part and its children (an outline), none for
+            /// nothing - one part of the instance at a time, the instance's own overlay drawn over all
+            void instance_set_part_material_overlay(
+                    const RID &p_instance, const StringName &p_part, const Ref<Material> &p_material);
+            /// The part - named as instance_has_part() takes it, or by its semantic_id - turned by a channel
+            /// as p_control says, the model format's rotation_control ({source, axis, scale, offset,
+            /// default, limits}), in place of what its model says; kept across rebuilds
+            void instance_set_part_rotation_control(
+                    const RID &p_instance, const StringName &p_part, const Dictionary &p_control);
             /* The nearest of the built, visible instances the segment meets: { instance, distance }
              * as instance_intersect_segment() gives it, empty when it meets none. Only an instance
              * whose bounds the segment crosses is intersected; built instances are the ones near

@@ -322,27 +322,23 @@ namespace godot {
             // a node turned by a channel (the model format's rotation_control): of a source and an axis
             const Dictionary extras =
                     p_node->has_meta(EXTRAS_META) ? Dictionary(p_node->get_meta(EXTRAS_META)) : Dictionary();
-            const Variant control_data = extras.get(ROTATION_CONTROL_KEY, Variant());
-            if (control_data.get_type() == Variant::DICTIONARY) {
-                const Dictionary control = control_data;
-                const Array axis = control.get(CONTROL_AXIS_KEY, Array());
-                const String source = control.get(CONTROL_SOURCE_KEY, String());
-                if (!source.is_empty() && axis.size() == AXIS_COMPONENTS) {
-                    RotationControl rotation;
-                    rotation.part = path;
-                    rotation.source = source;
-                    rotation.axis = Vector3(axis[0], axis[1], axis[2]).normalized();
-                    rotation.scale = control.get(CONTROL_SCALE_KEY, 1.0);
-                    rotation.offset = control.get(CONTROL_OFFSET_KEY, 0.0);
-                    rotation.default_value = control.get(CONTROL_DEFAULT_KEY, 0.0);
-                    const Array limits = control.get(CONTROL_LIMITS_KEY, Array());
-                    rotation.limited = limits.size() == LIMITS_BOUNDS;
-                    if (rotation.limited) {
-                        rotation.limit_min = limits[0];
-                        rotation.limit_max = limits[1];
-                    }
-                    p_instance.rotation_controls.push_back(rotation);
+            // a part named by its semantic_id as well, as the model format addresses it
+            const StringName semantic_id = String(extras.get(SEMANTIC_ID_KEY, String()));
+            if (!semantic_id.is_empty()) {
+                p_instance.part_paths[semantic_id] = p_instance.part_paths.has(semantic_id) ? StringName() : path;
+            }
+            // its rotation set (instance_set_part_rotation_control()) - by its name, its path or its
+            // semantic_id - in place of its model's
+            Variant control_data = extras.get(ROTATION_CONTROL_KEY, Variant());
+            for (const StringName &key: {name, path, semantic_id}) {
+                if (!key.is_empty() && p_instance.rotation_overrides.has(key)) {
+                    control_data = p_instance.rotation_overrides[key];
                 }
+            }
+            RotationControl rotation;
+            if (control_data.get_type() == Variant::DICTIONARY && _rotation_control_read(control_data, rotation)) {
+                rotation.part = path;
+                p_instance.rotation_controls.push_back(rotation);
             }
             // a light dimmed by a channel, and a lens of a light (named here, its channel once all
             // the lights are read)
@@ -667,8 +663,9 @@ namespace godot {
                     rs->instance_set_surface_override_material(
                             render_instance, surface, material.is_valid() ? material->get_rid() : RID());
                 }
+                const Ref<Material> overlay = _get_mesh_overlay(p_instance, mesh);
                 rs->instance_geometry_set_material_overlay(
-                        render_instance, p_instance.overlay.is_valid() ? p_instance.overlay->get_rid() : RID());
+                        render_instance, overlay.is_valid() ? overlay->get_rid() : RID());
                 for (const Variant &name: p_instance.shader_parameters.keys()) {
                     rs->instance_geometry_set_shader_parameter(
                             render_instance, name, p_instance.shader_parameters[name]);
@@ -746,7 +743,7 @@ namespace godot {
             for (int surface = 0; surface < mesh.mesh->get_surface_count(); ++surface) {
                 mesh_instance->set_surface_override_material(surface, _get_surface_material(p_instance, mesh, surface));
             }
-            mesh_instance->set_material_overlay(p_instance.overlay);
+            mesh_instance->set_material_overlay(_get_mesh_overlay(p_instance, mesh));
             mesh_instance->set_layer_mask(p_instance.layer_mask);
             for (const Variant &name: p_instance.shader_parameters.keys()) {
                 mesh_instance->set_instance_shader_parameter(name, p_instance.shader_parameters[name]);
@@ -1164,6 +1161,50 @@ namespace godot {
         }
     }
 
+    bool SceneModelRenderingBackend::_rotation_control_read(const Dictionary &p_control, RotationControl &p_rotation) {
+        const Array axis = p_control.get(CONTROL_AXIS_KEY, Array());
+        const String source = p_control.get(CONTROL_SOURCE_KEY, String());
+        if (source.is_empty() || axis.size() != AXIS_COMPONENTS) {
+            return false;
+        }
+        p_rotation.source = source;
+        p_rotation.axis = Vector3(axis[0], axis[1], axis[2]).normalized();
+        p_rotation.scale = p_control.get(CONTROL_SCALE_KEY, 1.0);
+        p_rotation.offset = p_control.get(CONTROL_OFFSET_KEY, 0.0);
+        p_rotation.default_value = p_control.get(CONTROL_DEFAULT_KEY, 0.0);
+        const Array limits = p_control.get(CONTROL_LIMITS_KEY, Array());
+        p_rotation.limited = limits.size() == LIMITS_BOUNDS;
+        if (p_rotation.limited) {
+            p_rotation.limit_min = limits[0];
+            p_rotation.limit_max = limits[1];
+        }
+        return true;
+    }
+
+    /// Kept for its part's rebuilds (_read_node()); of a model built, its part turned so at once
+    void SceneModelRenderingBackend::instance_set_part_rotation_control(
+            const RID &p_instance, const StringName &p_part, const Dictionary &p_control) {
+        InstanceData *instance = instances.getptr(p_instance);
+        ERR_FAIL_NULL(instance);
+        instance->rotation_overrides[p_part] = p_control.duplicate(true);
+        const StringName path = _part_path(*instance, p_part);
+        if (!instance->part_model_transforms.has(path)) {
+            return;
+        }
+        for (int64_t index = instance->rotation_controls.size() - 1; index >= 0; --index) {
+            if (instance->rotation_controls[index].part == path) {
+                instance->rotation_controls.remove_at(index);
+            }
+        }
+        RotationControl rotation;
+        if (_rotation_control_read(p_control, rotation)) {
+            rotation.part = path;
+            instance->rotation_controls.push_back(rotation);
+        }
+        _pose_channels(*instance);
+        _apply_poses(*instance);
+    }
+
     void SceneModelRenderingBackend::instance_set_part_visible(
             const RID &p_instance, const String &p_part, const bool p_visible) {
         InstanceData *instance = instances.getptr(p_instance);
@@ -1264,15 +1305,50 @@ namespace godot {
             const RID &p_instance, const Vector3 &p_from, const Vector3 &p_to) const {
         const InstanceData *instance = instances.getptr(p_instance);
         ERR_FAIL_NULL_V(instance, Dictionary());
+        return _intersect_meshes(*instance, StringName(), p_from, p_to);
+    }
+
+    Dictionary SceneModelRenderingBackend::instance_part_intersect_segment(
+            const RID &p_instance, const StringName &p_part, const Vector3 &p_from, const Vector3 &p_to) const {
+        const InstanceData *instance = instances.getptr(p_instance);
+        ERR_FAIL_NULL_V(instance, Dictionary());
+        const StringName path = _part_path(*instance, p_part);
+        ERR_FAIL_COND_V_MSG(
+                !instance->part_model_transforms.has(path), Dictionary(), vformat("No part %s in the model.", p_part));
+        return _intersect_meshes(*instance, path, p_from, p_to);
+    }
+
+    void SceneModelRenderingBackend::instance_set_part_material_overlay(
+            const RID &p_instance, const StringName &p_part, const Ref<Material> &p_material) {
+        InstanceData *instance = instances.getptr(p_instance);
+        ERR_FAIL_NULL(instance);
+        instance->overlay_part = p_material.is_valid() ? p_part : StringName();
+        instance->part_overlay = p_material;
+        _apply(*instance);
+    }
+
+    Ref<Material>
+    SceneModelRenderingBackend::_get_mesh_overlay(const InstanceData &p_instance, const MeshPart &p_mesh) const {
+        if (p_instance.overlay.is_valid() || p_instance.overlay_part.is_empty()) {
+            return p_instance.overlay;
+        }
+        return p_mesh.path_names.has(_part_path(p_instance, p_instance.overlay_part)) ? p_instance.part_overlay
+                                                                                      : Ref<Material>();
+    }
+
+    Dictionary SceneModelRenderingBackend::_intersect_meshes(
+            const InstanceData &p_instance, const StringName &p_part_path, const Vector3 &p_from,
+            const Vector3 &p_to) const {
         Geometry3D *geometry = Geometry3D::get_singleton();
         Dictionary nearest;
         real_t nearest_distance = Math::INF;
-        for (const MeshPart &mesh: instance->meshes) {
-            if (!_is_path_visible(*instance, mesh.path_names)) {
+        for (const MeshPart &mesh: p_instance.meshes) {
+            if (!_is_path_visible(p_instance, mesh.path_names) ||
+                (!p_part_path.is_empty() && !mesh.path_names.has(p_part_path))) {
                 continue;
             }
             const Transform3D transform =
-                    instance->transform * _get_path_transform(*instance, mesh.path_names, mesh.path_transforms);
+                    p_instance.transform * _get_path_transform(p_instance, mesh.path_names, mesh.path_transforms);
             const PackedVector3Array faces = mesh.mesh->get_faces();
             for (int64_t index = 0; index + 2 < faces.size(); index += 3) {
                 const Variant hit = geometry->segment_intersects_triangle(

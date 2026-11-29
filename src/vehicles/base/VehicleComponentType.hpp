@@ -32,6 +32,8 @@ namespace godot {
                 COMPONENT_WIPERS,
                 COMPONENT_RADIO,
                 COMPONENT_WHEELS,
+                /* The parts the player operates outside the cab (VehicleInteractiveParts) */
+                COMPONENT_PARTS,
                 /* Where a kind of vehicle's own kinds start */
                 COMPONENT_TYPE_MAX,
             };

@@ -501,6 +501,8 @@ func _show_view(view:Node3D) -> void:
     get_tree().set_group(EnvironmentNode.GROUP, &"cabin_view", in_cabin)
     SceneryHUDMouseServer.mouse_set_camera(camera.get_instance_id())
     SceneryHUDMouseServer.mouse_set_active(not in_cabin)
+    # a vehicle outlined whole from outside it; walking around it, its parts are picked instead
+    SceneryHUDMouseServer.mouse_set_vehicles_active(view == follow_view)
     _draw_cab_interior()
     camera_changed.emit(camera)
 

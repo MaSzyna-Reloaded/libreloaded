@@ -139,6 +139,9 @@ namespace godot {
                      * their poses of them (_pose_channels()), in place of part_poses' */
                     Dictionary channels;
                     Vector<RotationControl> rotation_controls;
+                    /* instance_set_part_rotation_control(): the rotation_control of a part, by its name as
+                     * set, in place of its model's - kept across rebuilds */
+                    Dictionary rotation_overrides;
                     HashMap<StringName, Transform3D> channel_poses;
                     /* The lights and the lenses the channels dim (_read_model()), and their levels of
                      * them (_pose_channels()): a light's energy and a lens's emission times its level */
@@ -163,6 +166,10 @@ namespace godot {
                     float emission_energy = -1.0F;
                     uint32_t layer_mask = DEFAULT_LAYER_MASK;
                     Ref<Material> overlay;
+                    /* instance_set_part_material_overlay(): the part, as it was named, and what is drawn
+                     * over it */
+                    StringName overlay_part;
+                    Ref<Material> part_overlay;
                     /* instance_set_replaceable_textures(), and the model's materials of their slots
                      * with them, by the material each is of (_replace_materials()) */
                     Dictionary replaceable_textures;
@@ -217,6 +224,9 @@ namespace godot {
                     const Node *p_node, const Vector<StringName> &p_names, const Vector<Transform3D> &p_transforms,
                     InstanceData &p_instance);
             static bool _pose_channels(InstanceData &p_instance);
+            /* A part's rotation of a rotation_control's extras (the model format's), none of no source or
+             * axis - a pure reading of the extras, of no state */
+            static bool _rotation_control_read(const Dictionary &p_control, RotationControl &p_rotation);
             void _apply_emitters(const InstanceData &p_instance) const;
             static Transform3D _get_part_pose(const InstanceData &p_instance, const StringName &p_part);
             static Transform3D _get_path_transform(
@@ -224,6 +234,13 @@ namespace godot {
                     const Vector<Transform3D> &p_transforms);
             Node3D *_get_root(const InstanceData &p_instance) const;
             static bool _is_path_visible(const InstanceData &p_instance, const Vector<StringName> &p_names);
+            /* What is drawn over the mesh: the instance's overlay, else its part's of the part it is of */
+            Ref<Material> _get_mesh_overlay(const InstanceData &p_instance, const MeshPart &p_mesh) const;
+            /* The nearest hit of the segment on the instance's visible meshes, posed - of the part at
+             * p_part_path and its children only, of all for an empty one */
+            Dictionary _intersect_meshes(
+                    const InstanceData &p_instance, const StringName &p_part_path, const Vector3 &p_from,
+                    const Vector3 &p_to) const;
             static bool _is_part_visible(const InstanceData &p_instance, const StringName &p_part);
             Ref<Material>
             _get_surface_material(const InstanceData &p_instance, const MeshPart &p_mesh, int p_surface) const;
@@ -291,5 +308,12 @@ namespace godot {
             void instance_set_replaceable_textures(const RID &p_instance, const Dictionary &p_textures) override;
             Dictionary instance_intersect_segment(
                     const RID &p_instance, const Vector3 &p_from, const Vector3 &p_to) const override;
+            Dictionary instance_part_intersect_segment(
+                    const RID &p_instance, const StringName &p_part, const Vector3 &p_from,
+                    const Vector3 &p_to) const override;
+            void instance_set_part_material_overlay(
+                    const RID &p_instance, const StringName &p_part, const Ref<Material> &p_material) override;
+            void instance_set_part_rotation_control(
+                    const RID &p_instance, const StringName &p_part, const Dictionary &p_control) override;
     };
 } // namespace godot

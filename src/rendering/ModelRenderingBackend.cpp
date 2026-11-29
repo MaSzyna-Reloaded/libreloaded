@@ -120,4 +120,16 @@ namespace godot {
 
     void ModelRenderingBackend::instance_set_replaceable_textures(
             const RID & /* p_instance */, const Dictionary & /* p_textures */) {}
+
+    Dictionary ModelRenderingBackend::instance_part_intersect_segment(
+            const RID & /* p_instance */, const StringName & /* p_part */, const Vector3 & /* p_from */,
+            const Vector3 & /* p_to */) const {
+        return {};
+    }
+
+    void ModelRenderingBackend::instance_set_part_material_overlay(
+            const RID & /* p_instance */, const StringName & /* p_part */, const Ref<Material> & /* p_material */) {}
+
+    void ModelRenderingBackend::instance_set_part_rotation_control(
+            const RID & /* p_instance */, const StringName & /* p_part */, const Dictionary & /* p_control */) {}
 } // namespace godot

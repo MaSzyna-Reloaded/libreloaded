@@ -44,7 +44,10 @@
 		<constant name="COMPONENT_WHEELS" value="10" enum="Type">
 			The wheels.
 		</constant>
-		<constant name="COMPONENT_TYPE_MAX" value="11" enum="Type">
+		<constant name="COMPONENT_PARTS" value="11" enum="Type">
+			The parts the player operates outside the cab, [VehicleInteractiveParts].
+		</constant>
+		<constant name="COMPONENT_TYPE_MAX" value="12" enum="Type">
 			Where a kind of vehicle's own kinds start.
 		</constant>
 	</constants>

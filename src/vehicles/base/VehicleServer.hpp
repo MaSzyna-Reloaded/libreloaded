@@ -77,6 +77,8 @@ namespace godot {
                     Dictionary light_channels;
                     /* Its emitters' channels and the level each emits at (emitter_channel_set_level()) */
                     Dictionary emitter_channels;
+                    /* Its interactive parts and the position each stands at (part_set_position()) */
+                    Dictionary part_positions;
             };
 
             /* A place in a vehicle people sit in (cabin_create()): the vehicle it is attached to
@@ -132,6 +134,7 @@ namespace godot {
             static const char *vehicle_moved_signal;
             static const char *light_channel_level_changed_signal;
             static const char *emitter_channel_level_changed_signal;
+            static const char *part_position_changed_signal;
             static const char *vehicle_command_received_signal;
             static const char *vehicle_freed_signal;
             /* Another controller drives the vehicle now - whoever relays its events reconnects */
@@ -315,5 +318,14 @@ namespace godot {
              * by emitter_channel_level_changed as it changes, read by what draws them */
             void emitter_channel_set_level(const RID &p_vehicle, const StringName &p_channel, double p_level);
             Dictionary emitter_channel_get_levels(const RID &p_vehicle) const;
+
+            /* The position an interactive part of the vehicle stands at (the model format's
+             * part.<name>.position): 0 its model's rest pose, 1 the other end. Set only by whoever
+             * moves the part - the vehicle's parts (VehicleInteractiveParts) - announced by
+             * part_position_changed as it changes, read by whatever draws or shows the part */
+            void part_set_position(const RID &p_vehicle, const StringName &p_part, double p_position);
+            Dictionary part_get_positions(const RID &p_vehicle) const;
+            /* The channel the model format drives the part's node by: part.<name>.position */
+            StringName part_get_channel(const StringName &p_part) const;
     };
 } // namespace godot

@@ -7,9 +7,15 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 
 namespace godot {
+    namespace {
+        /* The model format's channel of an interactive part, of its name */
+        const char *const PART_CHANNEL = "part.%s.position";
+    } // namespace
+
     const char *VehicleServer::vehicle_moved_signal = "vehicle_moved";
     const char *VehicleServer::light_channel_level_changed_signal = "light_channel_level_changed";
     const char *VehicleServer::emitter_channel_level_changed_signal = "emitter_channel_level_changed";
+    const char *VehicleServer::part_position_changed_signal = "part_position_changed";
     const char *VehicleServer::vehicle_command_received_signal = "vehicle_command_received";
     const char *VehicleServer::vehicle_freed_signal = "vehicle_freed";
     const char *VehicleServer::vehicle_controller_changed_signal = "vehicle_controller_changed";
@@ -136,6 +142,10 @@ namespace godot {
                 &VehicleServer::emitter_channel_set_level);
         ClassDB::bind_method(
                 D_METHOD("emitter_channel_get_levels", "vehicle"), &VehicleServer::emitter_channel_get_levels);
+        ClassDB::bind_method(
+                D_METHOD("part_set_position", "vehicle", "part", "position"), &VehicleServer::part_set_position);
+        ClassDB::bind_method(D_METHOD("part_get_positions", "vehicle"), &VehicleServer::part_get_positions);
+        ClassDB::bind_method(D_METHOD("part_get_channel", "part"), &VehicleServer::part_get_channel);
 
         ADD_SIGNAL(MethodInfo(
                 vehicle_moved_signal, PropertyInfo(Variant::RID, "vehicle"),
@@ -151,6 +161,9 @@ namespace godot {
         ADD_SIGNAL(MethodInfo(
                 emitter_channel_level_changed_signal, PropertyInfo(Variant::RID, "vehicle"),
                 PropertyInfo(Variant::STRING_NAME, "channel"), PropertyInfo(Variant::FLOAT, "level")));
+        ADD_SIGNAL(MethodInfo(
+                part_position_changed_signal, PropertyInfo(Variant::RID, "vehicle"),
+                PropertyInfo(Variant::STRING_NAME, "part"), PropertyInfo(Variant::FLOAT, "position")));
         ADD_SIGNAL(MethodInfo(vehicle_controller_changed_signal, PropertyInfo(Variant::RID, "vehicle")));
         ADD_SIGNAL(MethodInfo(vehicle_configured_signal, PropertyInfo(Variant::RID, "vehicle")));
         ADD_SIGNAL(MethodInfo(vehicle_built_signal, PropertyInfo(Variant::RID, "vehicle")));
@@ -692,6 +705,25 @@ namespace godot {
     Dictionary VehicleServer::emitter_channel_get_levels(const RID &p_vehicle) const {
         const Vehicle *vehicle = vehicles.getptr(p_vehicle);
         return vehicle != nullptr ? vehicle->emitter_channels.duplicate() : Dictionary();
+    }
+
+    void VehicleServer::part_set_position(const RID &p_vehicle, const StringName &p_part, const double p_position) {
+        Vehicle *vehicle = vehicles.getptr(p_vehicle);
+        ERR_FAIL_NULL(vehicle);
+        if (vehicle->part_positions.has(p_part) && static_cast<double>(vehicle->part_positions[p_part]) == p_position) {
+            return;
+        }
+        vehicle->part_positions[p_part] = p_position;
+        emit_signal(part_position_changed_signal, p_vehicle, p_part, p_position);
+    }
+
+    Dictionary VehicleServer::part_get_positions(const RID &p_vehicle) const {
+        const Vehicle *vehicle = vehicles.getptr(p_vehicle);
+        return vehicle != nullptr ? vehicle->part_positions.duplicate() : Dictionary();
+    }
+
+    StringName VehicleServer::part_get_channel(const StringName &p_part) const {
+        return StringName(vformat(PART_CHANNEL, p_part));
     }
 
     RID VehicleServer::cabin_create() {
