@@ -54,6 +54,11 @@ namespace godot {
         ClassDB::bind_method(
                 D_METHOD("vehicle_pickable_create", "instance", "caption", "vehicle"),
                 &SceneryHUDMouseServer::vehicle_pickable_create);
+        ClassDB::bind_method(
+                D_METHOD("part_pickable_create", "instance", "part", "caption", "pressed"),
+                &SceneryHUDMouseServer::part_pickable_create);
+        ClassDB::bind_method(
+                D_METHOD("mouse_set_vehicles_active", "active"), &SceneryHUDMouseServer::mouse_set_vehicles_active);
         ClassDB::bind_method(D_METHOD("pickable_free", "pickable"), &SceneryHUDMouseServer::pickable_free);
         ClassDB::bind_method(D_METHOD("mouse_input", "event"), &SceneryHUDMouseServer::mouse_input);
         ClassDB::bind_method(D_METHOD("pickable_get_hovered"), &SceneryHUDMouseServer::pickable_get_hovered);
@@ -74,6 +79,21 @@ namespace godot {
         if (!active) {
             _set_hovered(RID());
         }
+    }
+
+    void SceneryHUDMouseServer::mouse_set_vehicles_active(const bool p_active) {
+        vehicles_active = p_active;
+        const Pickable *pickable = pickables.getptr(hovered);
+        if (!vehicles_active && pickable != nullptr && pickable->vehicle.is_valid()) {
+            _set_hovered(RID());
+        }
+    }
+
+    RID SceneryHUDMouseServer::part_pickable_create(
+            const RID &p_instance, const StringName &p_part, const String &p_caption, const Callable &p_pressed) {
+        const RID rid = UtilityFunctions::rid_from_int64(UtilityFunctions::rid_allocate_id());
+        pickables.insert(rid, Pickable{p_instance, p_caption, String(), p_pressed, Callable(), RID(), p_part});
+        return rid;
     }
 
     RID SceneryHUDMouseServer::pickable_create(
@@ -139,7 +159,13 @@ namespace godot {
             RID nearest;
             double nearest_distance = view->get_far();
             for (const KeyValue<RID, Pickable> &entry: pickables) {
-                const Dictionary hit = models->instance_intersect_segment(entry.value.instance, from, to);
+                if (entry.value.vehicle.is_valid() && !vehicles_active) {
+                    continue;
+                }
+                const Dictionary hit = entry.value.part.is_empty()
+                                               ? models->instance_intersect_segment(entry.value.instance, from, to)
+                                               : models->instance_part_intersect_segment(
+                                                         entry.value.instance, entry.value.part, from, to);
                 if (!hit.is_empty() && static_cast<double>(hit["distance"]) < nearest_distance) {
                     nearest_distance = hit["distance"];
                     nearest = entry.key;
@@ -182,7 +208,7 @@ namespace godot {
         const RID instance = pressed.instance;
         Vector<Callable> operations;
         for (const KeyValue<RID, Pickable> &entry: pickables) {
-            if (entry.value.instance == instance) {
+            if (entry.value.instance == instance && entry.value.part == pressed.part) {
                 operations.push_back(button->is_shift_pressed() ? entry.value.shift_pressed : entry.value.pressed);
             }
         }
@@ -202,7 +228,11 @@ namespace godot {
         ModelRenderingServer *models = ModelRenderingServer::get_instance();
         ERR_FAIL_NULL(models);
         if (const Pickable *previous = pickables.getptr(hovered); previous != nullptr) {
-            models->instance_set_material_overlay(previous->instance, Ref<Material>());
+            if (previous->part.is_empty()) {
+                models->instance_set_material_overlay(previous->instance, Ref<Material>());
+            } else {
+                models->instance_set_part_material_overlay(previous->instance, previous->part, Ref<Material>());
+            }
         }
         hovered = p_pickable;
         if (!hovered.is_valid()) {
@@ -210,8 +240,12 @@ namespace godot {
             return;
         }
         const Pickable &pickable = pickables[hovered];
-        models->instance_set_material_overlay(
-                pickable.instance, pickable.vehicle.is_valid() ? vehicle_outline_material : outline_material);
+        if (pickable.part.is_empty()) {
+            models->instance_set_material_overlay(
+                    pickable.instance, pickable.vehicle.is_valid() ? vehicle_outline_material : outline_material);
+        } else {
+            models->instance_set_part_material_overlay(pickable.instance, pickable.part, outline_material);
+        }
         emit_signal(pickable_hovered_signal, pickable.caption, pickable.hints);
     }
 } // namespace godot

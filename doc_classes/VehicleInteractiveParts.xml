@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="VehicleInteractiveParts" inherits="VehicleComponent" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The parts of a vehicle the player operates outside the cab, and the position each stands at.
+	</brief_description>
+	<description>
+		Flaps, hatches, lids - of no simulation backend: the vehicle owns their state. Each part described in [member parts] is moved from position to position over its [member VehicleInteractivePart.operating_time] as the vehicle is ticked, and set to the vehicle's channel as it moves ([method VehicleServer.part_set_position]), which its models are posed by; a part standing still costs nothing. Its models turn each part as its configuration says ([method ModelRenderingServer.instance_set_part_rotation_control]); a part's property set is the configuration changed ([method VehicleComponent.apply_config]), taken at once, where each part stands kept. The configuration dump publishes [code]interactive_parts[/code], each part's values. Operated by the vehicle's commands [code]part_toggle[/code] (part) and [code]part_set[/code] (part, position); the dump publishes [code]part_positions[/code], the position of each by its name.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="part_get_position" qualifiers="const">
+			<return type="float" />
+			<param index="0" name="part" type="StringName" />
+			<description>
+				Where the part [param part] stands now, [code]0[/code] to [code]1[/code]; [code]0[/code] for a part the vehicle has not.
+			</description>
+		</method>
+		<method name="part_set">
+			<return type="void" />
+			<param index="0" name="part" type="StringName" />
+			<param index="1" name="position" type="float" />
+			<description>
+				Sends the part [param part] to [param position], clamped to [code]0[/code]..[code]1[/code]. The vehicle's command [code]part_set[/code].
+			</description>
+		</method>
+		<method name="part_toggle">
+			<return type="void" />
+			<param index="0" name="part" type="StringName" />
+			<description>
+				Sends the part [param part] to its next position ([member VehicleInteractivePart.states]), after its last back to [code]0[/code]. The vehicle's command [code]part_toggle[/code], sent by a click on the part.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="parts" type="VehicleInteractivePart[]" setter="set_parts" getter="get_parts" default="[]">
+			The vehicle's parts as it is described, each standing at [code]0[/code] as the vehicle starts.
+		</member>
+	</members>
+</class>

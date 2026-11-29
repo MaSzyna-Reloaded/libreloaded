@@ -49,11 +49,15 @@ namespace godot {
                     Callable pressed;
                     Callable shift_pressed;
                     RID vehicle;
+                    /* A part of the instance's model alone (part_pickable_create()), none for all of it */
+                    StringName part;
             };
 
             RIDMap<Pickable> pickables;
             ObjectID camera;
             bool active = true;
+            /* Whether vehicles are picked whole (mouse_set_vehicles_active()) */
+            bool vehicles_active = true;
             Ref<StandardMaterial3D> outline_material;
             Ref<StandardMaterial3D> vehicle_outline_material;
             RID hovered;
@@ -71,6 +75,9 @@ namespace godot {
             /// Inactive, nothing is picked and the outline is taken off - the original picks
             /// scenery only in free-fly mode, never from the cab
             void mouse_set_active(bool p_active);
+            /// Whether a vehicle is picked whole and outlined (vehicle_pickable_create()) - from outside
+            /// it, not while the player walks around it or sits in its cab, where its parts are picked
+            void mouse_set_vehicles_active(bool p_active);
 
             /// A click on the instance's model calls `p_pressed`, with Shift `p_shift_pressed`.
             /// Several pickables of one instance are all operated by a click on it. `p_caption` and
@@ -81,6 +88,12 @@ namespace godot {
             /// A click on the instance's model, with or without Shift, emits `vehicle_pressed` with
             /// `p_vehicle` - a RailVehicleServer handle; `p_caption` is what the tooltip shows
             RID vehicle_pickable_create(const RID &p_instance, const String &p_caption, const RID &p_vehicle);
+            /// A click on the part of the instance's model - named as ModelRenderingServer's part
+            /// operations take it, or by its semantic_id - calls `p_pressed`; the part alone is outlined
+            /// and `p_caption` shown while it is hovered
+            RID part_pickable_create(
+                    const RID &p_instance, const StringName &p_part, const String &p_caption,
+                    const Callable &p_pressed);
             /// Frees the pickable; one whose instance is freed goes with it
             void pickable_free(const RID &p_pickable);
 

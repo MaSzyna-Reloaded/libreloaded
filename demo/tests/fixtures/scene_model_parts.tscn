@@ -1,0 +1,21 @@
+[gd_scene load_steps=3 format=3]
+
+[sub_resource type="BoxMesh" id="BoxMesh_hull"]
+size = Vector3(2, 1, 4)
+
+[sub_resource type="BoxMesh" id="BoxMesh_hood"]
+size = Vector3(1, 0.1, 1)
+
+[node name="Car" type="Node3D"]
+
+[node name="Hull" type="MeshInstance3D" parent="."]
+mesh = SubResource("BoxMesh_hull")
+
+[node name="Hood" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1)
+metadata/extras = {
+"semantic_id": "vehicle.part.hood"
+}
+
+[node name="Panel" type="MeshInstance3D" parent="Hood"]
+mesh = SubResource("BoxMesh_hood")
