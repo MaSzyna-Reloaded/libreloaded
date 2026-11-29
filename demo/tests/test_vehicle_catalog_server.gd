@@ -23,6 +23,7 @@ class TestProvider extends VehicleCatalogProvider:
     var vehicle_name:String = VEHICLE
     var made:Dictionary[RID, VehicleData] = {}
     var freed:Array[RID] = []
+    var sounding:Array[RID] = []
 
     func vehicle_list(p_category:VehicleInfo.VehicleCategory) -> Array[VehicleInfo]:
         var vehicles:Array[VehicleInfo] = []
@@ -61,6 +62,9 @@ class TestProvider extends VehicleCatalogProvider:
 
     func vehicle_free(vehicle:RID) -> void:
         freed.append(vehicle)
+
+    func vehicle_sounds_rebuild(vehicle:RID) -> void:
+        sounding.append(vehicle)
 
     func vehicle_get_data(vehicle:RID) -> VehicleData:
         return made.get(vehicle)
@@ -135,6 +139,9 @@ func test_a_vehicle_is_built_freed_and_read_by_its_own_provider() -> void:
     assert_eq(_other.made.get(vehicle), data)
     assert_false(_provider.made.has(vehicle))
     assert_eq(VehicleCatalogServer.vehicle_get_data(vehicle), data)
+    VehicleCatalogServer.vehicle_sounds_rebuild(vehicle)
+    assert_eq(_other.sounding, [vehicle] as Array[RID], "its sounds built anew by its own provider")
+    assert_eq(_provider.sounding, [] as Array[RID])
     VehicleCatalogServer.vehicle_free(vehicle)
     assert_eq(_other.freed, [vehicle] as Array[RID])
 
