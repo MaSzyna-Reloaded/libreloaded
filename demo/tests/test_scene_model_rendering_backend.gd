@@ -498,3 +498,37 @@ func test_a_lamp_lit_has_a_glare_at_its_level() -> void:
     ModelRenderingServer.instance_set_channels(_instance, {HEADLIGHT_CHANNEL: DIMMED})
     assert_true(glare.visible)
     assert_almost_eq(float(glare.get_instance_shader_parameter("glare_level")), DIMMED, 0.001, "at its level")
+
+
+## A model of a part it hides itself, saved where the backend loads it of
+const HIDDEN_PART_MODEL:String = "user://scene_model_hidden_part.scn"
+
+
+## A part the model hides (its KHR_node_visibility) stays hidden as it is drawn - the format's visible
+## applies till it is told otherwise - and is drawn once instance_set_part_visible() shows it
+func test_a_part_the_model_hides_stays_hidden_till_shown() -> void:
+    var root:Node3D = Node3D.new()
+    for part:Array in [["Lit", false], ["Unlit", true]]:
+        var mesh:MeshInstance3D = MeshInstance3D.new()
+        mesh.name = part[0]
+        mesh.mesh = BoxMesh.new()
+        mesh.visible = part[1]
+        root.add_child(mesh)
+        mesh.owner = root
+    var scene:PackedScene = PackedScene.new()
+    scene.pack(root)
+    root.free()
+    assert_eq(ResourceSaver.save(scene, HIDDEN_PART_MODEL), OK)
+    var attached:Node3D = Node3D.new()
+    add_child_autofree(attached)
+    _instance = ModelRenderingServer.instance_create(BACKEND, ModelRenderingServer.model_load(BACKEND, HIDDEN_PART_MODEL),
+            ModelRenderingServer.INSTANCER_NODES, ModelRenderingServer.INSTANCE_KIND_DYNAMIC)
+    ModelRenderingServer.instance_attach_object_instance_id(_instance, attached.get_instance_id())
+    ModelRenderingServer.instance_build(_instance)
+    var lit:Node3D = attached.find_child("Lit", true, false) as Node3D
+
+    assert_false(lit.visible, "hidden as the model hides it")
+    assert_true((attached.find_child("Unlit", true, false) as Node3D).visible, "the other drawn")
+
+    ModelRenderingServer.instance_set_part_visible(_instance, "Lit", true)
+    assert_true(lit.visible, "drawn once shown")
