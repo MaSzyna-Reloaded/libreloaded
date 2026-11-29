@@ -18,6 +18,16 @@ namespace godot {
             /* The headlights' channels of the model format, by end and side, as
              * _fill_channels() reads them: the front's left, right and upper, the rear's */
             Vector<StringName> headlight_channels;
+            /* The red markers' channels of the model format, by end and side, as _fill_channels()
+             * reads them: the front's left and right, the rear's */
+            Vector<StringName> redmarker_channels;
+            /* The model format's channels of the passengers' compartments' lights and of the cab
+             * light of each end's cab */
+            StringName interior_channel = "interior.level";
+            StringName cab_front_channel = "cab.front.level";
+            StringName cab_rear_channel = "cab.rear.level";
+
+            void _on_cabin_light_level_changed(const RID &p_cabin, double p_level);
 
         protected:
             static void _bind_methods() {}

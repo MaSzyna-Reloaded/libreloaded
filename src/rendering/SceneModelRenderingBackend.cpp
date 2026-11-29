@@ -72,6 +72,10 @@ namespace godot {
         /* The keys of a light's extras dimming it by a channel, and of a lens naming its light */
         const char *const LIGHT_CONTROL_KEY = "light_control";
         const char *const LIGHT_ID_KEY = "light_id";
+        /* The key of a lens's extras naming the state of its light its mesh is, and its values */
+        const char *const LIGHT_STATE_KEY = "light_state";
+        const char *const LIGHT_STATE_LIT = "on";
+        const char *const LIGHT_STATE_UNLIT = "off";
         /* The glare shader's instance uniforms: its lamp's colour, the cosine of its spot's edge and
          * its level (light_glare.gdshader) */
         const char *const GLARE_COLOR_PARAMETER = "light_color";
@@ -95,6 +99,7 @@ namespace godot {
         p_instance.rotation_controls.clear();
         p_instance.light_controls.clear();
         p_instance.lens_controls.clear();
+        p_instance.lens_states.clear();
         p_instance.part_local_transforms.clear();
         p_instance.part_model_transforms.clear();
         p_instance.part_model_hidden.clear();
@@ -122,7 +127,10 @@ namespace godot {
                 lenses.push_back(
                         LensControl{
                                 lens.part, String(control.get(CONTROL_SOURCE_KEY, String())),
-                                control.get(CONTROL_DEFAULT_KEY, 0.0)});
+                                control.get(CONTROL_DEFAULT_KEY, 0.0), lens.state});
+                if (lens.state != LIGHT_STATE_ANY) {
+                    p_instance.lens_states[lens.part] = lens.state;
+                }
                 continue;
             }
             for (const LightControl &light: p_instance.light_controls) {
@@ -137,7 +145,10 @@ namespace godot {
                 const StringName semantic_id = String(extras.get(SEMANTIC_ID_KEY, String()));
                 const StringName light_id = String(extras.get(LIGHT_ID_KEY, String()));
                 if (lens.source == light_node->get_name() || lens.source == semantic_id || lens.source == light_id) {
-                    lenses.push_back(LensControl{lens.part, light.source, light.default_value});
+                    lenses.push_back(LensControl{lens.part, light.source, light.default_value, lens.state});
+                    if (lens.state != LIGHT_STATE_ANY) {
+                        p_instance.lens_states[lens.part] = lens.state;
+                    }
                 }
             }
         }
@@ -290,7 +301,14 @@ namespace godot {
             }
             const String light_id = extras.get(LIGHT_ID_KEY, String());
             if (!light_id.is_empty()) {
-                p_instance.lens_controls.push_back(LensControl{path, light_id, 0.0});
+                const String state = extras.get(LIGHT_STATE_KEY, String());
+                LightState lens_state = LIGHT_STATE_ANY;
+                if (state == LIGHT_STATE_LIT) {
+                    lens_state = LIGHT_STATE_ON;
+                } else if (state == LIGHT_STATE_UNLIT) {
+                    lens_state = LIGHT_STATE_OFF;
+                }
+                p_instance.lens_controls.push_back(LensControl{path, light_id, 0.0, lens_state});
             }
         }
         const MeshInstance3D *mesh_instance = Object::cast_to<MeshInstance3D>(p_node);
@@ -407,10 +425,22 @@ namespace godot {
     }
 
     /// Whether a part is drawn: as instance_set_part_visible() tells, else as the model has it -
-    /// the format's visible of its KHR_node_visibility applies until a channel changes it
+    /// the format's visible of its KHR_node_visibility applies until a channel changes it - and a
+    /// lens of a state of its light (light_state) only while its light is in that state
     bool SceneModelRenderingBackend::_is_part_visible(const InstanceData &p_instance, const StringName &p_part) {
         const bool *visible = p_instance.part_visible.getptr(p_part);
-        return visible != nullptr ? *visible : !p_instance.part_model_hidden.has(p_part);
+        if (visible != nullptr) {
+            return *visible;
+        }
+        if (p_instance.part_model_hidden.has(p_part)) {
+            return false;
+        }
+        const LightState *state = p_instance.lens_states.getptr(p_part);
+        if (state == nullptr) {
+            return true;
+        }
+        const float *level = p_instance.lens_levels.getptr(p_part);
+        return (level != nullptr && *level > 0.0F) == (*state == LIGHT_STATE_ON);
     }
 
     /// What a surface of the mesh is drawn with instead of its own material: the override of the
