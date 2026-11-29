@@ -28,6 +28,22 @@
 #include <tuple>
 
 namespace godot {
+    namespace {
+        /* The model format's channels of the lights, by LightEnd and by LightType in their order: the
+         * ends, the headlights' sides (upper, left, right) and the red markers' (left, right) */
+        constexpr int ENDS = 2;
+        constexpr int HEADLIGHT_SIDES = 3;
+        constexpr int REDMARKER_SIDES = 2;
+        const char *const HEADLIGHT_CHANNELS[ENDS][HEADLIGHT_SIDES] = {
+                {"headlight.front.upper.level", "headlight.front.left.level", "headlight.front.right.level"},
+                {"headlight.rear.upper.level", "headlight.rear.left.level", "headlight.rear.right.level"}};
+        const char *const REDMARKER_CHANNELS[ENDS][REDMARKER_SIDES] = {
+                {"redmarker.front.left.level", "redmarker.front.right.level"},
+                {"redmarker.rear.left.level", "redmarker.rear.right.level"}};
+        const char *const CAB_LIGHT_CHANNELS[ENDS] = {"cab.front.level", "cab.rear.level"};
+        const char *const INTERIOR_CHANNEL = "interior.level";
+    } // namespace
+
     const char *RailVehicleServer::vehicle_placed_signal = "vehicle_placed";
     const char *RailVehicleServer::vehicle_placement_changed_signal = "vehicle_placement_changed";
     const char *RailVehicleServer::trainset_created_signal = "trainset_created";
@@ -105,7 +121,33 @@ namespace godot {
         ReloadedProjectSetting::add(DIAGNOSTICS_SETTING, DIAGNOSTICS_DEFAULT, Variant::BOOL);
     }
 
+    StringName RailVehicleServer::lamp_get_channel(
+            const RailVehicleLighting::LightEnd p_end, const RailVehicleLighting::LightType p_type) const {
+        if (p_type <= RailVehicleLighting::LIGHT_TYPE_HEADLIGHT_RIGHT) {
+            return HEADLIGHT_CHANNELS[p_end][p_type];
+        }
+        return REDMARKER_CHANNELS[p_end][p_type - RailVehicleLighting::LIGHT_TYPE_REDMARKER_LEFT];
+    }
+
+    StringName RailVehicleServer::interior_light_get_channel() const {
+        return INTERIOR_CHANNEL;
+    }
+
+    StringName RailVehicleServer::cab_light_get_channel(const RailVehicleCabinKind::Kind p_cabin_kind) const {
+        if (p_cabin_kind == RailVehicleCabinKind::RAIL_VEHICLE_CABIN_FRONT) {
+            return CAB_LIGHT_CHANNELS[RailVehicleLighting::LIGHT_END_FRONT];
+        }
+        if (p_cabin_kind == RailVehicleCabinKind::RAIL_VEHICLE_CABIN_REAR) {
+            return CAB_LIGHT_CHANNELS[RailVehicleLighting::LIGHT_END_REAR];
+        }
+        return StringName();
+    }
+
     void RailVehicleServer::_bind_methods() {
+        ClassDB::bind_method(D_METHOD("lamp_get_channel", "end", "type"), &RailVehicleServer::lamp_get_channel);
+        ClassDB::bind_method(D_METHOD("interior_light_get_channel"), &RailVehicleServer::interior_light_get_channel);
+        ClassDB::bind_method(
+                D_METHOD("cab_light_get_channel", "cabin_kind"), &RailVehicleServer::cab_light_get_channel);
         ClassDB::bind_method(D_METHOD("trainset_create"), &RailVehicleServer::trainset_create);
         ClassDB::bind_method(D_METHOD("trainset_free", "trainset"), &RailVehicleServer::trainset_free);
         ClassDB::bind_method(D_METHOD("trainset_set_name", "trainset", "name"), &RailVehicleServer::trainset_set_name);

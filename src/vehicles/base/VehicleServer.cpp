@@ -8,6 +8,7 @@
 
 namespace godot {
     const char *VehicleServer::vehicle_moved_signal = "vehicle_moved";
+    const char *VehicleServer::light_channel_level_changed_signal = "light_channel_level_changed";
     const char *VehicleServer::vehicle_command_received_signal = "vehicle_command_received";
     const char *VehicleServer::vehicle_freed_signal = "vehicle_freed";
     const char *VehicleServer::vehicle_controller_changed_signal = "vehicle_controller_changed";
@@ -125,6 +126,10 @@ namespace godot {
                 &VehicleServer::vehicle_generic_component_find);
         ClassDB::bind_method(D_METHOD("vehicle_dump_state", "vehicle"), &VehicleServer::vehicle_dump_state);
         ClassDB::bind_method(D_METHOD("vehicle_dump_config", "vehicle"), &VehicleServer::vehicle_dump_config);
+        ClassDB::bind_method(
+                D_METHOD("light_channel_set_level", "vehicle", "channel", "level"),
+                &VehicleServer::light_channel_set_level);
+        ClassDB::bind_method(D_METHOD("light_channel_get_levels", "vehicle"), &VehicleServer::light_channel_get_levels);
 
         ADD_SIGNAL(MethodInfo(
                 vehicle_moved_signal, PropertyInfo(Variant::RID, "vehicle"),
@@ -134,6 +139,9 @@ namespace godot {
                 PropertyInfo(Variant::STRING, "command"), PropertyInfo(Variant::NIL, "p1"),
                 PropertyInfo(Variant::NIL, "p2")));
         ADD_SIGNAL(MethodInfo(vehicle_freed_signal, PropertyInfo(Variant::RID, "vehicle")));
+        ADD_SIGNAL(MethodInfo(
+                light_channel_level_changed_signal, PropertyInfo(Variant::RID, "vehicle"),
+                PropertyInfo(Variant::STRING_NAME, "channel"), PropertyInfo(Variant::FLOAT, "level")));
         ADD_SIGNAL(MethodInfo(vehicle_controller_changed_signal, PropertyInfo(Variant::RID, "vehicle")));
         ADD_SIGNAL(MethodInfo(vehicle_configured_signal, PropertyInfo(Variant::RID, "vehicle")));
         ADD_SIGNAL(MethodInfo(vehicle_built_signal, PropertyInfo(Variant::RID, "vehicle")));
@@ -641,6 +649,23 @@ namespace godot {
     Dictionary VehicleServer::vehicle_dump_config(const RID &p_vehicle) const {
         const VehicleController *controller = _get_controller(p_vehicle);
         return controller != nullptr ? controller->get_config() : Dictionary();
+    }
+
+    void
+    VehicleServer::light_channel_set_level(const RID &p_vehicle, const StringName &p_channel, const double p_level) {
+        Vehicle *vehicle = vehicles.getptr(p_vehicle);
+        ERR_FAIL_NULL(vehicle);
+        if (vehicle->light_channels.has(p_channel) &&
+            static_cast<double>(vehicle->light_channels[p_channel]) == p_level) {
+            return;
+        }
+        vehicle->light_channels[p_channel] = p_level;
+        emit_signal(light_channel_level_changed_signal, p_vehicle, p_channel, p_level);
+    }
+
+    Dictionary VehicleServer::light_channel_get_levels(const RID &p_vehicle) const {
+        const Vehicle *vehicle = vehicles.getptr(p_vehicle);
+        return vehicle != nullptr ? vehicle->light_channels.duplicate() : Dictionary();
     }
 
     RID VehicleServer::cabin_create() {

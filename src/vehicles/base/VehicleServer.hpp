@@ -73,6 +73,8 @@ namespace godot {
                     Dictionary state_dump;
                     uint64_t state_dump_serial = 0;
                     bool state_dump_valid = false;
+                    /* Its lights' channels and the level each shines at (light_channel_set_level()) */
+                    Dictionary light_channels;
             };
 
             /* A place in a vehicle people sit in (cabin_create()): the vehicle it is attached to
@@ -126,6 +128,7 @@ namespace godot {
 
         public:
             static const char *vehicle_moved_signal;
+            static const char *light_channel_level_changed_signal;
             static const char *vehicle_command_received_signal;
             static const char *vehicle_freed_signal;
             /* Another controller drives the vehicle now - whoever relays its events reconnects */
@@ -295,5 +298,13 @@ namespace godot {
              * reader - those take the component that owns the value and read its property. */
             Dictionary vehicle_dump_state(const RID &p_vehicle);
             Dictionary vehicle_dump_config(const RID &p_vehicle) const;
+
+            /* The level a channel of the vehicle's lights shines at (the model format's
+             * <kind>.<end>.<side>.level, interior.level, cab.<end>.level): 0 dark, 1 full. Set only by
+             * whoever decides it - the simulation for its lamps, the cab for its own light, each
+             * with its power - announced by light_channel_level_changed as it changes, read by
+             * whatever draws or shows the lights */
+            void light_channel_set_level(const RID &p_vehicle, const StringName &p_channel, double p_level);
+            Dictionary light_channel_get_levels(const RID &p_vehicle) const;
     };
 } // namespace godot
