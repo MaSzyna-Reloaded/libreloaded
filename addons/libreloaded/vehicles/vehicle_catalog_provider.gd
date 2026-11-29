@@ -61,6 +61,12 @@ func vehicle_free(_vehicle:RID) -> void:
     pass
 
 
+## The vehicle's sounds built anew of what it is described by now, the vehicle and its simulation
+## left as they are - those not built yet built in their turn as before
+func vehicle_sounds_rebuild(_vehicle:RID) -> void:
+    pass
+
+
 ## What the vehicle was created from
 func vehicle_get_data(_vehicle:RID) -> VehicleData:
     return null
