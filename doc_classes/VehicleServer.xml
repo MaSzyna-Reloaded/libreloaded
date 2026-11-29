@@ -117,6 +117,22 @@
 				Frees [param controller].
 			</description>
 		</method>
+		<method name="emitter_channel_get_levels" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="vehicle" type="RID" />
+			<description>
+				The level each channel of the [param vehicle]'s emitters emits at, by the channel's name ([method emitter_channel_set_level]). Empty for a vehicle none was set for.
+			</description>
+		</method>
+		<method name="emitter_channel_set_level">
+			<return type="void" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="channel" type="StringName" />
+			<param index="2" name="level" type="float" />
+			<description>
+				Sets the [param level] the [param channel] of the [param vehicle]'s emitters emits at - 0 none, 1 their full rate - and emits [signal emitter_channel_level_changed] when it changes. The channel is the model format's ([method RailVehicleServer.exhaust_get_channel]). Set by the simulation; what draws the emitters only reads it.
+			</description>
+		</method>
 		<method name="implementation_get" qualifiers="const">
 			<return type="int" />
 			<param index="0" name="name" type="StringName" />
@@ -499,6 +515,14 @@
 			<param index="2" name="role" type="int" enum="VehiclePersonRole.Role" />
 			<description>
 				[param person] took [param role] in [param cabin].
+			</description>
+		</signal>
+		<signal name="emitter_channel_level_changed">
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="channel" type="StringName" />
+			<param index="2" name="level" type="float" />
+			<description>
+				A channel of the [param vehicle]'s emitters emits at another [param level] ([method emitter_channel_set_level]) - emitted as it changes, not again for the same level.
 			</description>
 		</signal>
 		<signal name="light_channel_level_changed">

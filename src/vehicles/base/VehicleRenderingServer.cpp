@@ -47,7 +47,10 @@ namespace godot {
                     callable_mp(this, &VehicleRenderingServer::_on_vehicle_config_changed));
             vehicle_server->connect(
                     VehicleServer::light_channel_level_changed_signal,
-                    callable_mp(this, &VehicleRenderingServer::_on_light_channel_level_changed));
+                    callable_mp(this, &VehicleRenderingServer::_on_channel_level_changed));
+            vehicle_server->connect(
+                    VehicleServer::emitter_channel_level_changed_signal,
+                    callable_mp(this, &VehicleRenderingServer::_on_channel_level_changed));
         }
         if (ModelRenderingServer *models = ModelRenderingServer::get_instance(); models != nullptr) {
             models->connect(
@@ -798,6 +801,9 @@ namespace godot {
         const VehicleServer *vehicle_server = VehicleServer::get_instance();
         p_visual.channels =
                 vehicle_server != nullptr ? vehicle_server->light_channel_get_levels(p_vehicle) : Dictionary();
+        if (vehicle_server != nullptr) {
+            p_visual.channels.merge(vehicle_server->emitter_channel_get_levels(p_vehicle));
+        }
         _send_channels(p_visual);
         if (appearance.is_null() || models == nullptr || !p_visual.model.is_valid()) {
             _vehicle_parts_bound(p_vehicle);
@@ -885,9 +891,10 @@ namespace godot {
         }
     }
 
-    /* A light of the vehicle shining at another level (VehicleServer.light_channel_level_changed):
-     * its models lit so at once, whether drawn in detail or not */
-    void VehicleRenderingServer::_on_light_channel_level_changed(
+    /* A light of the vehicle shining or an emitter emitting at another level
+     * (VehicleServer.light_channel_level_changed, emitter_channel_level_changed): its models drawn so
+     * at once, whether drawn in detail or not */
+    void VehicleRenderingServer::_on_channel_level_changed(
             const RID &p_vehicle, const StringName &p_channel, const double p_level) {
         Visual *visual = _get_visual(p_vehicle);
         if (visual == nullptr) {

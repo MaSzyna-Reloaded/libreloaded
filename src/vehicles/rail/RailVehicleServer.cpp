@@ -42,6 +42,8 @@ namespace godot {
                 {"redmarker.rear.left.level", "redmarker.rear.right.level"}};
         const char *const CAB_LIGHT_CHANNELS[ENDS] = {"cab.front.level", "cab.rear.level"};
         const char *const INTERIOR_CHANNEL = "interior.level";
+        /* The model format's channel of an engine's exhaust, of its number */
+        const char *const EXHAUST_CHANNEL = "engine.exhaust.%d.output";
     } // namespace
 
     const char *RailVehicleServer::vehicle_placed_signal = "vehicle_placed";
@@ -143,7 +145,12 @@ namespace godot {
         return StringName();
     }
 
+    StringName RailVehicleServer::exhaust_get_channel(const int p_exhaust) const {
+        return vformat(EXHAUST_CHANNEL, p_exhaust);
+    }
+
     void RailVehicleServer::_bind_methods() {
+        ClassDB::bind_method(D_METHOD("exhaust_get_channel", "exhaust"), &RailVehicleServer::exhaust_get_channel);
         ClassDB::bind_method(D_METHOD("lamp_get_channel", "end", "type"), &RailVehicleServer::lamp_get_channel);
         ClassDB::bind_method(D_METHOD("interior_light_get_channel"), &RailVehicleServer::interior_light_get_channel);
         ClassDB::bind_method(

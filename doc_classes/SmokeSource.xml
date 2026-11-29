@@ -39,14 +39,26 @@
 		</method>
 	</methods>
 	<members>
+		<member name="acceleration" type="Vector3" setter="set_acceleration" getter="get_acceleration" default="Vector3(0, 0, 0)">
+			The particles' own acceleration [lb]m/s²[rb], the wind's drift added to it.
+		</member>
 		<member name="color" type="Color" setter="set_color" getter="get_color" default="Color(0.0627451, 0.0627451, 0.0627451, 1)">
 			The colour a particle is born with.
+		</member>
+		<member name="drag" type="float" setter="set_drag" getter="get_drag" default="0.0">
+			How strongly a particle is slowed in proportion to its speed [lb]1/s[rb]. The particles are slowed at the drag times the speed they leave at.
 		</member>
 		<member name="inclination_max" type="float" setter="set_inclination_max" getter="get_inclination_max" default="0.0">
 			How far off the emitter's up axis a particle may leave [lb]deg[rb].
 		</member>
 		<member name="inclination_min" type="float" setter="set_inclination_min" getter="get_inclination_min" default="0.0">
 			How far off the emitter's up axis a particle leaves at least [lb]deg[rb]; the angle is picked between this and [member inclination_max].
+		</member>
+		<member name="inherit_velocity" type="float" setter="set_inherit_velocity" getter="get_inherit_velocity" default="0.0">
+			The share of the emitter's velocity a particle is born with, 0..1: the emitter's velocity of its moves ([method SmokeServer.smoke_set_transform]).
+		</member>
+		<member name="max_particles" type="int" setter="set_max_particles" getter="get_max_particles" default="0">
+			The most particles an emitter of it holds at once, within its kind's; 0 for its kind's own.
 		</member>
 		<member name="opacity_limit_max" type="float" setter="set_opacity_limit_max" getter="get_opacity_limit_max" default="1.0">
 			The opacity a particle gaining it ([member opacity_step] above 0) stops at.
@@ -62,6 +74,12 @@
 		</member>
 		<member name="opacity_step" type="float" setter="set_opacity_step" getter="get_opacity_step" default="0.0">
 			How much opacity a particle loses a second (below 0), within [member opacity_limit_min] and [member opacity_limit_max].
+		</member>
+		<member name="particle_lifetime_max" type="float" setter="set_particle_lifetime_max" getter="get_particle_lifetime_max" default="0.0">
+			The longest a particle lives [lb]s[rb]; 0 for a particle living until it has faded out ([member opacity_step]).
+		</member>
+		<member name="particle_lifetime_min" type="float" setter="set_particle_lifetime_min" getter="get_particle_lifetime_min" default="0.0">
+			The shortest a particle lives [lb]s[rb], each its own up to [member particle_lifetime_max].
 		</member>
 		<member name="size_limit_max" type="float" setter="set_size_limit_max" getter="get_size_limit_max" default="inf">
 			The size a growing particle ([member size_step] above 0) stops at.

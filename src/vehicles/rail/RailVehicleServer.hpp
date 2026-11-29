@@ -476,6 +476,9 @@ namespace godot {
             lamp_get_channel(RailVehicleLighting::LightEnd p_end, RailVehicleLighting::LightType p_type) const;
             StringName interior_light_get_channel() const;
             StringName cab_light_get_channel(RailVehicleCabinKind::Kind p_cabin_kind) const;
+            /* The channel of the model format an engine's exhaust emits on
+             * (VehicleServer.emitter_channel_set_level()): engine.exhaust.<n>.output */
+            StringName exhaust_get_channel(int p_exhaust) const;
 
         protected:
             static void _bind_methods();

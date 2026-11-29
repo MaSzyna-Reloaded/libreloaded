@@ -75,6 +75,8 @@ namespace godot {
                     bool state_dump_valid = false;
                     /* Its lights' channels and the level each shines at (light_channel_set_level()) */
                     Dictionary light_channels;
+                    /* Its emitters' channels and the level each emits at (emitter_channel_set_level()) */
+                    Dictionary emitter_channels;
             };
 
             /* A place in a vehicle people sit in (cabin_create()): the vehicle it is attached to
@@ -129,6 +131,7 @@ namespace godot {
         public:
             static const char *vehicle_moved_signal;
             static const char *light_channel_level_changed_signal;
+            static const char *emitter_channel_level_changed_signal;
             static const char *vehicle_command_received_signal;
             static const char *vehicle_freed_signal;
             /* Another controller drives the vehicle now - whoever relays its events reconnects */
@@ -306,5 +309,11 @@ namespace godot {
              * whatever draws or shows the lights */
             void light_channel_set_level(const RID &p_vehicle, const StringName &p_channel, double p_level);
             Dictionary light_channel_get_levels(const RID &p_vehicle) const;
+
+            /* The level a channel of the vehicle's emitters emits at (the model format's
+             * engine.exhaust.<n>.output): 0 none, 1 their full rate. Set by the simulation, announced
+             * by emitter_channel_level_changed as it changes, read by what draws them */
+            void emitter_channel_set_level(const RID &p_vehicle, const StringName &p_channel, double p_level);
+            Dictionary emitter_channel_get_levels(const RID &p_vehicle) const;
     };
 } // namespace godot
