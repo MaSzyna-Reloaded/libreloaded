@@ -23,6 +23,13 @@ const BLOOM_INTENSITY_DEFAULT: float = 0.3
 ## without one; at 1 the table as it is, or no correction at all
 const GAMMA_DEFAULT: float = 1.0
 const GAMMA_CURVE_STEPS: int = 256
+## The player's film grain (render/film_grain_enabled, render/film_grain_intensity): drawn over the
+## tonemapped 3D view by a full-screen pass on a canvas layer below the interface's (layer 0), off
+## unless the player turns it on
+const FILM_GRAIN_SHADER: Shader = preload("film_grain.gdshader")
+const FILM_GRAIN_LAYER: int = -1
+const FILM_GRAIN_ENABLED_DEFAULT: bool = false
+const FILM_GRAIN_INTENSITY_DEFAULT: float = 0.12
 
 const SHADOW_SCENERY_ENABLED_SETTING: StringName = &"reloaded/scenery/shadows/enabled"
 const SHADOW_CABIN_ENABLED_SETTING: StringName = &"reloaded/cabin/shadows/enabled"
@@ -50,28 +57,39 @@ const SHADOW_CABIN_SPLIT_SETTINGS: Array[StringName] = [
     &"reloaded/cabin/shadows/split_2",
     &"reloaded/cabin/shadows/split_3",
 ]
-## How sharp the shadows are - the size of their textures (get_shadow_atlas_size())
+## How sharp the sun's shadows are - the size of their texture (get_shadow_atlas_size())
 const SHADOW_TEXTURE_QUALITY_SETTING: StringName = &"reloaded/shadows/texture_quality"
 enum ShadowTextureQuality { LOW, MEDIUM, HIGH, MAXIMUM }
-const SHADOW_TEXTURE_QUALITY: ShadowTextureQuality = ShadowTextureQuality.MEDIUM
-## The size of the shadow map of each shadowed directional light, by ShadowTextureQuality - MAXIMUM's
-## takes 512 MB of video memory with 16-bit shadows
+const SHADOW_TEXTURE_QUALITY: ShadowTextureQuality = ShadowTextureQuality.HIGH
+## How sharp the omni and spot lights' shadows (a street lamp's) are - the size of their texture
+## (get_positional_shadow_atlas_size())
+const POSITIONAL_SHADOW_TEXTURE_QUALITY_SETTING: StringName = &"reloaded/shadows/positional_texture_quality"
+const POSITIONAL_SHADOW_TEXTURE_QUALITY: ShadowTextureQuality = ShadowTextureQuality.MEDIUM
+## The size of a shadow atlas, by ShadowTextureQuality - MAXIMUM's takes 512 MB of video memory with
+## 16-bit shadows
 const SHADOW_TEXTURE_QUALITY_SIZES: PackedInt32Array = [2048, 4096, 8192, 16384]
-## The largest atlas Godot takes (rendering/lights_and_shadows/directional_shadow/size): MAXIMUM's
-## map does not fit twice, so beside a cab light the sun keeps half of it
-const SHADOW_ATLAS_MAX_SIZE: int = 16384
+## How the atlas of the omni and spot lights' shadows (a street lamp's) is shared out, quadrant by
+## quadrant: the light nearest the camera gets a quadrant of its own - half the atlas across - and
+## the rest four, sixteen and sixty-four maps a quadrant. Godot's own first quadrant holds four, so
+## a lamp lighting the cab through its window drew its shadow from a quarter of that
+const POSITIONAL_SHADOW_QUADRANTS: Array[Viewport.PositionalShadowAtlasQuadrantSubdiv] = [
+    Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1,
+    Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_4,
+    Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_16,
+    Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_64,
+]
 
 # The default values of the shadow settings, which ReloadedProjectSettings registers - the only
 # place they are written down
 const SHADOW_ENABLED: bool = true
 const SHADOW_OPACITY: float = 1.0
-const SHADOW_BIAS: float = 0.1
 const SHADOW_BLEND_SPLITS: bool = true
-## The world's sun: its first cascade sharp over some 20 m of a 1 km reach
+## The world's sun: its first cascade over some 50 m of a 1 km reach
 const SHADOW_SCENERY_MODE: DirectionalLight3D.ShadowMode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-const SHADOW_SCENERY_SPLITS: Array[float] = [0.02, 0.125, 0.5]
+const SHADOW_SCENERY_SPLITS: Array[float] = [0.05, 0.1, 0.2]
 const SHADOW_SCENERY_MAX_DISTANCE: float = 1000.0
-const SHADOW_SCENERY_BLUR: float = 0.4
+const SHADOW_SCENERY_BLUR: float = 0.6
+const SHADOW_SCENERY_BIAS: float = 0.5
 ## Godot's own DirectionalLight3D default. The lookup moves by normal_bias times the texel of a
 ## cascade - at 10 it moved 2.6 m in the last one and the shadow of a mast or a person was gone.
 const SHADOW_SCENERY_NORMAL_BIAS: float = 1.0
@@ -80,9 +98,10 @@ const SHADOW_CABIN_MODE: DirectionalLight3D.ShadowMode = DirectionalLight3D.SHAD
 const SHADOW_CABIN_SPLITS: Array[float] = [0.114, 0.162, 0.64]
 const SHADOW_CABIN_MAX_DISTANCE: float = 22.0
 const SHADOW_CABIN_BLUR: float = 0.46
+const SHADOW_CABIN_BIAS: float = 0.1
 const SHADOW_CABIN_NORMAL_BIAS: float = 5.0
-## The cab gets a sun of its own that lights only EnvironmentNode.CABIN_RENDER_LAYER, with
-## the cabin/shadows settings, while the world's sun keeps the scenery ones in the cab view too
+## In the cab view the cab gets a sun of its own that lights only EnvironmentNode.CABIN_RENDER_LAYER,
+## with the cabin/shadows settings, while the world's sun keeps the scenery ones
 const CABIN_SHADOWS_IMPROVED_SETTING: StringName = &"reloaded/cabin/improve_shadows_quality"
 const CABIN_SHADOWS_IMPROVED: bool = true
 ## Shadow maps drawn with front faces culled (opengl33renderer.cpp:1758)
@@ -396,7 +415,9 @@ const FOG_NIGHT_DISTANCE_FACTOR_DEFAULT: float = 0.4255
 var environment_node: EnvironmentNode
 var _environment: Environment
 var _camera_attributes: CameraAttributesPractical
-## The cab light of each world light, when CABIN_SHADOWS_IMPROVED_SETTING is on
+## The full-screen pass of the film grain, shown while the player has it on
+var _film_grain: ColorRect
+## The cab light of each world light, in the cab view when CABIN_SHADOWS_IMPROVED_SETTING is on
 var _cabin_lights: Dictionary[DirectionalLight3D, DirectionalLight3D] = {}
 var _dirty_visuals: bool = true
 var _dirty_lights: bool = true
@@ -439,6 +460,16 @@ func _ready() -> void:
     world_environment.camera_attributes = _camera_attributes
     create_nodes(world_environment, _environment)
     add_child(world_environment, false, INTERNAL_MODE_BACK)
+    var film_grain_layer: CanvasLayer = CanvasLayer.new()
+    film_grain_layer.layer = FILM_GRAIN_LAYER
+    _film_grain = ColorRect.new()
+    _film_grain.set_anchors_preset(Control.PRESET_FULL_RECT)
+    _film_grain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var film_grain_material: ShaderMaterial = ShaderMaterial.new()
+    film_grain_material.shader = FILM_GRAIN_SHADER
+    _film_grain.material = film_grain_material
+    film_grain_layer.add_child(_film_grain)
+    add_child(film_grain_layer, false, INTERNAL_MODE_BACK)
 
 
 func _enter_tree() -> void:
@@ -467,6 +498,7 @@ func _process(delta: float) -> void:
     if _dirty_lights:
         _dirty_lights = false
         apply_light_configuration()
+        _apply_positional_shadow_settings()
     if _dirty_time:
         _dirty_time = false
         apply_time_configuration()
@@ -544,6 +576,10 @@ func _apply_environment_configuration() -> void:
         UserSettings.get_setting("render", "glow_intensity", GLOW_INTENSITY_DEFAULT))
     _environment.glow_bloom = float(
         UserSettings.get_setting("render", "bloom_intensity", BLOOM_INTENSITY_DEFAULT))
+    _film_grain.visible = bool(
+        UserSettings.get_setting("render", "film_grain_enabled", FILM_GRAIN_ENABLED_DEFAULT))
+    (_film_grain.material as ShaderMaterial).set_shader_parameter(&"amount", float(
+        UserSettings.get_setting("render", "film_grain_intensity", FILM_GRAIN_INTENSITY_DEFAULT)))
     _environment.adjustment_enabled = adjustment_enabled
     var gamma: float = float(UserSettings.get_setting("render", "gamma", GAMMA_DEFAULT))
     if not is_equal_approx(gamma, _gamma) or not color_correction == _color_correction_table:
@@ -683,12 +719,16 @@ func _free_cabin_light(world_light: DirectionalLight3D) -> void:
 
 
 ## A world light takes the scenery settings, its cab light the cabin ones; the cab light is there
-## while CABIN_SHADOWS_IMPROVED_SETTING is on, and comes and goes with it
+## in the cab view while CABIN_SHADOWS_IMPROVED_SETTING is on, and comes and goes with both. The
+## exterior view hides the cab (Player): a cab light there would light nothing and still take half
+## the shadow atlas (get_shadow_atlas_size())
 func _apply_sun_settings(world_light: DirectionalLight3D) -> void:
-    var improved: bool = bool(ProjectSettings.get_setting(CABIN_SHADOWS_IMPROVED_SETTING))
-    if improved and not _cabin_lights.has(world_light):
+    var with_cabin_light: bool = (
+        bool(ProjectSettings.get_setting(CABIN_SHADOWS_IMPROVED_SETTING)) and environment_node.cabin_view
+    )
+    if with_cabin_light and not _cabin_lights.has(world_light):
         _create_cabin_light(world_light)
-    elif not improved and _cabin_lights.has(world_light):
+    elif not with_cabin_light and _cabin_lights.has(world_light):
         _free_cabin_light(world_light)
     RenderingServer.directional_shadow_atlas_set_size(
         get_shadow_atlas_size(), bool(ProjectSettings.get_setting(DIRECTIONAL_SHADOW_16_BITS_SETTING))
@@ -701,23 +741,34 @@ func _apply_sun_settings(world_light: DirectionalLight3D) -> void:
         _apply_directional_light_settings(_cabin_lights[world_light], ShadowView.CABIN)
 
 
-## The size the directional shadow atlas is set to: the shadow map of the shadow texture quality for the
-## world's sun and for each cab light, up to SHADOW_ATLAS_MAX_SIZE. Godot splits one atlas evenly
-## between the shadowed directional lights (its light_storage.cpp _get_directional_shadow_rect), so
-## the sun keeps its map beside a cab light
+## The omni and spot lights' atlas is the positional shadow texture quality's, shared out by
+## POSITIONAL_SHADOW_QUADRANTS. The viewport the world is drawn in holds it
+func _apply_positional_shadow_settings() -> void:
+    var viewport: Viewport = get_viewport()
+    if viewport == null:
+        return
+    viewport.positional_shadow_atlas_size = get_positional_shadow_atlas_size()
+    for quadrant: int in POSITIONAL_SHADOW_QUADRANTS.size():
+        viewport.set_positional_shadow_atlas_quadrant_subdiv(quadrant, POSITIONAL_SHADOW_QUADRANTS[quadrant])
+
+
+## The size of the omni and spot lights' shadow atlas: the positional shadow texture quality's
+func get_positional_shadow_atlas_size() -> int:
+    return SHADOW_TEXTURE_QUALITY_SIZES[int(ProjectSettings.get_setting(POSITIONAL_SHADOW_TEXTURE_QUALITY_SETTING))]
+
+
+## The size the directional shadow atlas is set to: the shadow texture quality's, whatever lights
+## share it. Godot splits one atlas evenly between the shadowed directional lights (its
+## light_storage.cpp _get_directional_shadow_rect): beside a cab light the sun keeps half of it
 func get_shadow_atlas_size() -> int:
-    var quality: int = int(ProjectSettings.get_setting(SHADOW_TEXTURE_QUALITY_SETTING))
-    return mini(SHADOW_TEXTURE_QUALITY_SIZES[quality] * (1 + _cabin_lights.size()), SHADOW_ATLAS_MAX_SIZE)
+    return SHADOW_TEXTURE_QUALITY_SIZES[int(ProjectSettings.get_setting(SHADOW_TEXTURE_QUALITY_SETTING))]
 
 
 func _apply_directional_light_settings(light: DirectionalLight3D, view: ShadowView) -> void:
     var cabin: bool = view == ShadowView.CABIN
     light.shadow_reverse_cull_face = bool(ProjectSettings.get_setting(REVERSE_CULL_FACE_SETTING))
-    # the cab light casts shadows only while there is a cab to look at; it keeps lighting the cab
-    # seen from outside
     light.shadow_enabled = (
         bool(ProjectSettings.get_setting(SHADOW_CABIN_ENABLED_SETTING))
-        and environment_node.cabin_view
         if cabin
         else bool(ProjectSettings.get_setting(SHADOW_SCENERY_ENABLED_SETTING))
     )

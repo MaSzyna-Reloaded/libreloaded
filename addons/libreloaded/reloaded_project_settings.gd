@@ -61,11 +61,17 @@ static func register() -> void:
         SkyEnvironment.FOG_VOLUMETRIC_MINIMUM_SETTING, SkyEnvironment.FOG_VOLUMETRIC_MINIMUM_DEFAULT, TYPE_FLOAT,
         PROPERTY_HINT_RANGE, "0.0,1.0,0.01"
     )
-    # how sharp the shadows are (SkyEnvironment.get_shadow_atlas_size())
+    # how sharp the sun's shadows are (SkyEnvironment.get_shadow_atlas_size())
+    var shadow_texture_qualities: String = ",".join(PackedStringArray(
+        SkyEnvironment.ShadowTextureQuality.keys().map(func(name: String) -> String: return name.capitalize())))
     ReloadedProjectSetting.add(
         SkyEnvironment.SHADOW_TEXTURE_QUALITY_SETTING, SkyEnvironment.SHADOW_TEXTURE_QUALITY, TYPE_INT,
-        PROPERTY_HINT_ENUM, ",".join(PackedStringArray(SkyEnvironment.ShadowTextureQuality.keys().map(
-            func(name: String) -> String: return name.capitalize())))
+        PROPERTY_HINT_ENUM, shadow_texture_qualities
+    )
+    # how sharp the omni and spot lights' shadows are (SkyEnvironment.get_positional_shadow_atlas_size())
+    ReloadedProjectSetting.add(
+        SkyEnvironment.POSITIONAL_SHADOW_TEXTURE_QUALITY_SETTING, SkyEnvironment.POSITIONAL_SHADOW_TEXTURE_QUALITY,
+        TYPE_INT, PROPERTY_HINT_ENUM, shadow_texture_qualities
     )
     ReloadedProjectSetting.add(SkyEnvironment.SHADOW_SCENERY_ENABLED_SETTING, SkyEnvironment.SHADOW_ENABLED, TYPE_BOOL)
     ReloadedProjectSetting.add(
@@ -81,7 +87,7 @@ static func register() -> void:
         PROPERTY_HINT_RANGE, "0.0,1.0,0.01"
     )
     ReloadedProjectSetting.add(
-        SkyEnvironment.SHADOW_SCENERY_BIAS_SETTING, SkyEnvironment.SHADOW_BIAS, TYPE_FLOAT,
+        SkyEnvironment.SHADOW_SCENERY_BIAS_SETTING, SkyEnvironment.SHADOW_SCENERY_BIAS, TYPE_FLOAT,
         PROPERTY_HINT_RANGE, "0.0,10.0,0.001,or_greater"
     )
     ReloadedProjectSetting.add(
@@ -107,7 +113,7 @@ static func register() -> void:
         PROPERTY_HINT_RANGE, "0.0,1.0,0.01"
     )
     ReloadedProjectSetting.add(
-        SkyEnvironment.SHADOW_CABIN_BIAS_SETTING, SkyEnvironment.SHADOW_BIAS, TYPE_FLOAT,
+        SkyEnvironment.SHADOW_CABIN_BIAS_SETTING, SkyEnvironment.SHADOW_CABIN_BIAS, TYPE_FLOAT,
         PROPERTY_HINT_RANGE, "0.0,10.0,0.001,or_greater"
     )
     ReloadedProjectSetting.add(
