@@ -5,24 +5,12 @@
 #include "simulation/SimulationServer.hpp"
 #include "vehicles/base/VehicleServer.hpp"
 #include "vehicles/rail/RailVehicleServer.hpp"
-#include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/classes/scene_tree.hpp>
-#include <godot_cpp/classes/script.hpp>
 #include <godot_cpp/classes/window.hpp>
 #include <godot_cpp/templates/local_vector.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
 namespace godot {
-    namespace {
-        /* The controls of the core every cab implementation offers besides its own: a part of the
-         * vehicle the player operates (VehicleInteractiveParts), from its cab */
-        constexpr const char *INTERACTIVE_PART_ROLE = "interactive_part";
-        constexpr const char *INTERACTIVE_PART_TITLE = "Interactive part";
-        constexpr const char *INTERACTIVE_PART_WIDGET = "CabinInteractivePart";
-        constexpr const char *INTERACTIVE_PART_SCRIPT = "res://addons/libreloaded/cabin/cabin_interactive_part.gd";
-        constexpr const char *INTERACTIVE_PART_COMMAND = "part_toggle";
-    } // namespace
-
     /// The keys of p_map: what a loop calling out walks, as a callable may change the map
     template<typename T>
     static LocalVector<RID> keys_of(const HashMap<RID, T, RIDHasher, RIDComparator> &p_map) {
@@ -653,37 +641,13 @@ namespace godot {
         implementations.erase(p_name);
     }
 
-    /// The implementation's controls, and after them the core's every implementation offers
     TypedArray<CabinComponentInfo> CabinSystem::component_list(const StringName &p_implementation) const {
         const Ref<CabinImplementation> *implementation = implementations.getptr(p_implementation);
-        if (implementation == nullptr) {
-            return {};
-        }
-        TypedArray<CabinComponentInfo> listed = (*implementation)->component_list();
-        Ref<CabinComponentInfo> part;
-        part.instantiate();
-        part->set_name(INTERACTIVE_PART_ROLE);
-        part->set_title(INTERACTIVE_PART_TITLE);
-        part->set_widget_class(INTERACTIVE_PART_WIDGET);
-        part->set_commands(PackedStringArray({INTERACTIVE_PART_COMMAND}));
-        listed.push_back(part);
-        return listed;
+        return implementation != nullptr ? (*implementation)->component_list() : TypedArray<CabinComponentInfo>();
     }
 
-    /// A control of the implementation, or of the core's (component_list())
     Node3D *CabinSystem::component_create(const StringName &p_implementation, const StringName &p_name) const {
         const Ref<CabinImplementation> *implementation = implementations.getptr(p_implementation);
-        if (implementation == nullptr) {
-            return nullptr;
-        }
-        if (p_name != StringName(INTERACTIVE_PART_ROLE)) {
-            return (*implementation)->component_create(p_name);
-        }
-        const Ref<Script> script = ResourceLoader::get_singleton()->load(INTERACTIVE_PART_SCRIPT);
-        ERR_FAIL_COND_V(script.is_null(), nullptr);
-        Node3D *control = memnew(Node3D);
-        control->set_script(script);
-        control->set_name(p_name);
-        return control;
+        return implementation != nullptr ? (*implementation)->component_create(p_name) : nullptr;
     }
 } // namespace godot

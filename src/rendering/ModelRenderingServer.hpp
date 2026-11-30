@@ -4,6 +4,8 @@
 #include <godot_cpp/classes/resource.hpp>
 #include <godot_cpp/templates/hash_map.hpp>
 #include <godot_cpp/templates/hash_set.hpp>
+#include <godot_cpp/templates/mutex.hpp>
+#include <godot_cpp/templates/vector.hpp>
 #include <godot_cpp/variant/aabb.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/packed_string_array.hpp>
@@ -76,6 +78,38 @@ namespace godot {
              * may meet (instance_find_nearest_hit()) */
             HashSet<RID> built_instances;
             HashSet<RID> hidden_instances;
+
+            /* A part of an instance its model's data turns by a channel over a time
+             * (ModelRenderingBackend::instance_get_rotation_controls()): where it stands now, on its way
+             * to its channel's value */
+            struct PartMotion {
+                    StringName part;
+                    StringName source;
+                    double time = 0.0;
+                    double default_value = 0.0;
+                    double level = 0.0;
+            };
+            /* An instance's parts turned over a time, and the channels it was given last
+             * (instance_set_channels()); moving while one of them is not at its channel's value */
+            struct InstanceMotion {
+                    Vector<PartMotion> parts;
+                    Dictionary channels;
+                    bool moving = false;
+            };
+            /// Of the main thread: the parts of each instance given channels or built
+            RIDMap<InstanceMotion> motions;
+            /* The instances built since the last frame, whose parts are read again on the main thread:
+             * a scenery's are built on the streaming's workers */
+            HashSet<RID> motions_stale;
+            Mutex motions_mutex;
+            /// Whether the parts are moved every frame, and the simulation's time of the last one
+            bool animating = false;
+            double animation_time = 0.0;
+            /// The parts move by the simulation's time, as the cab's controls do (SimulationClock)
+            void _set_animating(bool p_animating);
+            void _animate();
+            /// The instance's parts turned over a time, of its backend - where each stood kept
+            void _motions_read(const RID &p_instance);
 
             ModelRenderingBackend *_get_backend(const StringName &p_provider) const;
             ModelRenderingBackend *_get_instance_backend(const RID &p_instance) const;
@@ -160,6 +194,9 @@ namespace godot {
             /// of a channel of no value stands as its data says. A part its data drives takes its
             /// pose of its channel alone, whatever instance_set_part_poses() sets for it
             void instance_set_channels(const RID &p_instance, const Dictionary &p_channels);
+            /// The parts of the instance's model a player operates, {part: {caption, states, source}}:
+            /// a click on one sets its channel `source` to its next of `states` levels
+            Dictionary instance_get_interactive_parts(const RID &p_instance) const;
             /// What a model's lit lamp's glare is drawn with - its lights of the model format
             /// (light_control) - handed by the world that owns the environment; for the instances built
             /// from now on. A null material draws none

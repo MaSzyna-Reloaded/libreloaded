@@ -63,12 +63,26 @@
 				The bounds of every mesh of the model, in the model's space.
 			</description>
 		</method>
+		<method name="instance_get_interactive_parts" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="instance" type="RID" />
+			<description>
+				What [method ModelRenderingServer.instance_get_interactive_parts] asks of the backend: the parts of the instance's model a player operates, [code]{part: {caption, states, source}}[/code]. The base gives none.
+			</description>
+		</method>
 		<method name="instance_get_part_transform" qualifiers="const">
 			<return type="Transform3D" />
 			<param index="0" name="instance" type="RID" />
 			<param index="1" name="part" type="String" />
 			<description>
 				The part's transform in the model, through every parent, without any pose.
+			</description>
+		</method>
+		<method name="instance_get_rotation_controls" qualifiers="const">
+			<return type="Dictionary[]" />
+			<param index="0" name="instance" type="RID" />
+			<description>
+				The parts the instance's model data turns by a channel, each [code]{part, source, time, default}[/code]: what [ModelRenderingServer] moves to its channel's value over its [code]time[/code] [lb]s[rb] ([method instance_set_part_levels]). The base gives none.
 			</description>
 		</method>
 		<method name="instance_get_transform" qualifiers="const">
@@ -202,6 +216,14 @@
 			<param index="2" name="energy" type="float" />
 			<description>
 				The self-illumination energy of a part, by name, and of everything under it, kept across rebuilds; below 0 gives it the instance's own again - one cab of a low-poly interior lit by its cab light.
+			</description>
+		</method>
+		<method name="instance_set_part_levels">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="levels" type="Dictionary" />
+			<description>
+				Where each part turned by a channel stands now, [code]{part: level}[/code], in place of its channel's value - [ModelRenderingServer]'s, on its way to it; kept across rebuilds. The base does nothing.
 			</description>
 		</method>
 		<method name="instance_set_part_material_override">
