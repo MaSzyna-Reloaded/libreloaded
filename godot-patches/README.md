@@ -60,3 +60,88 @@ A fix of our own that is no pull request is named `<order>-local-<what it fixes>
   (`start_clearance`): the hit's softness grows to some 4 cells with the roughness, farther than
   the ray's start is pushed off its own surface, and water of a roughness of 0.15 and more traced
   its reflection into itself - dark within the cascades, the same square
+* `0007-119867-tighter-directional-shadowmap-draw-rect.patch` - godotengine/godot#119867 (on
+  godotengine/godot#119705, numerical stability of directional shadows far from the world origin):
+  a directional light's shadow pass only draws the texel-snapped bounding rectangle of the camera
+  frustum it actually covers within the stabilized, sphere-sized shadow map, instead of the whole
+  square - this is GPU time, not resolution: the sampled texel density, `shadow_texel_size` and
+  the cascades' world-space footprint are unchanged, so it does not sharpen shadows at any
+  distance, only the overdraw cost of casters that fall in the (already wasted) square but outside
+  the frustum's rectangle. Hand-adapted to 4.7.2: master already calls
+  `light_culler->prepare_directional_light_cascade()` from within the per-cascade loop, an API
+  4.7.2 does not have (only the per-light `prepare_directional_light()` at the top of the function,
+  kept as is) - both PRs' diffs carry that call, dropped here along with the `receiver_frustum_planes`
+  it alone fed
+* `0008-local-directional-shadow-split-stability.patch` - on `0007-...`, for every split: drops
+  its tighter draw rect (`USE_TIGHTER_DRAW_RECT`, `normalized_render_bounds` now always the full
+  rect) and the far plane's snap to steps of `frustum_circumscribing_radius`
+  (godotengine/godot#119705). Both are safe at the cascade distances Godot itself ships with, but
+  a split given a short enough distance to sharpen a scene's own close-up content (the cab, here)
+  exposed both as real, measured flicker - not from camera motion, a motionless camera flickered
+  too (see `FINDINGS.md`, "a directional shadow split's sampled rect is Godot's own stabilized
+  bounding sphere", 2026-11-26, for what was tried first and ruled out before this). The square
+  the tighter draw rect would have saved GPU time on is small enough at a short split distance
+  that the trade is not worth it; the far plane snap bought nothing a texel-grid-snapped x/y did
+  not already give
+
+  The flicker the player kept seeing after both turned out to not need a third mechanism at all -
+  dropping the density patch entirely, for every split, already matches this entry's own first
+  paragraph; an earlier draft of this note described a `cascade_prefers_density` flag kept for the
+  far splits only, an intermediate design abandoned before it shipped (`FINDINGS.md`, "a directional
+  shadow split's sampled rect is Godot's own stabilized bounding sphere, at any split distance")
+* `0009-local-directional-shadow-snap-hysteresis.patch` - on `0008-...`: the stabilized sphere's own
+  `Math::snapped()` re-centers the sampled square the instant the camera frustum's centroid crosses
+  a single texel-grid line - at a short split distance that line is only centimetres away, close
+  enough that ordinary camera or train motion crosses it often (2026-11-27 - frozen-camera,
+  frozen-world captures of the cab and of the trainset's tail both came back bit-stable, confirming
+  `0008` holds for a motionless camera; the same cab, genuinely moving, popped a single frame at a
+  time on a dashboard gauge's own reflection with the camera's own motion proven smooth throughout -
+  a steady, continuous path, no jitter of any kind in its own transform). Every re-center moves the
+  whole square, so the shadow it draws visibly jumps a frame each time it does - confirmed by
+  widening the cab's own first split back toward its old 20 m as a diagnostic (not a fix: the
+  operator wants every close shadow sharp) and watching the same capture's jumps disappear. The
+  patch keeps a cascade's last center from the frame that set it until the camera has drifted
+  `HYSTERESIS_UNITS` (8) grid lines past it, not merely back across the nearest one - ordinary noise
+  or slow drift near a single line no longer re-centers every frame it touches, only sustained
+  travel past several does - and grows the sampled square by the same margin so it still contains
+  the frustum while its center is stale: a fixed, tiny fraction of the square's own size at any
+  split distance, so it costs none of the sharpness a tight split earns. Adds the per-cascade
+  center and a valid flag to `InstanceLightData`, the first state `_light_instance_setup_directional_shadow`
+  keeps from one frame to the next - every split before it was computed fresh, with nothing of the
+  previous frame's cascade kept or read.
+
+  Built and run (2026-11-27); the operator reported the exterior view's free-look camera
+  (`FollowView`, orbiting at a held right mouse button) still popped just as often with the first
+  version of this patch, standing still was fine. It turns the frustum's centroid by rotation alone -
+  a fast orbit crosses many grid lines in a single frame, more than any margin small enough to keep
+  sharpness can absorb in one step. When the drift is more than one margin's worth, the center is
+  now moved only
+  one margin closer to where it belongs and re-snapped onto the grid, instead of jumping straight
+  there - the same size step an ordinary recenter already took, repeated every frame the orbit
+  continues, reading as the shadow sliding to catch up rather than one frame teleporting it; if even
+  that one step would still leave the real frustum outside the margin (motion too large for stepping
+  to keep up with), the center jumps the rest of the way at once instead, the same single pop as
+  before stepping existed - a clean pop beats the shadow sampling outside the square it was drawn
+  on. Confirmed fixed for the exterior/free-look case (2026-11-27, operator's own play test); the
+  cab's own residual flicker while driving, faster the faster the train went, was not - a fixed
+  margin only buys time against sustained travel in one direction, never immunity from it, however
+  high it is raised
+* `0010-local-directional-shadow-cascade-anchor.patch` - on `0009-...`: a new, generic RenderingServer
+  call, `instance_light_set_shadow_cascade_anchor(light_instance, origin, enabled)`, lets every
+  cascade of a directional light's shadow read, snap and step its grid position relative to a
+  world-space point the caller supplies instead of always the raw camera frustum centroid. A point
+  that travels together with the anchor (the frustum centroid included - true of a camera rigidly
+  mounted to whatever it is anchored to, a cab to its own vehicle) then reads as standing still here
+  however far or fast the anchor has actually moved through the world, removing `0009`'s margin's
+  travel term outright instead of only buying time against it: `0009`'s hysteresis and stepped
+  catch-up still apply on top, now against whatever drift is left between the camera and its anchor
+  (a curve, a pitch) rather than against travel itself. Disabled (the plain camera frustum centroid,
+  exactly as before) unless a caller turns it on - a plain Godot has no such method at all, called
+  by name (`RenderingServer.has_method(...)`) the same way every other patch-only call in this
+  addon is. No concept of a vehicle, or of a game, anywhere in this patch: it takes a bare point and
+  nothing else, same as every other call on this RID. Which point to anchor to, and when, is a
+  policy decision for whatever owns the light - `addons/libreloaded/environment/sky_environment.gd`'s
+  `set_shadow_cascade_anchor()` is the one place in the addon that forwards a point to it; a sky
+  backend that actually knows what a vehicle is decides what to send it and when. Not yet built and
+  run (2026-11-27) - `sudo nixos-rebuild switch` and an actual drive at speed is the real word on
+  whether the cab's residual flicker is gone

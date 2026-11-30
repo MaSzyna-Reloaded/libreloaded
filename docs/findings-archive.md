@@ -4,6 +4,25 @@ The full entries behind the rules in `FINDINGS.md`: the symptom, what proved the
 and the rule. Headings keep their date and title, because comments in the code cite them
 (`see FINDINGS.md, 2026-09-23`). Open work belongs in `TODO.md`, not here.
 
+## 2026-11-23 - The cab view at half the frame rate
+
+* **Symptom:** libreloaded#113 - with `reloaded/cabin/improve_shadows_quality` on, the cab view
+  of TEM2-277 (`elektrocieplownia_dobre_2.scn`, Filmic, 1920x1080, RTX 5050 Laptop) took the GPU
+  32.6 ms a frame, 15.3 ms with the option off; the player's own frame showed 47 ms.
+* **What proved it:** a probe under a headless sway on the real GPU, in that cab, timing the
+  frame (`viewport_get_measured_render_time_gpu()`) and its passes (`--gpu-profile` captured
+  timestamps) with one thing changed at a time. The cab light's shadow maps cost ~2.5 ms; the
+  rest was the sampling of its shadow in the opaque and transparent passes (3.8 -> 18.6 ms). The
+  cab light's `light_angular_distance` at 0: 17.0 ms; at the clouds' 15 degrees: 57 ms; the same
+  0.53 degrees on cascades 4x coarser (88 m instead of 22 m): 20.1 ms; two splits instead of
+  four 29.6 ms. The cost of the softened shadow grows with the angle and with the density of the
+  cascades it is sampled from, and the cab light's are dense (the first over 2.5 m).
+* **Fix:** the cab light keeps `light_angular_distance` at 0 and takes from the world light only
+  its colour, energy and shadow opacity (`SkyEnvironment.sync_cabin_lights()`); its shadow is
+  softened by its own blur. 17.4 ms after, 19.1 ms under 15 degrees of clouds.
+* **Rule:** a shadow softened by the light's angular size costs by the texels it spans - never
+  on a light with dense cascades; measure such a light by pass before tuning its cascades.
+
 ## 2026-11-11 - A renamed vehicle lost its name at the first copy
 
 * **Symptom:** MaSzyna-Reloaded/reports#30 - a vehicle changed in the scenery selector's starter
@@ -5024,3 +5043,179 @@ lighting or the trainset.
   vertices and MultiMesh transforms relative to it.
 * **Rule:** a mesh drawn far from the world's origin keeps its vertices relative to its instance's
   origin.
+
+## 2026-11-26 Tight directional shadow splits flickered however they were fixed
+
+* **Symptom:**
+  - After the cab's own separate shadow light was removed (its render layer and `_create_cabin_light()`
+    gone, the scenery sun alone lighting the cab), the cab's own first shadow split was tightened
+    from 20 m to 2 m to give it the density a single split spanning 0-20 m could not. The cab's
+    shadows were then sharp, but flickered when the camera turned; a patch taking the split's
+    sampled rect from the camera frustum's tight bounding box instead of Godot's turn-stabilized
+    bounding sphere (godotengine/godot-proposals#3908) made it worse, not better - a tighter draw
+    rect (godotengine/godot#119867) and an unsnapped far plane (on top of #119705) did not fix it
+    either. Widening the fix to the second split (which a 2 m first split leaves most of the cab
+    itself to) did not fix it. The same density patch, applied only to the far splits (125 m+, out
+    of the cab's reach), still flickered the scenery there: trees while the camera moved, and - the
+    fact that settled it - a trainset's last wagon's shadow while the camera stood completely still
+    (screenshots and screen recordings from the operator, 2026-11-26).
+* **What proved it:**
+  - A shadow split's sampled rect flickering with the camera not moving at all rules out every
+    camera-motion explanation (a turn, TAA's per-frame jitter, train vibration) at once: nothing
+    about the camera's input changed between two frames that read differently. What is left is the
+    rect's own per-frame recomputation from the frustum's corners - exact in principle, but the
+    density patch takes it as is, every frame, with no margin. Godot's own bounding sphere is sized
+    to the frustum's diagonal plus a fixed texel margin and snapped to a texel grid: a difference of
+    a few ULPs between two frames' corner sums stays inside that margin and the snap absorbs it. The
+    density patch's tight box has no such margin - the same few ULPs can land it on the other side
+    of its own texel grid, and the whole split's sampled rect and `shadow_texel_size` move by a
+    texel with it. A short split distance does not make this safer: it makes the box *smaller*
+    relative to the same absolute ULP-sized difference, so the same noise is a larger share of it.
+* **Fix:** the density patch is dropped outright, not scoped down further - every split (the
+  cab's 2 m first split included) takes Godot's own stabilized bounding sphere, same as Godot
+  ships with. The cab's sharpness comes from the short split distance alone, the sphere of a
+  0-2 m cascade already being small. `godot-patches/0007-...`'s tighter draw rect turned out to
+  flicker too, for its own, different reason (its rectangle moves every frame with the camera
+  frustum while the sphere square it draws within does not, leaving a frame's uncovered part of
+  the square stale), so it is dropped for every split as well
+  (`godot-patches/0008-local-directional-shadow-split-stability.patch`).
+* **Rule:** a tight split distance earns a cascade its sharpness from the short range itself, not
+  from trading the stabilized sphere for a tighter box - the box has no stability margin at any
+  distance, so any per-frame numerical difference, camera motion or none, shows as the shadow
+  visibly moving. Prove a fix against a motionless camera before a moving one: it is the one case
+  that rules out every motion-based explanation at once.
+
+## 2026-11-27 - The cab shadow that only flickered while driving
+
+* **Symptom:** the operator kept seeing the cab's dashboard shadow flicker in play, after
+  `0008-local-directional-shadow-split-stability.patch` (2026-11-26) had already dropped the tight
+  AABB box for every split - the fix the previous day's entry ends on. The operator reported it
+  only happened while the train was moving, not standing still, and that neither re-tuning the
+  scenery sun's split distances (`reloaded/scenery/shadows/split_1`/`split_2`) nor turning TAA off
+  changed anything.
+* **What proved it:** a driver script (not committed, run only for this diagnosis) put the camera
+  in the cab or on the trainset's tail, froze the world (`SimulationServer.simulation_pause()`) and
+  the camera, and logged both every observed frame. With the camera and the followed vehicle's
+  transform both bit-identical across every logged frame (`cam_origin`/`veh_origin` printed to 17
+  decimal places, one unique value each across 600 frames), the rendered dashboard was also
+  bit-identical frame to frame outside of two already-understood, unrelated sources: the cab's own
+  blinking SHP/czuwak lamp (a fixed cadence, a fixed small region, confirmed by cropping exactly
+  that lamp across the blink) and a brief, smooth, whole-frame brightening after the camera cut
+  settled (Skydome's clouds animate on Godot's own render-time `TIME`, which keeps advancing
+  through `simulation_pause()` - a weather effect, not a shadow one). Godot's own `Image` diff
+  (`Image.load_from_file().get_data()`, compared byte for byte - a hand-rolled PNG decoder written
+  for the same purpose was dropped once it disagreed with Godot's own decoder on an otherwise
+  visually identical frame pair) is what caught both: the real, byte-identical baseline the SHP
+  lamp and the cloud ramp stood out against is itself the proof `0008` holds for a motionless
+  camera.
+
+  The same cab, with the train actually moving (handed to its AI driver, `SimulationServer.simulation_speed`
+  raised to fast-forward past its scheduled departure, then put back to 1.0 before observing), still
+  popped: one frame of a captured sequence showed a dashboard gauge's own reflected highlight band
+  visibly dimmer than the frame before and the frame after it, a single-frame dip and recovery, not
+  a gradual change. The same transform logging as the frozen case, now against a genuinely moving
+  camera, showed its own motion was smooth throughout - the distance from the cab's camera to the
+  vehicle it rides in stayed at a single fixed value to eight decimal places for the whole capture
+  (a rigid mount, as it should be), and the per-frame step size grew smoothly as the train
+  accelerated, with no discontinuity anywhere. The camera was not where the jitter was.
+
+  Scanning the whole capture's frame-to-frame diffs for isolated spikes (a frame standing well above
+  both of its neighbours, not a gradual ramp) found nine of them over 20 seconds, 25 to 165 frames
+  apart - irregular, but closer together later in the capture as the train picked up speed. A
+  camera translating at a varying but always positive speed crosses a fixed-size grid more often
+  the faster it goes; nine irregular spikes that bunch up as speed rises is the signature of exactly
+  that, not of a fixed-interval timer or an occasional rare glitch.
+
+  Widened the scenery sun's first split from 2 m back to 10 m (`SHADOW_SCENERY_SPLITS[0]`, a
+  diagnostic only - the operator wants every close shadow sharp, so this was never going to be the
+  fix) and re-ran the identical moving capture: zero isolated spikes, against nine before. A wider
+  split gives `Math::snapped()`'s grid (`unit = frustum_circumscribing_radius * 4 / texture_size`)
+  bigger cells, crossed less often by the same camera speed - confirming the grid crossing, not
+  camera motion itself, is what pops the shadow.
+
+  A first version of the fix (`HYSTERESIS_UNITS = 4`, the center jumping straight to the new grid
+  point whenever drift exceeded the margin, never partway) built and ran; the operator reported it
+  held for the cab but not for the exterior/tail `FollowView` camera, which still popped on the
+  wagon, the trees and the platform alike as soon as it was actively orbited (held right mouse
+  button, dragged) - standing still, that same view was fine. Logging the `FollowView`'s own
+  transform while deliberately frozen (world paused, nothing sent to it) first turned up a real,
+  measured drift - the camera held a shot to the decimal place for seconds, then smoothly flew off
+  on its own, tripling its distance from the wagon and nearly reversing its facing within a couple
+  of seconds. Instrumenting `follow_view.gd` itself (`_dirty`, `_process_dirty`, `_on_trainset_changed`,
+  temporary prints only, never committed) showed `_process_dirty` firing exactly once, at setup, and
+  never again for the rest of either capture - ruling out every GDScript-side cause that would have
+  explained a self-driving camera. The likelier explanation: this probe runs a real, visible,
+  focus-stealing Godot window on the operator's own desktop while they are live in conversation, and
+  `FollowView._move_view()` reads real physical key state (`Input.is_physical_key_pressed`) every
+  frame regardless of which window is meant to have focus - a stray arrow key from typing elsewhere
+  at the wrong moment is a far simpler explanation for an untouched window's camera drifting than a
+  new engine-adjacent bug would be, and was treated as such rather than chased further once the
+  GDScript side came back clean.
+
+  The operator's own confirmation (camera moving - still flickers; camera still - fine) is what
+  settled it instead: a fast orbit turns the frustum's centroid by rotation alone, not by travel, and
+  can cross many of the stabilized sphere's grid lines within a single frame - something the first
+  fix's margin, sized only to absorb noise and ordinary steady motion, was never going to cover.
+  The operator later confirmed the stepped version of `0009` (`HYSTERESIS_UNITS = 8`) fixed the
+  exterior/`FollowView` orbit case outright - "already at camera movement it's fine" - but reported
+  two things the hysteresis margin was never going to reach: the cab's dashboard still flickered
+  while driving, faster the faster the train went, and the shadow at a station, camera and train
+  both standing still, was visibly blocky/low-resolution (screenshots). The second is not this
+  entry's bug - it is the exact tension `db0f87d`'s now-removed cab light existed to paper over
+  (`FINDINGS.md`, "a shadow softened by the light's angular size costs by the texels it spans... the
+  cab view at half the frame rate", 2026-11-23, and "two shadowed directional lights halve the
+  atlas", 2026-09-27): one shared light and atlas, so the near split's own sharpness and every other
+  split's share of the same texture budget trade directly against each other, unrelated to anything
+  `0008`/`0009` touch. The first is: `HYSTERESIS_UNITS` buys a fixed *world-space distance* of travel
+  before a recenter is forced, not immunity from one - a faster train crosses that fixed distance
+  faster, so it recenters more often, however high the constant is raised. The margin was always
+  going to run out eventually against sustained travel in one direction; it was never going to make
+  that case pop-free, only rarer.
+* **Fix:** `0009-local-directional-shadow-snap-hysteresis.patch`. The stabilized sphere's center is
+  no longer recomputed fresh every frame: a cascade keeps the last texel-grid-snapped center it was
+  given until the camera's frustum centroid has drifted `HYSTERESIS_UNITS` (8) grid cells past it,
+  not merely back across the nearest one, and the sampled square is grown by that same margin so it
+  still contains the whole frustum while its center is stale - noise and slow, steady motion (the
+  cab case) resolve in one step, same as a straight jump would, and cost nothing but a fixed, tiny
+  fraction of the square's own size at any split distance. For a jump bigger than one margin's worth
+  (a fast orbit), the center is moved only one margin closer to the raw position and re-snapped onto
+  the grid, repeated every frame the orbit continues, instead of jumping the whole way at once - the
+  same size step an ordinary recenter already took, reading as the shadow sliding to catch up rather
+  than teleporting. If even one such step would still leave the real frustum outside the margin -
+  motion too large for stepping to keep pace with - the center jumps the rest of the way at once
+  instead, the same single pop as before stepping existed: a clean pop beats the shadow sampling
+  outside the square it was drawn on. Confirmed fixed for the exterior/`FollowView` orbit case
+  (2026-11-27, operator's own play test); left the cab's own residual, speed-scaled flicker open,
+  since that one is travel, not rotation, and no margin absorbs unbounded travel in one direction.
+
+  `0010-local-directional-shadow-cascade-anchor.patch`, on `0009`: a cascade's grid position can now
+  be read, snapped and stepped relative to a world-space point the game supplies
+  (`RenderingServer.instance_light_set_shadow_cascade_anchor()`) instead of always the raw camera
+  frustum centroid. A point that travels together with the anchor (the frustum centroid included -
+  true of a cab camera rigidly mounted to the vehicle it anchors to) then reads as standing still
+  here however far or fast the anchor has actually moved through the world, and the travel term that
+  `0009`'s margin could only buy time against is gone outright for as long as that holds; a curve or
+  a pitch still moves the camera relative to the anchor, and still needs `0009`'s margin and step the
+  same way a free-look camera's rotation does. The anchor itself is a bare point, no concept of a
+  vehicle or a game anywhere in the engine - `addons/libreloaded/environment/sky_environment.gd`'s
+  `set_shadow_cascade_anchor()` is the one generic, backend-agnostic place that forwards a point to
+  it; which point to send, and when, is for a sky backend that actually knows what a vehicle is to
+  decide. Not yet built and run (2026-11-27) - `sudo nixos-rebuild switch` and an actual drive at
+  speed is the real word on whether the cab's residual flicker is gone.
+* **Rule:** proving a shadow fix against a motionless camera, as the previous entry's rule says,
+  clears numerical noise - it does not clear the stabilized sphere's own re-centering step, which
+  only shows up once the camera actually travels far enough to cross it. A tight split's cells are
+  small enough that ordinary motion crosses them often; prove or rule out the step itself by logging
+  the camera's (and the shadowed vehicle's) own transform at full precision alongside the capture -
+  a provably smooth camera with a popping shadow points at the step, not at the camera. A camera
+  that *rotates* crosses that same grid by an amount no translation-sized margin was built to
+  absorb - test a fix against an actively orbited camera, not only a steadily translating one,
+  before calling it done. And: an automated capture that runs a real, focused window on a desktop
+  the operator is live on can pick up the operator's own keystrokes as if they were the probe's
+  camera moving on its own - a script-side state as clean as this one's `_process_dirty` log is
+  stronger evidence against a GDScript cause than any amount of re-reading the script itself.
+  Lastly: a margin sized in world-space distance only ever buys time against *sustained* motion in
+  one direction, never immunity - before raising a constant to chase a residual pop, check whether
+  the pop's cause is travel (unbounded, no margin survives it) or rotation/noise (bounded, a margin
+  does); a travel-caused pop needs the frame of reference itself to stop drifting, not a bigger
+  margin.

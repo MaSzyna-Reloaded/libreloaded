@@ -249,8 +249,6 @@ func test_the_shadow_settings_have_their_defaults_as_the_game_runs() -> void:
             SkyEnvironment.POSITIONAL_SHADOW_TEXTURE_QUALITY, "the positional shadow texture quality")
     assert_eq(ProjectSettings.property_get_revert(SkyEnvironment.SHADOW_SCENERY_MAX_DISTANCE_SETTING),
             SkyEnvironment.SHADOW_SCENERY_MAX_DISTANCE, "the sun's shadow distance")
-    assert_eq(ProjectSettings.property_get_revert(SkyEnvironment.SHADOW_CABIN_SPLIT_SETTINGS[0]),
-            SkyEnvironment.SHADOW_CABIN_SPLITS[0], "the cab light's first split")
 
 
 ## The omni and spot lights' shadows (a street lamp's) have a texture quality of their own: their
@@ -272,28 +270,17 @@ func test_the_positional_shadow_atlas_follows_its_own_texture_quality() -> void:
     ProjectSettings.set_setting(SkyEnvironment.SHADOW_TEXTURE_QUALITY_SETTING, sun_quality_before)
 
 
-## The shadow atlas is the shadow texture quality's map whether the sun has a cab light beside it or
-## not: Godot splits it evenly between them, and the cab light grows no atlas of its own. The cab
-## light is there in the cab view only: the exterior view hides the cab
-func test_the_shadow_atlas_is_the_texture_quality_s_map_beside_a_cab_light() -> void:
-    var improved_before:Variant = ProjectSettings.get_setting(SkyEnvironment.CABIN_SHADOWS_IMPROVED_SETTING)
+## The shadow atlas is the sun's map of the shadow texture quality
+func test_the_shadow_atlas_is_the_texture_quality_s_map() -> void:
     var quality_before:Variant = ProjectSettings.get_setting(SkyEnvironment.SHADOW_TEXTURE_QUALITY_SETTING)
     ProjectSettings.set_setting(SkyEnvironment.SHADOW_TEXTURE_QUALITY_SETTING, SkyEnvironment.ShadowTextureQuality.MEDIUM)
     var resolution:int = SkyEnvironment.SHADOW_TEXTURE_QUALITY_SIZES[SkyEnvironment.ShadowTextureQuality.MEDIUM]
-    _environment_node.cabin_view = true
-
-    ProjectSettings.set_setting(SkyEnvironment.CABIN_SHADOWS_IMPROVED_SETTING, true)
     await wait_idle_frames(APPLY_FRAMES)
-    assert_eq(_sky.get_shadow_atlas_size(), resolution, "the sun and its cab light sharing it")
+    assert_eq(_sky.get_shadow_atlas_size(), resolution, "the sun's map")
 
-    _environment_node.cabin_view = false
+    ProjectSettings.set_setting(SkyEnvironment.SHADOW_TEXTURE_QUALITY_SETTING, SkyEnvironment.ShadowTextureQuality.MAXIMUM)
     await wait_idle_frames(APPLY_FRAMES)
-    assert_eq(_sky.get_shadow_atlas_size(), resolution, "the sun alone in the exterior view")
+    assert_eq(_sky.get_shadow_atlas_size(),
+            SkyEnvironment.SHADOW_TEXTURE_QUALITY_SIZES[SkyEnvironment.ShadowTextureQuality.MAXIMUM], "the maximum's map")
 
-    _environment_node.cabin_view = true
-    ProjectSettings.set_setting(SkyEnvironment.CABIN_SHADOWS_IMPROVED_SETTING, false)
-    await wait_idle_frames(APPLY_FRAMES)
-    assert_eq(_sky.get_shadow_atlas_size(), resolution, "the sun alone")
-
-    ProjectSettings.set_setting(SkyEnvironment.CABIN_SHADOWS_IMPROVED_SETTING, improved_before)
     ProjectSettings.set_setting(SkyEnvironment.SHADOW_TEXTURE_QUALITY_SETTING, quality_before)
