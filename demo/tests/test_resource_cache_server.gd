@@ -16,8 +16,6 @@ var _original_max_size:int
 
 
 func before_each():
-    # these tests are about the cache: on for their duration, where the tests' hook keeps it off
-    ProjectSettings.set_setting(CACHE_ENABLED_SETTING, true)
     _original_root = ResourceCacheServer.root
     _original_max_size = ProjectSettings.get_setting(MAX_SIZE_SETTING)
     ResourceCacheServer.root = TEST_ROOT
@@ -27,7 +25,6 @@ func after_each():
     ResourceCacheServer.cache_clear("")
     ResourceCacheServer.root = _original_root
     ProjectSettings.set_setting(MAX_SIZE_SETTING, _original_max_size)
-    ProjectSettings.set_setting(CACHE_ENABLED_SETTING, false)
     _cache = null
 
 

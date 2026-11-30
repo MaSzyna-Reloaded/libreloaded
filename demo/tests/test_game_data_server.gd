@@ -9,15 +9,12 @@ var _requests:Array[StringName] = []
 
 
 func before_each():
-    # these tests are about the cache: on for their duration, where the tests' hook keeps it off
-    ProjectSettings.set_setting(CACHE_ENABLED_SETTING, true)
     _cache = ResourceCache.create(CACHE_DIRECTORY)
     _requests.clear()
 
 func after_each():
     _cache.clear()
     _cache = null
-    ProjectSettings.set_setting(CACHE_ENABLED_SETTING, false)
 
 func test_clear_cache_emits_the_request():
     watch_signals(GameDataServer)
@@ -44,6 +41,19 @@ func test_an_entry_saved_again_replaces_the_one_read_before():
     second.resource_name = "second"
     _cache.set("entry.res", second)
     assert_eq(_cache.get("entry.res").resource_name, "second")
+
+## A cache its owner switched off keeps nothing and finds nothing; one of another owner works on
+func test_a_cache_switched_off_reads_and_writes_nothing():
+    _cache.set("kept.res", Resource.new())
+    var other:ResourceCache = ResourceCache.create(CACHE_DIRECTORY)
+
+    _cache.enabled = false
+
+    assert_false(_cache.has("kept.res"), "an entry kept before not found")
+    assert_null(_cache.get("kept.res"))
+    _cache.set("new.res", Resource.new())
+    assert_true(other.has("kept.res"), "another cache still on")
+    assert_false(other.has("new.res"), "none kept while off")
 
 func test_a_reload_unloads_first_then_reloads():
     GameDataServer.data_unload_requested.connect(_on_data_unload_requested)

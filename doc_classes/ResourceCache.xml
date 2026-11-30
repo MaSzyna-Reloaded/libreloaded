@@ -4,7 +4,7 @@
 		Manages cached resources in [code]user://[/code] directory
 	</brief_description>
 	<description>
-		[ResourceCache] stores cache resources in the user directory. It can be used to store temporary resources created at runtime, such as models converted from a plugin's data. If a [code]hash[/code] is provided, the cache is automatically invalidated. If the [code]hash[/code] does not match, the cache entry is overwritten, preventing the cache from growing when the source changes.
+		[ResourceCache] stores cache resources in the user directory. It can be used to store temporary resources created at runtime, such as models converted from a plugin's data. If a [code]hash[/code] is provided, the cache is automatically invalidated. If the [code]hash[/code] does not match, the cache entry is overwritten, preventing the cache from growing when the source changes. Its owner switches it on and off ([member enabled]).
 	</description>
 	<tutorials>
 	</tutorials>
@@ -80,6 +80,9 @@
 	<members>
 		<member name="cache_dir" type="String" setter="" getter="get_cache_dir" default="&quot;&quot;">
 			Controlled cache directory
+		</member>
+		<member name="enabled" type="bool" setter="set_enabled" getter="is_enabled" default="true">
+			Off, nothing of the cache is read or written: [method has] and [method get] find no entry, [method set] keeps none. Its owner switches it - a game by its player's setting, a tool for what it must always read anew.
 		</member>
 	</members>
 </class>
