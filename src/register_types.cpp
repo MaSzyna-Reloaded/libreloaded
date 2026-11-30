@@ -396,7 +396,6 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         PlayerServer::project_settings_register();
         RailVehicleServer::project_settings_register();
         ReloadedTranslationServer::project_settings_register();
-        ResourceCache::project_settings_register();
         ResourceCacheServer::project_settings_register();
         ResourceLazyLoader::project_settings_register();
         SceneryStreamingServer::project_settings_register();

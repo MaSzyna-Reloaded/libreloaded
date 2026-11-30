@@ -12,9 +12,6 @@ func run() -> void:
     # the tests' own settings: what a test sets (the game's directory of its fixtures) never reaches
     # the player's settings.cfg
     UserSettings.config_path = TEST_SETTINGS_PATH
-    # no ResourceCache read or written: a test builds everything from its fixtures, never from what
-    # a previous run compiled (a stale scenery cache read as a regression, FINDINGS.md 2026-10-12)
-    ProjectSettings.set_setting("reloaded/cache/enabled", false)
     # loaded at registration, on the main thread: the headless dummy renderer takes no resource made
     # on a worker (ResourceLazyLoader); a test of lazy loading turns it on itself, with loaders of its
     # own that make none
