@@ -104,8 +104,6 @@
 #include "vehicles/base/VehicleController.hpp"
 #include "vehicles/base/VehicleCurvePointItem.hpp"
 #include "vehicles/base/VehicleImplementationServer.hpp"
-#include "vehicles/base/VehicleInteractivePart.hpp"
-#include "vehicles/base/VehicleInteractiveParts.hpp"
 #include "vehicles/base/VehiclePerson.hpp"
 #include "vehicles/base/VehiclePersonRole.hpp"
 #include "vehicles/base/VehiclePhysicsNode.hpp"
@@ -334,8 +332,6 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         GDREGISTER_ABSTRACT_CLASS(VehicleComponent);
         GDREGISTER_ABSTRACT_CLASS(RailVehicleComponent);
         GDREGISTER_CLASS(GenericVehicleComponent);
-        GDREGISTER_CLASS(VehicleInteractivePart);
-        GDREGISTER_CLASS(VehicleInteractiveParts);
         GDREGISTER_CLASS(GenericVehicleComponentNode);
         GDREGISTER_ABSTRACT_CLASS(RailVehicleBrake);
         GDREGISTER_ABSTRACT_CLASS(RailVehicleSpringBrake);

@@ -2,8 +2,12 @@
 #include "rendering/ModelRenderingServer.hpp"
 #include "scenery/SceneryStreamingProvider.hpp"
 #include "scenery/SceneryStreamingServer.hpp"
+#include "simulation/SimulationServer.hpp"
 #include "utils/ReloadedProjectSetting.hpp"
+#include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
+#include <godot_cpp/classes/scene_tree.hpp>
+#include <godot_cpp/classes/window.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/core/object.hpp>
 #include <godot_cpp/templates/local_vector.hpp>
@@ -75,6 +79,9 @@ namespace godot {
         ClassDB::bind_method(
                 D_METHOD("instance_set_part_poses", "instance", "poses"),
                 &ModelRenderingServer::instance_set_part_poses);
+        ClassDB::bind_method(
+                D_METHOD("instance_get_interactive_parts", "instance"),
+                &ModelRenderingServer::instance_get_interactive_parts);
         ClassDB::bind_method(
                 D_METHOD("instance_set_channels", "instance", "channels"),
                 &ModelRenderingServer::instance_set_channels);
@@ -276,6 +283,11 @@ namespace godot {
 
     void ModelRenderingServer::_on_instance_built(const RID &p_instance) {
         built_instances.insert(p_instance);
+        {
+            MutexLock lock(motions_mutex);
+            motions_stale.insert(p_instance);
+        }
+        callable_mp(this, &ModelRenderingServer::_set_animating).call_deferred(true);
         emit_signal(instance_built_signal, p_instance);
     }
 
@@ -287,6 +299,11 @@ namespace godot {
     }
 
     void ModelRenderingServer::_on_instance_freed(const RID &p_instance) {
+        {
+            MutexLock lock(motions_mutex);
+            motions_stale.erase(p_instance);
+        }
+        motions.erase(p_instance);
         instance_backends.erase(p_instance);
         built_instances.erase(p_instance);
         hidden_instances.erase(p_instance);
@@ -425,10 +442,136 @@ namespace godot {
         }
     }
 
+    /// The parts turned over a time move to their channels' values from the next frame on
     void ModelRenderingServer::instance_set_channels(const RID &p_instance, const Dictionary &p_channels) {
         ModelRenderingBackend *backend = _get_instance_backend(p_instance);
         ERR_FAIL_NULL(backend);
+        InstanceMotion &motion = motions[p_instance];
+        motion.channels = p_channels.duplicate();
+        motion.moving = !motion.parts.is_empty();
         backend->instance_set_channels(p_instance, p_channels);
+        if (motion.moving) {
+            _set_animating(true);
+        }
+    }
+
+    Dictionary ModelRenderingServer::instance_get_interactive_parts(const RID &p_instance) const {
+        const ModelRenderingBackend *backend = _get_instance_backend(p_instance);
+        ERR_FAIL_NULL_V(backend, Dictionary());
+        return backend->instance_get_interactive_parts(p_instance);
+    }
+
+    void ModelRenderingServer::_motions_read(const RID &p_instance) {
+        ModelRenderingBackend *backend = _get_instance_backend(p_instance);
+        if (backend == nullptr) {
+            return;
+        }
+        const TypedArray<Dictionary> controls = backend->instance_get_rotation_controls(p_instance);
+        if (controls.is_empty() && !motions.has(p_instance)) {
+            return;
+        }
+        InstanceMotion &motion = motions[p_instance];
+        HashMap<StringName, double> stood;
+        for (const PartMotion &part: motion.parts) {
+            stood[part.part] = part.level;
+        }
+        motion.parts.clear();
+        Dictionary levels;
+        for (int64_t index = 0; index < controls.size(); ++index) {
+            const Dictionary control = controls[index];
+            const double time = control.get("time", 0.0);
+            if (time <= 0.0) {
+                continue;
+            }
+            PartMotion part;
+            part.part = control.get("part", StringName());
+            part.source = control.get("source", StringName());
+            part.time = time;
+            part.default_value = control.get("default", 0.0);
+            const double *level = stood.getptr(part.part);
+            part.level = level != nullptr ? *level
+                                          : static_cast<double>(motion.channels.get(part.source, part.default_value));
+            levels[part.part] = part.level;
+            motion.parts.push_back(part);
+        }
+        motion.moving = !motion.parts.is_empty();
+        if (motion.parts.is_empty() && motion.channels.is_empty()) {
+            motions.erase(p_instance);
+            return;
+        }
+        if (!levels.is_empty()) {
+            backend->instance_set_part_levels(p_instance, levels);
+        }
+    }
+
+    void ModelRenderingServer::_set_animating(const bool p_animating) {
+        if (animating == p_animating) {
+            return;
+        }
+        SceneTree *tree = Object::cast_to<SceneTree>(Engine::get_singleton()->get_main_loop());
+        if (tree == nullptr) {
+            return;
+        }
+        animating = p_animating;
+        if (animating) {
+            const SimulationServer *simulation = SimulationServer::get_instance();
+            animation_time = simulation != nullptr ? simulation->simulation_get_time() : 0.0;
+            tree->connect("process_frame", callable_mp(this, &ModelRenderingServer::_animate));
+            return;
+        }
+        tree->disconnect("process_frame", callable_mp(this, &ModelRenderingServer::_animate));
+    }
+
+    /// Each part on its way moved towards its channel's value by the simulation's time since the last
+    /// frame - none while the simulation stands; the frame's own time in the editor, which has none
+    void ModelRenderingServer::_animate() {
+        HashSet<RID> stale;
+        {
+            MutexLock lock(motions_mutex);
+            stale = motions_stale;
+            motions_stale.clear();
+        }
+        for (const RID &instance: stale) {
+            _motions_read(instance);
+        }
+        double seconds = 0.0;
+        if (Engine::get_singleton()->is_editor_hint()) {
+            const SceneTree *tree = Object::cast_to<SceneTree>(Engine::get_singleton()->get_main_loop());
+            seconds = tree != nullptr ? tree->get_root()->get_process_delta_time() : 0.0;
+        } else if (const SimulationServer *simulation = SimulationServer::get_instance(); simulation != nullptr) {
+            const double now = simulation->simulation_get_time();
+            seconds = MAX(0.0, now - animation_time);
+            animation_time = now;
+        }
+        bool moving = false;
+        for (KeyValue<RID, InstanceMotion> &entry: motions) {
+            InstanceMotion &motion = entry.value;
+            if (!motion.moving) {
+                continue;
+            }
+            Dictionary levels;
+            motion.moving = false;
+            for (PartMotion &part: motion.parts) {
+                const double target = motion.channels.get(part.source, part.default_value);
+                if (part.level == target) {
+                    continue;
+                }
+                part.level = Math::move_toward(part.level, target, seconds / part.time);
+                levels[part.part] = part.level;
+                motion.moving = motion.moving || part.level != target;
+            }
+            moving = moving || motion.moving;
+            ModelRenderingBackend *backend = _get_instance_backend(entry.key);
+            if (backend != nullptr && !levels.is_empty()) {
+                backend->instance_set_part_levels(entry.key, levels);
+            }
+        }
+        if (!moving) {
+            MutexLock lock(motions_mutex);
+            if (motions_stale.is_empty()) {
+                _set_animating(false);
+            }
+        }
     }
 
     void

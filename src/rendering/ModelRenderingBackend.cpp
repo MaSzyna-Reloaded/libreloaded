@@ -56,6 +56,15 @@ namespace godot {
         ClassDB::bind_method(
                 D_METHOD("instance_set_channels", "instance", "channels"),
                 &ModelRenderingBackend::instance_set_channels);
+        ClassDB::bind_method(
+                D_METHOD("instance_get_rotation_controls", "instance"),
+                &ModelRenderingBackend::instance_get_rotation_controls);
+        ClassDB::bind_method(
+                D_METHOD("instance_set_part_levels", "instance", "levels"),
+                &ModelRenderingBackend::instance_set_part_levels);
+        ClassDB::bind_method(
+                D_METHOD("instance_get_interactive_parts", "instance"),
+                &ModelRenderingBackend::instance_get_interactive_parts);
         ClassDB::bind_method(D_METHOD("glare_set_material", "material"), &ModelRenderingBackend::glare_set_material);
         ClassDB::bind_method(
                 D_METHOD("instance_set_part_visible", "instance", "part", "visible"),
@@ -132,4 +141,15 @@ namespace godot {
 
     void ModelRenderingBackend::instance_set_part_rotation_control(
             const RID & /* p_instance */, const StringName & /* p_part */, const Dictionary & /* p_control */) {}
+
+    TypedArray<Dictionary> ModelRenderingBackend::instance_get_rotation_controls(const RID & /* p_instance */) const {
+        return {};
+    }
+
+    void
+    ModelRenderingBackend::instance_set_part_levels(const RID & /* p_instance */, const Dictionary & /* p_levels */) {}
+
+    Dictionary ModelRenderingBackend::instance_get_interactive_parts(const RID & /* p_instance */) const {
+        return {};
+    }
 } // namespace godot

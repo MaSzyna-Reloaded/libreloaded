@@ -8,14 +8,14 @@
 
 namespace godot {
     namespace {
-        /* The model format's channel of an interactive part, of its name */
-        const char *const PART_CHANNEL = "part.%s.position";
+        /* An interactive part's fewest levels: closed and open */
+        constexpr int64_t INTERACTIVE_PART_MIN_STATES = 2;
     } // namespace
 
     const char *VehicleServer::vehicle_moved_signal = "vehicle_moved";
     const char *VehicleServer::light_channel_level_changed_signal = "light_channel_level_changed";
     const char *VehicleServer::emitter_channel_level_changed_signal = "emitter_channel_level_changed";
-    const char *VehicleServer::part_position_changed_signal = "part_position_changed";
+    const char *VehicleServer::interactive_part_channel_level_changed_signal = "interactive_part_channel_level_changed";
     const char *VehicleServer::vehicle_command_received_signal = "vehicle_command_received";
     const char *VehicleServer::vehicle_freed_signal = "vehicle_freed";
     const char *VehicleServer::vehicle_controller_changed_signal = "vehicle_controller_changed";
@@ -143,9 +143,14 @@ namespace godot {
         ClassDB::bind_method(
                 D_METHOD("emitter_channel_get_levels", "vehicle"), &VehicleServer::emitter_channel_get_levels);
         ClassDB::bind_method(
-                D_METHOD("part_set_position", "vehicle", "part", "position"), &VehicleServer::part_set_position);
-        ClassDB::bind_method(D_METHOD("part_get_positions", "vehicle"), &VehicleServer::part_get_positions);
-        ClassDB::bind_method(D_METHOD("part_get_channel", "part"), &VehicleServer::part_get_channel);
+                D_METHOD("interactive_part_channel_set_level", "vehicle", "channel", "level"),
+                &VehicleServer::interactive_part_channel_set_level);
+        ClassDB::bind_method(
+                D_METHOD("interactive_part_channel_get_levels", "vehicle"),
+                &VehicleServer::interactive_part_channel_get_levels);
+        ClassDB::bind_method(
+                D_METHOD("interactive_part_channel_step", "vehicle", "channel", "states"),
+                &VehicleServer::interactive_part_channel_step);
 
         ADD_SIGNAL(MethodInfo(
                 vehicle_moved_signal, PropertyInfo(Variant::RID, "vehicle"),
@@ -162,8 +167,8 @@ namespace godot {
                 emitter_channel_level_changed_signal, PropertyInfo(Variant::RID, "vehicle"),
                 PropertyInfo(Variant::STRING_NAME, "channel"), PropertyInfo(Variant::FLOAT, "level")));
         ADD_SIGNAL(MethodInfo(
-                part_position_changed_signal, PropertyInfo(Variant::RID, "vehicle"),
-                PropertyInfo(Variant::STRING_NAME, "part"), PropertyInfo(Variant::FLOAT, "position")));
+                interactive_part_channel_level_changed_signal, PropertyInfo(Variant::RID, "vehicle"),
+                PropertyInfo(Variant::STRING_NAME, "channel"), PropertyInfo(Variant::FLOAT, "level")));
         ADD_SIGNAL(MethodInfo(vehicle_controller_changed_signal, PropertyInfo(Variant::RID, "vehicle")));
         ADD_SIGNAL(MethodInfo(vehicle_configured_signal, PropertyInfo(Variant::RID, "vehicle")));
         ADD_SIGNAL(MethodInfo(vehicle_built_signal, PropertyInfo(Variant::RID, "vehicle")));
@@ -707,23 +712,32 @@ namespace godot {
         return vehicle != nullptr ? vehicle->emitter_channels.duplicate() : Dictionary();
     }
 
-    void VehicleServer::part_set_position(const RID &p_vehicle, const StringName &p_part, const double p_position) {
+    void VehicleServer::interactive_part_channel_set_level(
+            const RID &p_vehicle, const StringName &p_channel, const double p_level) {
         Vehicle *vehicle = vehicles.getptr(p_vehicle);
         ERR_FAIL_NULL(vehicle);
-        if (vehicle->part_positions.has(p_part) && static_cast<double>(vehicle->part_positions[p_part]) == p_position) {
+        if (vehicle->interactive_part_channels.has(p_channel) &&
+            static_cast<double>(vehicle->interactive_part_channels[p_channel]) == p_level) {
             return;
         }
-        vehicle->part_positions[p_part] = p_position;
-        emit_signal(part_position_changed_signal, p_vehicle, p_part, p_position);
+        vehicle->interactive_part_channels[p_channel] = p_level;
+        emit_signal(interactive_part_channel_level_changed_signal, p_vehicle, p_channel, p_level);
     }
 
-    Dictionary VehicleServer::part_get_positions(const RID &p_vehicle) const {
+    Dictionary VehicleServer::interactive_part_channel_get_levels(const RID &p_vehicle) const {
         const Vehicle *vehicle = vehicles.getptr(p_vehicle);
-        return vehicle != nullptr ? vehicle->part_positions.duplicate() : Dictionary();
+        return vehicle != nullptr ? vehicle->interactive_part_channels.duplicate() : Dictionary();
     }
 
-    StringName VehicleServer::part_get_channel(const StringName &p_part) const {
-        return StringName(vformat(PART_CHANNEL, p_part));
+    void VehicleServer::interactive_part_channel_step(
+            const RID &p_vehicle, const StringName &p_channel, const int64_t p_states) {
+        const Vehicle *vehicle = vehicles.getptr(p_vehicle);
+        ERR_FAIL_NULL(vehicle);
+        // of fewer than two states, still open and closed
+        const double intervals = static_cast<double>(MAX(p_states, INTERACTIVE_PART_MIN_STATES) - 1);
+        const double level = vehicle->interactive_part_channels.get(p_channel, 0.0);
+        const double next = (Math::round(level * intervals) + 1.0) / intervals;
+        interactive_part_channel_set_level(p_vehicle, p_channel, next > 1.0 ? 0.0 : next);
     }
 
     RID VehicleServer::cabin_create() {

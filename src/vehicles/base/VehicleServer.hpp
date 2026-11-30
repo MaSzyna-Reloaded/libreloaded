@@ -77,8 +77,9 @@ namespace godot {
                     Dictionary light_channels;
                     /* Its emitters' channels and the level each emits at (emitter_channel_set_level()) */
                     Dictionary emitter_channels;
-                    /* Its interactive parts and the position each stands at (part_set_position()) */
-                    Dictionary part_positions;
+                    /* Its interactive parts' channels and the level each is set to
+                     * (interactive_part_channel_set_level()) */
+                    Dictionary interactive_part_channels;
             };
 
             /* A place in a vehicle people sit in (cabin_create()): the vehicle it is attached to
@@ -134,7 +135,7 @@ namespace godot {
             static const char *vehicle_moved_signal;
             static const char *light_channel_level_changed_signal;
             static const char *emitter_channel_level_changed_signal;
-            static const char *part_position_changed_signal;
+            static const char *interactive_part_channel_level_changed_signal;
             static const char *vehicle_command_received_signal;
             static const char *vehicle_freed_signal;
             /* Another controller drives the vehicle now - whoever relays its events reconnects */
@@ -319,13 +320,16 @@ namespace godot {
             void emitter_channel_set_level(const RID &p_vehicle, const StringName &p_channel, double p_level);
             Dictionary emitter_channel_get_levels(const RID &p_vehicle) const;
 
-            /* The position an interactive part of the vehicle stands at (the model format's
-             * part.<name>.position): 0 its model's rest pose, 1 the other end. Set only by whoever
-             * moves the part - the vehicle's parts (VehicleInteractiveParts) - announced by
-             * part_position_changed as it changes, read by whatever draws or shows the part */
-            void part_set_position(const RID &p_vehicle, const StringName &p_part, double p_position);
-            Dictionary part_get_positions(const RID &p_vehicle) const;
-            /* The channel the model format drives the part's node by: part.<name>.position */
-            StringName part_get_channel(const StringName &p_part) const;
+            /* The level a channel of the vehicle's interactive parts - a door, a hatch, a lid - is set
+             * to (the model format's rotation_control source of the part's node): 0 its model's rest
+             * pose, 1 the other end; what draws the part moves it there over the part's own time. Set
+             * by whoever operates the part - the player's click on it, a cab's control - announced by
+             * interactive_part_channel_level_changed as it changes, read by whatever draws or shows
+             * the parts */
+            void interactive_part_channel_set_level(const RID &p_vehicle, const StringName &p_channel, double p_level);
+            Dictionary interactive_part_channel_get_levels(const RID &p_vehicle) const;
+            /* The channel set to its next of p_states levels spread from 0 to 1 - after the last back
+             * to 0 - as a click on its part does */
+            void interactive_part_channel_step(const RID &p_vehicle, const StringName &p_channel, int64_t p_states);
     };
 } // namespace godot

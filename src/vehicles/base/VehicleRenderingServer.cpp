@@ -4,7 +4,6 @@
 #include "scenery/SceneryHUDMouseServer.hpp"
 #include "scenery/SceneryStreamingServer.hpp"
 #include "utils/ReloadedProjectSetting.hpp"
-#include "vehicles/base/VehicleInteractiveParts.hpp"
 #include "vehicles/base/VehicleRenderingServer.hpp"
 #include "vehicles/base/VehicleServer.hpp"
 
@@ -21,13 +20,11 @@
 
 namespace godot {
     namespace {
-        /* The model format's node of an interactive part, of its name, and the keys of the rotation_control
-         * it is turned by */
-        const char *const PART_SEMANTIC_ID = "vehicle.part.%s";
-        const char *const ROTATION_SOURCE_KEY = "source";
-        const char *const ROTATION_AXIS_KEY = "axis";
-        const char *const ROTATION_SCALE_KEY = "scale";
-        const char *const ROTATION_LIMITS_KEY = "limits";
+        /* What a part a player operates gives of itself (ModelRenderingServer
+         * instance_get_interactive_parts()) */
+        const char *const INTERACTION_CAPTION_KEY = "caption";
+        const char *const INTERACTION_STATES_KEY = "states";
+        const char *const INTERACTION_SOURCE_KEY = "source";
     } // namespace
 
     const char *VehicleRenderingServer::vehicle_model_built_signal = "vehicle_model_built";
@@ -63,8 +60,8 @@ namespace godot {
                     VehicleServer::emitter_channel_level_changed_signal,
                     callable_mp(this, &VehicleRenderingServer::_on_channel_level_changed));
             vehicle_server->connect(
-                    VehicleServer::part_position_changed_signal,
-                    callable_mp(this, &VehicleRenderingServer::_on_part_position_changed));
+                    VehicleServer::interactive_part_channel_level_changed_signal,
+                    callable_mp(this, &VehicleRenderingServer::_on_channel_level_changed));
         }
         if (ModelRenderingServer *models = ModelRenderingServer::get_instance(); models != nullptr) {
             models->connect(
@@ -820,12 +817,8 @@ namespace godot {
                 vehicle_server != nullptr ? vehicle_server->light_channel_get_levels(p_vehicle) : Dictionary();
         if (vehicle_server != nullptr) {
             p_visual.channels.merge(vehicle_server->emitter_channel_get_levels(p_vehicle));
-            const Dictionary positions = vehicle_server->part_get_positions(p_vehicle);
-            for (const Variant &part: positions.keys()) {
-                p_visual.channels[vehicle_server->part_get_channel(part)] = positions[part];
-            }
+            p_visual.channels.merge(vehicle_server->interactive_part_channel_get_levels(p_vehicle));
         }
-        _part_rotations_send(p_vehicle, p_visual);
         _send_channels(p_visual);
         if (appearance.is_null() || models == nullptr || !p_visual.model.is_valid()) {
             _vehicle_parts_bound(p_vehicle);
@@ -924,17 +917,6 @@ namespace godot {
         }
         visual->channels[p_channel] = p_level;
         _send_channels(*visual);
-    }
-
-    /* An interactive part of the vehicle standing at another position
-     * (VehicleServer.part_position_changed): its models posed so at once, by the part's channel */
-    void VehicleRenderingServer::_on_part_position_changed(
-            const RID &p_vehicle, const StringName &p_part, const double p_position) {
-        const VehicleServer *vehicle_server = VehicleServer::get_instance();
-        if (vehicle_server == nullptr) {
-            return;
-        }
-        _on_channel_level_changed(p_vehicle, vehicle_server->part_get_channel(p_part), p_position);
     }
 
     void VehicleRenderingServer::_send_poses(Visual &p_visual) {
@@ -1158,28 +1140,28 @@ namespace godot {
         }
         p_visual.pickable =
                 mouse->vehicle_pickable_create(p_visual.model, vehicle_server->vehicle_get_id(p_vehicle), p_vehicle);
-        // each of its parts the player operates, toggled by a click on it - those its model has
-        const Ref<VehicleInteractiveParts> parts =
-                vehicle_server->vehicle_component_get(p_vehicle, VehicleComponentType::COMPONENT_PARTS);
+        // each part of its models a player operates (the model format's interaction), its channel
+        // stepped by a click on it
         const ModelRenderingServer *models = ModelRenderingServer::get_instance();
-        if (parts.is_null() || models == nullptr) {
+        if (models == nullptr) {
             return;
         }
-        const TypedArray<VehicleInteractivePart> described = parts->get_parts();
-        for (int index = 0; index < described.size(); ++index) {
-            const Ref<VehicleInteractivePart> part = described[index];
-            if (part.is_null()) {
+        for (const RID &model: {p_visual.model, p_visual.low_poly}) {
+            if (!model.is_valid()) {
                 continue;
             }
-            const StringName node = vformat(PART_SEMANTIC_ID, part->get_part_name());
-            if (!models->instance_has_part(p_visual.model, node)) {
-                continue;
+            const Dictionary parts = models->instance_get_interactive_parts(model);
+            for (const Variant &part: parts.keys()) {
+                const Dictionary interaction = parts[part];
+                const StringName channel = interaction.get(INTERACTION_SOURCE_KEY, StringName());
+                if (channel.is_empty()) {
+                    continue;
+                }
+                p_visual.part_pickables.push_back(mouse->part_pickable_create(
+                        model, part, interaction.get(INTERACTION_CAPTION_KEY, String()),
+                        callable_mp(VehicleServer::get_instance(), &VehicleServer::interactive_part_channel_step)
+                                .bind(p_vehicle, channel, int64_t(interaction.get(INTERACTION_STATES_KEY, 0)))));
             }
-            p_visual.part_pickables.push_back(mouse->part_pickable_create(
-                    p_visual.model, node, part->get_caption(),
-                    callable_mp(VehicleServer::get_instance(), &VehicleServer::vehicle_send_command)
-                            .bind(p_vehicle, StringName(VehicleInteractiveParts::toggle_command), part->get_part_name(),
-                                  Variant())));
         }
     }
 
@@ -1199,39 +1181,6 @@ namespace godot {
     void VehicleRenderingServer::_on_vehicle_config_changed(const RID &p_vehicle) {
         if (Visual *visual = vehicles.getptr(p_vehicle); visual != nullptr) {
             _place(p_vehicle, *visual);
-            _part_rotations_send(p_vehicle, *visual);
-        }
-    }
-
-    void VehicleRenderingServer::_part_rotations_send(const RID &p_vehicle, const Visual &p_visual) {
-        ModelRenderingServer *models = ModelRenderingServer::get_instance();
-        const VehicleServer *vehicle_server = VehicleServer::get_instance();
-        if (models == nullptr || vehicle_server == nullptr || !p_visual.model.is_valid()) {
-            return;
-        }
-        const Ref<VehicleInteractiveParts> parts =
-                vehicle_server->vehicle_component_get(p_vehicle, VehicleComponentType::COMPONENT_PARTS);
-        if (parts.is_null()) {
-            return;
-        }
-        const TypedArray<VehicleInteractivePart> described = parts->get_parts();
-        for (int index = 0; index < described.size(); ++index) {
-            const Ref<VehicleInteractivePart> part = described[index];
-            if (part.is_null()) {
-                continue;
-            }
-            const Vector3 axis = part->get_axis();
-            Dictionary control;
-            control[ROTATION_SOURCE_KEY] = vehicle_server->part_get_channel(part->get_part_name());
-            control[ROTATION_AXIS_KEY] = Array::make(axis.x, axis.y, axis.z);
-            control[ROTATION_SCALE_KEY] = Math::deg_to_rad(part->get_opening_angle());
-            const Vector2 limits = part->get_limits();
-            if (!limits.is_zero_approx()) {
-                control[ROTATION_LIMITS_KEY] = Array::make(
-                        Math::deg_to_rad(MIN(limits.x, limits.y)), Math::deg_to_rad(MAX(limits.x, limits.y)));
-            }
-            models->instance_set_part_rotation_control(
-                    p_visual.model, StringName(vformat(PART_SEMANTIC_ID, part->get_part_name())), control);
         }
     }
 

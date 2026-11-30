@@ -161,6 +161,31 @@
 				Nothing simulates the vehicles whose controller names [param name] any more.
 			</description>
 		</method>
+		<method name="interactive_part_channel_get_levels" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="vehicle" type="RID" />
+			<description>
+				The level each channel of the [param vehicle]'s interactive parts is set to ([method interactive_part_channel_set_level]), by the channel; empty for a vehicle of none set yet - a channel not in it is at its part's [code]default[/code].
+			</description>
+		</method>
+		<method name="interactive_part_channel_set_level">
+			<return type="void" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="channel" type="StringName" />
+			<param index="2" name="level" type="float" />
+			<description>
+				Sets the [param level] the [param channel] of the [param vehicle]'s interactive parts - a door, a hatch, a lid - is set to, the model format's [code]rotation_control[/code] source of the part's node: [code]0[/code] its model's rest pose, [code]1[/code] the other end; what draws the part moves it there over the part's own time ([ModelRenderingServer]). Emits [signal interactive_part_channel_level_changed] when it changes. Set by whoever operates the part: a click on it ([method interactive_part_channel_step]), a cab's control.
+			</description>
+		</method>
+		<method name="interactive_part_channel_step">
+			<return type="void" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="channel" type="StringName" />
+			<param index="2" name="states" type="int" />
+			<description>
+				Sets the [param channel] to its next of [param states] levels spread from [code]0[/code] to [code]1[/code], after the last back to [code]0[/code] ([method interactive_part_channel_set_level]) - what a click on its part does; fewer than two states are taken as two.
+			</description>
+		</method>
 		<method name="light_channel_get_levels" qualifiers="const">
 			<return type="Dictionary" />
 			<param index="0" name="vehicle" type="RID" />
@@ -175,29 +200,6 @@
 			<param index="2" name="level" type="float" />
 			<description>
 				Sets the [param level] the [param channel] of the [param vehicle]'s lights shines at - [code]0[/code] dark, [code]1[/code] full - and emits [signal light_channel_level_changed] when it changes. The channel is the model format's ([method RailVehicleServer.lamp_get_channel], [method RailVehicleServer.interior_light_get_channel], [method RailVehicleServer.cab_light_get_channel]). Set only by whoever decides the light: the simulation for the vehicle's lamps and compartments, the cab for its own light, each with the power it has; what draws or shows the lights only reads it.
-			</description>
-		</method>
-		<method name="part_get_channel" qualifiers="const">
-			<return type="StringName" />
-			<param index="0" name="part" type="StringName" />
-			<description>
-				The channel of the model format the node of the interactive part [param part] is driven by: [code]part.&lt;part&gt;.position[/code].
-			</description>
-		</method>
-		<method name="part_get_positions" qualifiers="const">
-			<return type="Dictionary" />
-			<param index="0" name="vehicle" type="RID" />
-			<description>
-				The position each interactive part of the [param vehicle] stands at ([method part_set_position]), by the part's name; empty for a vehicle of none moved yet - a part not in it stands at [code]0[/code].
-			</description>
-		</method>
-		<method name="part_set_position">
-			<return type="void" />
-			<param index="0" name="vehicle" type="RID" />
-			<param index="1" name="part" type="StringName" />
-			<param index="2" name="position" type="float" />
-			<description>
-				Sets the [param position] the interactive part [param part] of the [param vehicle] stands at - [code]0[/code] its model's rest pose, [code]1[/code] the other end - and emits [signal part_position_changed] when it changes. Set only by whoever moves the part, the vehicle's [VehicleInteractiveParts]; what draws or shows the part only reads it, its models posed by the part's channel ([method part_get_channel]).
 			</description>
 		</method>
 		<method name="person_get_cabin" qualifiers="const">
@@ -548,20 +550,20 @@
 				A channel of the [param vehicle]'s emitters emits at another [param level] ([method emitter_channel_set_level]) - emitted as it changes, not again for the same level.
 			</description>
 		</signal>
+		<signal name="interactive_part_channel_level_changed">
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="channel" type="StringName" />
+			<param index="2" name="level" type="float" />
+			<description>
+				A channel of the [param vehicle]'s interactive parts is set to another [param level] ([method interactive_part_channel_set_level]) - emitted as it changes, not again for the same level.
+			</description>
+		</signal>
 		<signal name="light_channel_level_changed">
 			<param index="0" name="vehicle" type="RID" />
 			<param index="1" name="channel" type="StringName" />
 			<param index="2" name="level" type="float" />
 			<description>
 				A channel of the [param vehicle]'s lights shines at another [param level] ([method light_channel_set_level]) - emitted as it changes, not again for the same level.
-			</description>
-		</signal>
-		<signal name="part_position_changed">
-			<param index="0" name="vehicle" type="RID" />
-			<param index="1" name="part" type="StringName" />
-			<param index="2" name="position" type="float" />
-			<description>
-				An interactive part of the [param vehicle] stands at another [param position] ([method part_set_position]) - emitted as it changes, not again for the same position.
 			</description>
 		</signal>
 		<signal name="vehicle_built">

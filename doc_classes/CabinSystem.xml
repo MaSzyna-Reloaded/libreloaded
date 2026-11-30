@@ -93,14 +93,14 @@
 			<param index="0" name="implementation" type="StringName" />
 			<param index="1" name="name" type="StringName" />
 			<description>
-				A control the implementation registered as [param implementation] makes by [param name] - a name of [method component_list] - with its defaults, or the core's [code]interactive_part[/code] ([CabinInteractivePart]); [code]null[/code] for no such implementation or control.
+				A control the implementation registered as [param implementation] makes by [param name] - a name of [method component_list] - with its defaults; [code]null[/code] for no such implementation or control.
 			</description>
 		</method>
 		<method name="component_list" qualifiers="const">
 			<return type="CabinComponentInfo[]" />
 			<param index="0" name="implementation" type="StringName" />
 			<description>
-				The controls the implementation registered as [param implementation] can make, each once, and after them the core's every implementation offers: [code]interactive_part[/code], a part of the vehicle the player operates from the cab ([CabinInteractivePart]); none for no such implementation.
+				The controls the implementation registered as [param implementation] can make, each once; none for no such implementation.
 			</description>
 		</method>
 		<method name="get_actions" qualifiers="const">
