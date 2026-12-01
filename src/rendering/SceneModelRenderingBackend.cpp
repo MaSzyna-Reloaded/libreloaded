@@ -73,6 +73,7 @@ namespace godot {
         const char *const CONTROL_DEFAULT_KEY = "default";
         const char *const CONTROL_LIMITS_KEY = "limits";
         const char *const CONTROL_TIME_KEY = "time";
+        const char *const CONTROL_EASING_KEY = "easing";
         /* The key of a node's extras making it a part a player operates, and the keys of what it gives
          * (the model format's interaction), with the channel of its rotation_control or translation_control */
         const char *const INTERACTION_KEY = "interaction";
@@ -1342,6 +1343,7 @@ namespace godot {
         p_part_control.offset = p_control.get(CONTROL_OFFSET_KEY, 0.0);
         p_part_control.default_value = p_control.get(CONTROL_DEFAULT_KEY, 0.0);
         p_part_control.time = MAX(0.0, static_cast<double>(p_control.get(CONTROL_TIME_KEY, 0.0)));
+        p_part_control.easing = p_control.get(CONTROL_EASING_KEY, 1.0);
         const Array limits = p_control.get(CONTROL_LIMITS_KEY, Array());
         p_part_control.limited = limits.size() == LIMITS_BOUNDS;
         if (p_part_control.limited) {
@@ -1361,6 +1363,7 @@ namespace godot {
             described["source"] = control.source;
             described["time"] = control.time;
             described["default"] = control.default_value;
+            described[CONTROL_EASING_KEY] = control.easing;
             controls.push_back(described);
         }
         return controls;
