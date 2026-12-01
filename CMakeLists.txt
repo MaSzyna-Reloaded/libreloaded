@@ -312,8 +312,13 @@ FOREACH (_plugin_dir ${LIBRELOADED_PLUGINS})
 ENDFOREACH ()
 CONFIGURE_FILE(cmake/reloaded_plugins.gen.cpp.in "${CMAKE_CURRENT_BINARY_DIR}/reloaded_plugins.gen.cpp" @ONLY)
 TARGET_SOURCES(${LIBNAME} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/reloaded_plugins.gen.cpp")
-CONFIGURE_FILE(addons/libreloaded/libreloaded.gdextension.in
-        "${PROJECT_SOURCE_DIR}/addons/libreloaded/libreloaded.gdextension" @ONLY)
+# The project's .gdextension names the library this build makes; a build that makes none for the
+# project - the clang-tidy database of make style-check - leaves it as it is
+OPTION(LIBRELOADED_WRITE_GDEXTENSION "Write the project's libreloaded.gdextension of this build" ON)
+IF (LIBRELOADED_WRITE_GDEXTENSION)
+    CONFIGURE_FILE(addons/libreloaded/libreloaded.gdextension.in
+            "${PROJECT_SOURCE_DIR}/addons/libreloaded/libreloaded.gdextension" @ONLY)
+ENDIF ()
 
 IF (DOC_XML)
     IF (GODOTCPP_TARGET MATCHES "editor|template_debug")
