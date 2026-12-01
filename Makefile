@@ -8,11 +8,15 @@ GODOT_PROJECT_DIR?=demo
 # The plugins built into the library (their directories, each with its plugin.cmake): none for the
 # core alone; libmaszyna and a game pass theirs: make compile-debug LIBRELOADED_PLUGINS=<path>
 LIBRELOADED_PLUGINS?=
-CMAKE_PROJECT_ARGS=-DGODOT_PROJECT_DIR=$(GODOT_PROJECT_DIR) "-DLIBRELOADED_PLUGINS=$(LIBRELOADED_PLUGINS)"
+# The name the project ships the library under (CMakeLists.txt): libreloaded's own, or the project's -
+# a game or a tool built of it: make compile-debug LIBRELOADED_LIBRARY_NAME=<name>
+LIBRELOADED_LIBRARY_NAME?=libreloaded
+CMAKE_PROJECT_ARGS=-DGODOT_PROJECT_DIR=$(GODOT_PROJECT_DIR) "-DLIBRELOADED_PLUGINS=$(LIBRELOADED_PLUGINS)" \
+	-DLIBRELOADED_LIBRARY_NAME=$(LIBRELOADED_LIBRARY_NAME)
 # A build's directories are its plugins' own (build-debug-<tag>, the core alone's build-debug): the
 # games built on this checkout - each its plugins - build side by side instead of reconfiguring one
 # directory in turn, and one build's objects never land in another's library
-BUILD_TAG:=$(if $(LIBRELOADED_PLUGINS),-$(shell printf '%s' "$(LIBRELOADED_PLUGINS)" | sha256sum | cut -c1-8))
+BUILD_TAG:=$(if $(LIBRELOADED_PLUGINS)$(filter-out libreloaded,$(LIBRELOADED_LIBRARY_NAME)),-$(shell printf '%s' "$(LIBRELOADED_PLUGINS)$(filter-out libreloaded,$(LIBRELOADED_LIBRARY_NAME))" | sha256sum | cut -c1-8))
 # Every step of a build holds this checkout's lock: two builds at once wait for each other rather
 # than write the same files (gnd-sfx's, a directory of the same plugins)
 BUILD_LOCK=flock $(CURDIR)/.build.lock
