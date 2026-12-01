@@ -11,6 +11,7 @@
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/core/object.hpp>
 #include <godot_cpp/templates/local_vector.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
 
 namespace godot {
     const char *ModelRenderingServer::instance_built_signal = "instance_built";
@@ -496,9 +497,12 @@ namespace godot {
             part.source = control.get("source", StringName());
             part.time = time;
             part.default_value = control.get("default", 0.0);
+            part.easing = control.get("easing", 1.0);
             const double *level = stood.getptr(part.part);
             part.level = level != nullptr ? *level
                                           : static_cast<double>(motion.channels.get(part.source, part.default_value));
+            part.from = part.level;
+            part.to = part.level;
             levels[part.part] = part.level;
             motion.parts.push_back(part);
         }
@@ -564,7 +568,15 @@ namespace godot {
                 if (part.level == target) {
                     continue;
                 }
-                part.level = Math::move_toward(part.level, target, seconds / part.time);
+                // a move to another value: from where it stands, over its time for each unit of it
+                if (target != part.to) {
+                    part.from = part.level;
+                    part.to = target;
+                    part.progress = 0.0;
+                }
+                part.progress = MIN(1.0, part.progress + (seconds / (part.time * Math::abs(part.to - part.from))));
+                const double eased = UtilityFunctions::ease(part.progress, part.easing);
+                part.level = part.progress >= 1.0 ? part.to : part.from + ((part.to - part.from) * eased);
                 levels[part.part] = part.level;
                 motion.moving = motion.moving || part.level != target;
             }

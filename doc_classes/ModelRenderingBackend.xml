@@ -82,7 +82,7 @@
 			<return type="Dictionary[]" />
 			<param index="0" name="instance" type="RID" />
 			<description>
-				The parts the instance's model data turns or shifts by a channel (the model format's [code]rotation_control[/code] and [code]translation_control[/code]), each [code]{part, source, time, default}[/code]: what [ModelRenderingServer] moves to its channel's value over its [code]time[/code] [lb]s[rb] ([method instance_set_part_levels]). The base gives none.
+				The parts the instance's model data turns or shifts by a channel (the model format's [code]rotation_control[/code] and [code]translation_control[/code]), each [code]{part, source, time, default, easing}[/code]: what [ModelRenderingServer] moves to its channel's value over its [code]time[/code] [lb]s[rb] ([method instance_set_part_levels]). The base gives none.
 			</description>
 		</method>
 		<method name="instance_get_transform" qualifiers="const">
