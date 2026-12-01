@@ -138,6 +138,9 @@ var _chosen_in_trainset:bool = false
 var _driveby_aside:Vector3 = Vector3.ZERO
 var _driveby_ahead:Vector3 = Vector3.ZERO
 var _driveby_frame:Basis = Basis()
+## Shift as the system says it (HeldModifiers): a release missed while the window had no focus leaves
+## the arrows no faster
+var _modifiers:HeldModifiers = HeldModifiers.new()
 
 
 func _enter_tree() -> void:
@@ -204,6 +207,7 @@ func activate(p_vehicle:RID, p_from:Transform3D) -> void:
 
 
 func _input(event:InputEvent) -> void:
+    _modifiers.take(event)
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
         Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED if event.pressed else Input.MOUSE_MODE_VISIBLE)
     elif event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
@@ -461,7 +465,7 @@ func _move_view(delta:float) -> void:
         _driveby_ahead = Vector3.ZERO
     if move.is_zero_approx() and zoom == 0.0:
         return
-    var fast:bool = Input.is_key_pressed(KEY_SHIFT)
+    var fast:bool = _modifiers.shift
     # as fast as the zoom: the distance to what the view looks at, at its rate, a second
     var rate:float = ZOOM_KEY_RATE_FAST if fast else ZOOM_KEY_RATE
     var distance:float = (_view_distance * _offsets[view].zoom if _view_vehicle.is_valid()
