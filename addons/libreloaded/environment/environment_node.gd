@@ -3,7 +3,8 @@ extends Node
 class_name EnvironmentNode
 
 ## The glare a model's lit lamp is drawn with (ModelRenderingServer.glare_set_material())
-const LIGHT_GLARE_SHADER:Shader = preload("light_glare.gdshader")
+## The glare the models' lit lamps are drawn with, loaded as the environment enters the tree
+const LIGHT_GLARE_SHADER_PATH:String = "res://addons/libreloaded/environment/light_glare.gdshader"
 ## Group the player sets cabin_view on when switching between the cabin and the exterior view
 const GROUP: StringName = &"reloaded_environment"
 ## Render layer of the cab interior - with reloaded/cabin/improve_shadows_quality the cab is lit by a
@@ -225,7 +226,7 @@ func _ready() -> void:
 func _enter_tree() -> void:
     add_to_group(GROUP)
     var glare:ShaderMaterial = ShaderMaterial.new()
-    glare.shader = LIGHT_GLARE_SHADER
+    glare.shader = load(LIGHT_GLARE_SHADER_PATH)
     ModelRenderingServer.glare_set_material(glare)
     # the time of day passes while the environment is there (SimulationServer's clock)
     if not Engine.is_editor_hint():

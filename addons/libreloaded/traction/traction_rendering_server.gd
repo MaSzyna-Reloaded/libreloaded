@@ -27,6 +27,11 @@ var _stream_owner: int = -1
 var _backends: Dictionary[StringName, TractionRenderingBackend] = {PLAIN_BACKEND: TractionRenderingBackend.new()}
 
 
+## The core's backend handed its wires' material as the server enters the tree, never as it is made
+func _enter_tree() -> void:
+    _backends[PLAIN_BACKEND].plain_wire_material = load(TractionRenderingBackend.PLAIN_WIRE_MATERIAL_PATH)
+
+
 ## [param backend] draws the spans whose data names [param backend_name] - those there already are
 ## made again by it
 func backend_register(backend_name: StringName, backend: TractionRenderingBackend) -> void:
