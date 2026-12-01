@@ -15,7 +15,10 @@ ensure_compile_commands() {
     if [ -f "${CLANG_TIDY_BUILD_DIR}/CMakeCache.txt" ]; then
         configured="$(sed -n 's/^LIBRELOADED_PLUGINS:STRING=//p' "${CLANG_TIDY_BUILD_DIR}/CMakeCache.txt")"
     fi
+    # a database configured before it wrote the project's .gdextension of no library is configured
+    # again (LIBRELOADED_WRITE_GDEXTENSION)
     if [ "${configured}" != "${plugins}" ] || \
+        ! grep -q '^LIBRELOADED_WRITE_GDEXTENSION:BOOL=OFF$' "${CLANG_TIDY_BUILD_DIR}/CMakeCache.txt" 2>/dev/null || \
         [ ! -f "${CLANG_TIDY_BUILD_DIR}/compile_commands.json" ] || \
         [ ! -f "${CLANG_TIDY_BUILD_DIR}/godot-cpp/gen/include/godot_cpp/classes/engine.hpp" ] || \
         [ ! -f "${CLANG_TIDY_BUILD_DIR}/godot-cpp/gen/include/godot_cpp/core/gdextension_interface_loader.hpp" ]; then
@@ -24,6 +27,7 @@ ensure_compile_commands() {
             -DCMAKE_CXX_COMPILER=clang++ \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DLIBRELOADED_WRITE_GDEXTENSION=OFF \
             "-DLIBRELOADED_PLUGINS=${plugins}"
         cmake --build "${CLANG_TIDY_BUILD_DIR}" --target generate_bindings
     fi
