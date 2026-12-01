@@ -70,7 +70,9 @@ LINUX_SDK_PLUGIN_MOUNTS=$(foreach dir,$(LINUX_SDK_PLUGIN_DIRS),-v $(dir):$(dir))
 CCACHE_DIR?=$(HOME)/.cache/ccache
 # A container runs under Docker's init (tini), which hands Ctrl+C on to the whole process group of
 # its command: the command itself, as PID 1, would ignore it and keep the container running
-DOCKER_RUN:=docker run --rm --init -e TINI_KILL_PROCESS_GROUP=1
+# GODOT_SCRIPT_ENCRYPTION_KEY, when set, is forwarded so the engine's scons bakes it into the
+# release template (the project encrypts its PCK with the same key); unset, -e passes nothing
+DOCKER_RUN:=docker run --rm --init -e TINI_KILL_PROCESS_GROUP=1 -e GODOT_SCRIPT_ENCRYPTION_KEY
 LINUX_SDK_RUN=mkdir -p $(CCACHE_DIR) && $(BUILD_LOCK) $(DOCKER_RUN) --user $(shell id -u):$(shell id -g) \
     -v $(LINUX_SDK_MOUNT):$(LINUX_SDK_MOUNT) $(LINUX_SDK_OWN_MOUNT) $(LINUX_SDK_PLUGIN_MOUNTS) -e CCACHE_BASEDIR=$(HOME) $(LINUX_SDK_ENGINE_MOUNT) -w $(CURDIR) -v $(CCACHE_DIR):/ccache -e CCACHE_DIR=/ccache \
     -e CMAKE_C_COMPILER_LAUNCHER=ccache -e CMAKE_CXX_COMPILER_LAUNCHER=ccache $(LINUX_SDK_IMAGE)
