@@ -180,6 +180,14 @@ namespace godot {
                     nearest = RID();
                 }
             }
+            // a part hidden by its own model in front of it - the body's wall before a door of its far
+            // side, a cab's wall before its door
+            if (nearest.is_valid() && !pickables[nearest].part.is_empty()) {
+                const Dictionary own = models->instance_intersect_segment(pickables[nearest].instance, from, to);
+                if (!own.is_empty() && static_cast<double>(own["distance"]) < nearest_distance - OCCLUSION_TOLERANCE) {
+                    nearest = RID();
+                }
+            }
             _set_hovered(nearest);
             if (nearest.is_valid()) {
                 if (pickables[nearest].vehicle.is_valid()) {
