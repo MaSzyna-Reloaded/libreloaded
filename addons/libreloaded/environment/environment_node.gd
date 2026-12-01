@@ -3,7 +3,8 @@ extends Node
 class_name EnvironmentNode
 
 ## The glare a model's lit lamp is drawn with (ModelRenderingServer.glare_set_material())
-const LIGHT_GLARE_SHADER:Shader = preload("light_glare.gdshader")
+## The glare the models' lit lamps are drawn with, loaded as the environment enters the tree
+const LIGHT_GLARE_SHADER_PATH:String = "res://addons/libreloaded/environment/light_glare.gdshader"
 ## Wind speed the 0-1 wind_strength maps onto, m/s
 const WIND_SPEED_MIN: float = 0.15
 const WIND_SPEED_MAX: float = 3.0
@@ -210,7 +211,7 @@ func _ready() -> void:
 ## drawn with, the world's, while the environment is there
 func _enter_tree() -> void:
     var glare:ShaderMaterial = ShaderMaterial.new()
-    glare.shader = LIGHT_GLARE_SHADER
+    glare.shader = load(LIGHT_GLARE_SHADER_PATH)
     ModelRenderingServer.glare_set_material(glare)
     # the time of day passes while the environment is there (SimulationServer's clock)
     if not Engine.is_editor_hint():
