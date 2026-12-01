@@ -143,6 +143,9 @@ var _driveby_frame:Basis = Basis()
 ## The arrows and PageUp/PageDown that went down on an event the view got: a key held where the view
 ## gets no input (a text field focused) moves it not
 var _keys_held:Dictionary[Key, bool] = {}
+## Shift as the system says it (HeldModifiers): a release missed while the window had no focus leaves
+## the arrows no faster
+var _modifiers:HeldModifiers = HeldModifiers.new()
 
 
 func _enter_tree() -> void:
@@ -240,6 +243,7 @@ func activate_from(p_vehicle:RID, p_from:Transform3D) -> void:
 
 
 func _input(event:InputEvent) -> void:
+    _modifiers.take(event)
     if event is InputEventKey and not event.echo and event.physical_keycode in MOVE_KEYS:
         _keys_held[event.physical_keycode] = event.pressed
     elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
@@ -497,7 +501,7 @@ func _move_view(delta:float) -> void:
         _driveby_ahead = Vector3.ZERO
     if move.is_zero_approx() and zoom == 0.0:
         return
-    var fast:bool = Input.is_key_pressed(KEY_SHIFT)
+    var fast:bool = _modifiers.shift
     # as fast as the zoom: the distance to what the view looks at, at its rate, a second
     var rate:float = ZOOM_KEY_RATE_FAST if fast else ZOOM_KEY_RATE
     var distance:float = (_view_distance * _offsets[view].zoom if _view_vehicle.is_valid()
