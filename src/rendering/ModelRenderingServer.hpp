@@ -79,8 +79,8 @@ namespace godot {
             HashSet<RID> built_instances;
             HashSet<RID> hidden_instances;
 
-            /* A part of an instance its model's data turns by a channel over a time
-             * (ModelRenderingBackend::instance_get_rotation_controls()): where it stands now, on its way
+            /* A part of an instance its model's data moves by a channel over a time
+             * (ModelRenderingBackend::instance_get_part_controls()): where it stands now, on its way
              * to its channel's value */
             struct PartMotion {
                     StringName part;
@@ -194,9 +194,13 @@ namespace godot {
             /// of a channel of no value stands as its data says. A part its data drives takes its
             /// pose of its channel alone, whatever instance_set_part_poses() sets for it
             void instance_set_channels(const RID &p_instance, const Dictionary &p_channels);
-            /// The parts of the instance's model a player operates, {part: {caption, states, source}}:
-            /// a click on one sets its channel `source` to its next of `states` levels
+            /// The parts of the instance's model a player operates, {part: {caption, states, source,
+            /// operation, target}}: its channel `source`, of `states` levels, and what operating it does
+            /// to which part - names its vehicle defines (VehicleServer.interactive_part_operate())
             Dictionary instance_get_interactive_parts(const RID &p_instance) const;
+            /// The parts of the instance's model its data turns or shifts by a channel (the model
+            /// format's rotation_control and translation_control), each {part, source, time, default}
+            TypedArray<Dictionary> instance_get_part_controls(const RID &p_instance) const;
             /// What a model's lit lamp's glare is drawn with - its lights of the model format
             /// (light_control) - handed by the world that owns the environment; for the instances built
             /// from now on. A null material draws none

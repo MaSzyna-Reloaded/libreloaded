@@ -39,6 +39,13 @@ namespace godot {
             /// holds its own commands, so a scenery name shared by two vehicles, or none at all,
             /// leaves every one of them commandable.
             HashMap<StringName, Callable> commands;
+            /// The operations its interactive parts' operating can do, by the names the parts' data
+            /// gives (the model format's interaction operation: toggle, open, close, request_open,
+            /// ...), registered by itself and its components as its commands are. An operation has
+            /// a handler of each who does it: called with the id of the part it acts on and the id
+            /// of the part operated, the one registered last first, till one answers true - it did
+            /// it to that part
+            HashMap<StringName, Vector<Callable>> interactive_part_operations;
 
         protected:
             /* The lookups behind get_component()/find_components(), by a VehicleComponentType or
@@ -102,6 +109,13 @@ namespace godot {
             uint64_t get_state_serial() const;
             void register_command(const StringName &p_command, const Callable &p_callable);
             void unregister_command(const StringName &p_command);
+            void register_interactive_part_operation(const StringName &p_operation, const Callable &p_callable);
+            void unregister_interactive_part_operation(const StringName &p_operation, const Callable &p_callable);
+            PackedStringArray get_interactive_part_operations() const;
+            /* The operation done to p_target, operated by p_part, by the first of its handlers that
+             * does it; false of none */
+            bool interactive_part_operation_do(
+                    const StringName &p_operation, const StringName &p_target, const StringName &p_part) const;
             /// Writes the wrapper's configuration - the vehicle's and every component's - to the
             /// backend, then announces that the backend carries it.
             void apply_configuration();

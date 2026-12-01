@@ -23,8 +23,17 @@ namespace godot {
         /* What a part a player operates gives of itself (ModelRenderingServer
          * instance_get_interactive_parts()) */
         const char *const INTERACTION_CAPTION_KEY = "caption";
-        const char *const INTERACTION_STATES_KEY = "states";
-        const char *const INTERACTION_SOURCE_KEY = "source";
+        /* The part's id in its vehicle, where a kind of vehicle gives it
+         * (_vehicle_get_interactive_parts()) */
+        const char *const INTERACTION_ID_KEY = "id";
+        /* The prefixes of a part's semantic_id its id in its vehicle goes without (the model
+         * format's vehicle.<function> and its plain interactive parts' vehicle.part.<name>) */
+        const char *const VEHICLE_SEMANTIC_PREFIX = "vehicle.";
+        const char *const PART_SEMANTIC_PREFIX = "part.";
+        /* A part's channel (the model format's part.<id>.position), and the key of a control giving it */
+        const char *const PART_CHANNEL_PREFIX = "part.";
+        const char *const PART_CHANNEL_SUFFIX = ".position";
+        const char *const CONTROL_SOURCE_KEY = "source";
     } // namespace
 
     const char *VehicleRenderingServer::vehicle_model_built_signal = "vehicle_model_built";
@@ -679,6 +688,7 @@ namespace godot {
 
     void VehicleRenderingServer::_free_models(const RID &p_vehicle, Visual &p_visual) {
         _vehicle_models_freed(p_vehicle);
+        _free_interactive_parts(p_vehicle, p_visual);
         ModelRenderingServer *models = ModelRenderingServer::get_instance();
         model_vehicles.erase(p_visual.model);
         if (p_visual.own_models && models != nullptr) {
@@ -820,6 +830,7 @@ namespace godot {
             p_visual.channels.merge(vehicle_server->interactive_part_channel_get_levels(p_vehicle));
         }
         _send_channels(p_visual);
+        _create_interactive_parts(p_vehicle, p_visual);
         if (appearance.is_null() || models == nullptr || !p_visual.model.is_valid()) {
             _vehicle_parts_bound(p_vehicle);
             return;
@@ -1140,8 +1151,8 @@ namespace godot {
         }
         p_visual.pickable =
                 mouse->vehicle_pickable_create(p_visual.model, vehicle_server->vehicle_get_id(p_vehicle), p_vehicle);
-        // each part of its models a player operates (the model format's interaction), its channel
-        // stepped by a click on it
+        // each part of its models a player operates (the model format's interaction), operated by a
+        // click on it
         const ModelRenderingServer *models = ModelRenderingServer::get_instance();
         if (models == nullptr) {
             return;
@@ -1150,19 +1161,86 @@ namespace godot {
             if (!model.is_valid()) {
                 continue;
             }
-            const Dictionary parts = models->instance_get_interactive_parts(model);
+            const Dictionary parts = _vehicle_get_interactive_parts(p_vehicle, model);
             for (const Variant &part: parts.keys()) {
                 const Dictionary interaction = parts[part];
-                const StringName channel = interaction.get(INTERACTION_SOURCE_KEY, StringName());
-                if (channel.is_empty()) {
+                const RID *operated = p_visual.interactive_parts.getptr(_interactive_part_id_of(part, interaction));
+                if (operated == nullptr) {
                     continue;
                 }
                 p_visual.part_pickables.push_back(mouse->part_pickable_create(
                         model, part, interaction.get(INTERACTION_CAPTION_KEY, String()),
-                        callable_mp(VehicleServer::get_instance(), &VehicleServer::interactive_part_channel_step)
-                                .bind(p_vehicle, channel, int64_t(interaction.get(INTERACTION_STATES_KEY, 0)))));
+                        callable_mp(VehicleServer::get_instance(), &VehicleServer::interactive_part_operate)
+                                .bind(p_vehicle, *operated)));
             }
         }
+    }
+
+    void VehicleRenderingServer::_create_interactive_parts(const RID &p_vehicle, Visual &p_visual) const {
+        _free_interactive_parts(p_vehicle, p_visual);
+        VehicleServer *vehicle_server = VehicleServer::get_instance();
+        const ModelRenderingServer *models = ModelRenderingServer::get_instance();
+        if (vehicle_server == nullptr || models == nullptr) {
+            return;
+        }
+        // a part of the body and of the low-poly interior alike is the one part
+        for (const RID &model: {p_visual.model, p_visual.low_poly}) {
+            if (!model.is_valid()) {
+                continue;
+            }
+            const Dictionary parts = _vehicle_get_interactive_parts(p_vehicle, model);
+            for (const Variant &part: parts.keys()) {
+                const StringName id = _interactive_part_id_of(part, parts[part]);
+                if (!p_visual.interactive_parts.has(id)) {
+                    p_visual.interactive_parts[id] =
+                            vehicle_server->interactive_part_create(p_vehicle, id, parts[part]);
+                }
+            }
+            // a part no one operates moved by its part's channel (part.<id>.position) - a step, a
+            // mirror: the vehicle's part all the same, for what moves it to set its channel
+            const TypedArray<Dictionary> controls = models->instance_get_part_controls(model);
+            for (int64_t index = 0; index < controls.size(); ++index) {
+                const Dictionary control = controls[index];
+                const String source = control.get(CONTROL_SOURCE_KEY, String());
+                if (!source.begins_with(PART_CHANNEL_PREFIX) || !source.ends_with(PART_CHANNEL_SUFFIX)) {
+                    continue;
+                }
+                const StringName id = source.trim_prefix(PART_CHANNEL_PREFIX).trim_suffix(PART_CHANNEL_SUFFIX);
+                if (!p_visual.interactive_parts.has(id)) {
+                    Dictionary moved;
+                    moved[CONTROL_SOURCE_KEY] = source;
+                    p_visual.interactive_parts[id] = vehicle_server->interactive_part_create(p_vehicle, id, moved);
+                }
+            }
+        }
+    }
+
+    void VehicleRenderingServer::_free_interactive_parts(const RID &p_vehicle, Visual &p_visual) {
+        if (VehicleServer *vehicle_server = VehicleServer::get_instance(); vehicle_server != nullptr) {
+            for (const KeyValue<StringName, RID> &part: p_visual.interactive_parts) {
+                vehicle_server->interactive_part_free(p_vehicle, part.value);
+            }
+        }
+        p_visual.interactive_parts.clear();
+    }
+
+    Dictionary
+    VehicleRenderingServer::_vehicle_get_interactive_parts(const RID & /* p_vehicle */, const RID &p_model) const {
+        const ModelRenderingServer *models = ModelRenderingServer::get_instance();
+        return models != nullptr ? models->instance_get_interactive_parts(p_model) : Dictionary();
+    }
+
+    StringName VehicleRenderingServer::_interactive_part_id_of(const Variant &p_part, const Dictionary &p_interaction) {
+        const StringName id = p_interaction.get(INTERACTION_ID_KEY, StringName());
+        return id.is_empty() ? _interactive_part_id(p_part) : id;
+    }
+
+    StringName VehicleRenderingServer::_interactive_part_id(const String &p_part) {
+        if (!p_part.begins_with(VEHICLE_SEMANTIC_PREFIX)) {
+            return p_part;
+        }
+        const String function = p_part.trim_prefix(VEHICLE_SEMANTIC_PREFIX);
+        return function.trim_prefix(PART_SEMANTIC_PREFIX);
     }
 
     void VehicleRenderingServer::_follow_placements(Object *p_server, const char *p_placed, const char *p_changed) {

@@ -402,6 +402,39 @@ func test_a_part_driven_by_its_data_turns_by_its_channel_alone() -> void:
     assert_true(crank.transform.basis.is_equal_approx(Basis(Vector3.RIGHT, PI / 2.0)), "a quarter turn, not a half")
 
 
+
+## A door shifted by its channel (the model format's translation_control): along its axis by the value
+## times the scale [m], within its limits, on top of where it stands
+const DOOR_CHANNEL:String = "door.position"
+const DOOR_REST:Vector3 = Vector3(1.0, 0.0, 0.0)
+const DOOR_HALF_OPEN:float = 0.4
+const DOOR_LIMIT:float = 0.6
+
+
+func test_a_door_slides_along_its_axis_by_its_channel_within_its_limits() -> void:
+    var attached:Node3D = Node3D.new()
+    add_child_autofree(attached)
+    var instance:RID = _rods_instance(ModelRenderingServer.INSTANCER_NODES)
+    ModelRenderingServer.instance_attach_object_instance_id(instance, attached.get_instance_id())
+    ModelRenderingServer.instance_build(instance)
+    var door:Node3D = attached.find_child("Door", true, false) as Node3D
+
+    ModelRenderingServer.instance_set_channels(instance, {DOOR_CHANNEL: 0.5})
+    assert_true(door.transform.origin.is_equal_approx(DOOR_REST + Vector3(0.0, 0.0, DOOR_HALF_OPEN)), "half open")
+    assert_true(door.transform.basis.is_equal_approx(Basis()), "not turned")
+    ModelRenderingServer.instance_set_channels(instance, {DOOR_CHANNEL: 1.0})
+    assert_true(door.transform.origin.is_equal_approx(DOOR_REST + Vector3(0.0, 0.0, DOOR_LIMIT)), "stopped at its limit")
+
+
+func test_the_parts_moved_by_channels_are_given_with_their_channels() -> void:
+    var instance:RID = _rods_instance(ModelRenderingServer.INSTANCER_OPTIMIZED)
+    ModelRenderingServer.instance_build(instance)
+
+    var sources:Array = ModelRenderingServer.instance_get_part_controls(instance).map(
+            func(control:Dictionary) -> String: return String(control["source"]))
+    assert_true(DOOR_CHANNEL in sources, "the door shifted")
+    assert_true(AXLE_CHANNEL in sources, "the crank turned")
+
 ## A model's headlight dimmed by its channel (the model format's light_control): off of no value, at
 ## its own energy times the level, and its lens (light_id) lit at the same level
 const LIGHTS_MODEL:String = "res://tests/fixtures/scene_model_lights.tscn"

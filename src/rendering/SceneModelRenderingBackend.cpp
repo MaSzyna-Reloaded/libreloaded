@@ -61,9 +61,10 @@ namespace godot {
         const char *const BODY_ROLE_SUFFIX = ".collision.body";
         const char *const INTERIOR_ROLE_SUFFIX = ".collision.interior";
         const char *const REPLACEABLE_TEXTURE_KEY = "replacable_texture";
-        /* The key of a node's extras turning it by a channel, and the keys of what it gives (the
-         * model format's procedural motion) */
+        /* The keys of a node's extras turning it, or shifting it, by a channel, and the keys of what
+         * they give (the model format's procedural motion) */
         const char *const ROTATION_CONTROL_KEY = "rotation_control";
+        const char *const TRANSLATION_CONTROL_KEY = "translation_control";
         const char *const CONTROL_SOURCE_KEY = "source";
         const char *const CONTROL_AXIS_KEY = "axis";
         const char *const CONTROL_SCALE_KEY = "scale";
@@ -72,11 +73,14 @@ namespace godot {
         const char *const CONTROL_LIMITS_KEY = "limits";
         const char *const CONTROL_TIME_KEY = "time";
         /* The key of a node's extras making it a part a player operates, and the keys of what it gives
-         * (the model format's interaction), with the channel of its rotation_control */
+         * (the model format's interaction), with the channel of its rotation_control or translation_control */
         const char *const INTERACTION_KEY = "interaction";
         const char *const INTERACTION_CAPTION_KEY = "caption";
         const char *const INTERACTION_STATES_KEY = "states";
         const char *const INTERACTION_SOURCE_KEY = "source";
+        /* What operating it does and the part it does it to - names its vehicle defines */
+        const char *const INTERACTION_OPERATION_KEY = "operation";
+        const char *const INTERACTION_TARGET_KEY = "target";
         /* A part a player operates of no number of states given: open and closed */
         constexpr int64_t DEFAULT_INTERACTION_STATES = 2;
         /* The keys of a light's extras dimming it by a channel, and of a lens naming its light */
@@ -162,7 +166,7 @@ namespace godot {
     void SceneModelRenderingBackend::_read_model(InstanceData &p_instance) {
         p_instance.meshes.clear();
         p_instance.shapes.clear();
-        p_instance.rotation_controls.clear();
+        p_instance.part_controls.clear();
         p_instance.light_controls.clear();
         p_instance.lens_controls.clear();
         p_instance.emitter_controls.clear();
@@ -329,7 +333,6 @@ namespace godot {
             }
             // a name of more nodes names none of them
             p_instance.part_paths[name] = p_instance.part_paths.has(name) ? StringName() : path;
-            // a node turned by a channel (the model format's rotation_control): of a source and an axis
             const Dictionary extras =
                     p_node->has_meta(EXTRAS_META) ? Dictionary(p_node->get_meta(EXTRAS_META)) : Dictionary();
             // a part named by its semantic_id as well, as the model format addresses it
@@ -337,24 +340,32 @@ namespace godot {
             if (!semantic_id.is_empty()) {
                 p_instance.part_paths[semantic_id] = p_instance.part_paths.has(semantic_id) ? StringName() : path;
             }
-            // its rotation set (instance_set_part_rotation_control()) - by its name, its path or its
-            // semantic_id - in place of its model's
+            // a node turned, or else shifted, by a channel (the model format's rotation_control and
+            // translation_control): of a source and an axis; its rotation set
+            // (instance_set_part_rotation_control()) - by its name, its path or its semantic_id - in
+            // place of its model's
             Variant control_data = extras.get(ROTATION_CONTROL_KEY, Variant());
             for (const StringName &key: {name, path, semantic_id}) {
                 if (!key.is_empty() && p_instance.rotation_overrides.has(key)) {
                     control_data = p_instance.rotation_overrides[key];
                 }
             }
-            RotationControl rotation;
-            StringName rotation_source;
-            if (control_data.get_type() == Variant::DICTIONARY && _rotation_control_read(control_data, rotation)) {
-                rotation.part = path;
-                rotation_source = rotation.source;
-                p_instance.rotation_controls.push_back(rotation);
+            PartControl control;
+            if (control_data.get_type() != Variant::DICTIONARY) {
+                control_data = extras.get(TRANSLATION_CONTROL_KEY, Variant());
+                control.translation = true;
+            }
+            StringName control_source;
+            if (control_data.get_type() == Variant::DICTIONARY && _part_control_read(control_data, control)) {
+                control.part = path;
+                control_source = control.source;
+                p_instance.part_controls.push_back(control);
             }
             // a part a player operates: by its semantic_id, as the model format addresses it, else its
-            // path; its channel its rotation_control's
-            _interaction_read(extras, rotation_source, semantic_id.is_empty() ? path : semantic_id, p_instance);
+            // path; its channel its control's
+            _interaction_read(
+                    extras, control_source, control.default_value, semantic_id.is_empty() ? path : semantic_id,
+                    p_instance);
             // a light dimmed by a channel, and a lens of a light (named here, its channel once all
             // the lights are read)
             const Light3D *light = Object::cast_to<Light3D>(p_node);
@@ -465,17 +476,19 @@ namespace godot {
         p_instance.light_levels = light_levels;
         p_instance.lens_levels = lens_levels;
         p_instance.channel_poses.clear();
-        for (const RotationControl &control: p_instance.rotation_controls) {
+        for (const PartControl &control: p_instance.part_controls) {
             // where it stands on its way to its channel's value (ModelRenderingServer), else the value
             const double *level = p_instance.part_levels.getptr(control.part);
             const double value =
                     level != nullptr ? *level : double(p_instance.channels.get(control.source, control.default_value));
-            double angle = (value * control.scale) + control.offset;
+            double amount = (value * control.scale) + control.offset;
             if (control.limited) {
-                angle = Math::clamp(angle, control.limit_min, control.limit_max);
+                amount = Math::clamp(amount, control.limit_min, control.limit_max);
             }
             p_instance.channel_poses[control.part] =
-                    Transform3D(Basis(control.axis, static_cast<real_t>(Math::fmod(angle, Math::TAU))));
+                    control.translation
+                            ? Transform3D(Basis(), control.axis * static_cast<real_t>(amount))
+                            : Transform3D(Basis(control.axis, static_cast<real_t>(Math::fmod(amount, Math::TAU))));
         }
         return lit_changed;
     }
@@ -1180,7 +1193,7 @@ namespace godot {
     }
 
     void SceneModelRenderingBackend::_interaction_read(
-            const Dictionary &p_extras, const StringName &p_source, const StringName &p_part,
+            const Dictionary &p_extras, const StringName &p_source, const double p_default, const StringName &p_part,
             InstanceData &p_instance) {
         const Variant interaction = p_extras.get(INTERACTION_KEY, Variant());
         if (interaction.get_type() != Variant::DICTIONARY) {
@@ -1191,35 +1204,38 @@ namespace godot {
         part[INTERACTION_CAPTION_KEY] = given.get(INTERACTION_CAPTION_KEY, String());
         part[INTERACTION_STATES_KEY] = given.get(INTERACTION_STATES_KEY, DEFAULT_INTERACTION_STATES);
         part[INTERACTION_SOURCE_KEY] = p_source;
+        part[CONTROL_DEFAULT_KEY] = p_default;
+        part[INTERACTION_OPERATION_KEY] = StringName(given.get(INTERACTION_OPERATION_KEY, StringName()));
+        part[INTERACTION_TARGET_KEY] = StringName(given.get(INTERACTION_TARGET_KEY, StringName()));
         p_instance.interactive_parts[p_part] = part;
     }
 
-    bool SceneModelRenderingBackend::_rotation_control_read(const Dictionary &p_control, RotationControl &p_rotation) {
+    bool SceneModelRenderingBackend::_part_control_read(const Dictionary &p_control, PartControl &p_part_control) {
         const Array axis = p_control.get(CONTROL_AXIS_KEY, Array());
         const String source = p_control.get(CONTROL_SOURCE_KEY, String());
         if (source.is_empty() || axis.size() != AXIS_COMPONENTS) {
             return false;
         }
-        p_rotation.source = source;
-        p_rotation.axis = Vector3(axis[0], axis[1], axis[2]).normalized();
-        p_rotation.scale = p_control.get(CONTROL_SCALE_KEY, 1.0);
-        p_rotation.offset = p_control.get(CONTROL_OFFSET_KEY, 0.0);
-        p_rotation.default_value = p_control.get(CONTROL_DEFAULT_KEY, 0.0);
-        p_rotation.time = MAX(0.0, static_cast<double>(p_control.get(CONTROL_TIME_KEY, 0.0)));
+        p_part_control.source = source;
+        p_part_control.axis = Vector3(axis[0], axis[1], axis[2]).normalized();
+        p_part_control.scale = p_control.get(CONTROL_SCALE_KEY, 1.0);
+        p_part_control.offset = p_control.get(CONTROL_OFFSET_KEY, 0.0);
+        p_part_control.default_value = p_control.get(CONTROL_DEFAULT_KEY, 0.0);
+        p_part_control.time = MAX(0.0, static_cast<double>(p_control.get(CONTROL_TIME_KEY, 0.0)));
         const Array limits = p_control.get(CONTROL_LIMITS_KEY, Array());
-        p_rotation.limited = limits.size() == LIMITS_BOUNDS;
-        if (p_rotation.limited) {
-            p_rotation.limit_min = limits[0];
-            p_rotation.limit_max = limits[1];
+        p_part_control.limited = limits.size() == LIMITS_BOUNDS;
+        if (p_part_control.limited) {
+            p_part_control.limit_min = limits[0];
+            p_part_control.limit_max = limits[1];
         }
         return true;
     }
 
-    TypedArray<Dictionary> SceneModelRenderingBackend::instance_get_rotation_controls(const RID &p_instance) const {
+    TypedArray<Dictionary> SceneModelRenderingBackend::instance_get_part_controls(const RID &p_instance) const {
         const InstanceData *instance = instances.getptr(p_instance);
         ERR_FAIL_NULL_V(instance, {});
         TypedArray<Dictionary> controls;
-        for (const RotationControl &control: instance->rotation_controls) {
+        for (const PartControl &control: instance->part_controls) {
             Dictionary described;
             described["part"] = control.part;
             described["source"] = control.source;
@@ -1257,15 +1273,15 @@ namespace godot {
         if (!instance->part_model_transforms.has(path)) {
             return;
         }
-        for (int64_t index = instance->rotation_controls.size() - 1; index >= 0; --index) {
-            if (instance->rotation_controls[index].part == path) {
-                instance->rotation_controls.remove_at(index);
+        for (int64_t index = instance->part_controls.size() - 1; index >= 0; --index) {
+            if (instance->part_controls[index].part == path) {
+                instance->part_controls.remove_at(index);
             }
         }
-        RotationControl rotation;
-        if (_rotation_control_read(p_control, rotation)) {
+        PartControl rotation;
+        if (_part_control_read(p_control, rotation)) {
             rotation.part = path;
-            instance->rotation_controls.push_back(rotation);
+            instance->part_controls.push_back(rotation);
         }
         _pose_channels(*instance);
         _apply_poses(*instance);
