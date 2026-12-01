@@ -80,7 +80,26 @@ namespace godot {
                     /* Its interactive parts' channels and the level each is set to
                      * (interactive_part_channel_set_level()) */
                     Dictionary interactive_part_channels;
+                    /* Its interactive parts (interactive_part_create()), by their ids */
+                    HashMap<StringName, RID> interactive_parts;
             };
+
+            /* A part of a vehicle a player operates (interactive_part_create()): its id, what it
+             * says of itself (the model format's interaction) and the channel its animation follows */
+            struct InteractivePart {
+                    RID vehicle;
+                    StringName id;
+                    StringName channel;
+                    String caption;
+                    int64_t states = 0;
+                    StringName operation;
+                    StringName target;
+                    bool locked = false;
+                    /* Whoever made it (interactive_part_create()) and has not freed it yet: the
+                     * models of the body, of the low-poly interior and of a cab drawing one door */
+                    int64_t owners = 1;
+            };
+            RIDMap<InteractivePart> interactive_parts;
 
             /* A place in a vehicle people sit in (cabin_create()): the vehicle it is attached to
              * and who is in it, in what role */
@@ -114,6 +133,16 @@ namespace godot {
             void _on_simulation_advanced(double p_seconds);
 
             VehicleController *_get_controller(const RID &p_vehicle) const;
+            const InteractivePart *_get_interactive_part(const RID &p_vehicle, const RID &p_part) const;
+            /* The vehicle's own command operating a part by its id */
+            void _interactive_part_operate_command(const StringName &p_id, const RID &p_vehicle);
+            /* The operations every vehicle does to a part nothing else governs: its target's channel
+             * stepped (toggle, interactive_part_channel_step()), set open (1) or closed (0) */
+            enum ChannelOperation { CHANNEL_OPERATION_TOGGLE, CHANNEL_OPERATION_OPEN, CHANNEL_OPERATION_CLOSE };
+            static const char *const CHANNEL_OPERATIONS[];
+            Callable _channel_operation_callable(ChannelOperation p_operation, const RID &p_vehicle);
+            bool _interactive_part_channel_operation(
+                    const StringName &p_target, const StringName &p_part, int64_t p_operation, const RID &p_vehicle);
             /* The controller's own events, relayed under the handle, so whoever follows a vehicle
              * never holds its controller - connected when a controller is attached, disconnected
              * when it is replaced or the vehicle is freed */
@@ -331,5 +360,31 @@ namespace godot {
             /* The channel set to its next of p_states levels spread from 0 to 1 - after the last back
              * to 0 - as a click on its part does */
             void interactive_part_channel_step(const RID &p_vehicle, const StringName &p_channel, int64_t p_states);
+
+            /* A part of the vehicle a player operates, made by whoever draws it of its data (the
+             * model format's interaction: {caption, states, source, operation, target}) and freed by
+             * it again; its id the vehicle's own - made again of an id taken already, the same part,
+             * as it was made first, gone once every one that made it freed it */
+            RID interactive_part_create(const RID &p_vehicle, const StringName &p_id, const Dictionary &p_interaction);
+            void interactive_part_free(const RID &p_vehicle, const RID &p_part);
+            TypedArray<RID> interactive_part_list(const RID &p_vehicle) const;
+            StringName interactive_part_get_id(const RID &p_vehicle, const RID &p_part) const;
+            RID interactive_part_get_rid_by_id(const RID &p_vehicle, const StringName &p_id) const;
+            String interactive_part_get_caption(const RID &p_vehicle, const RID &p_part) const;
+            StringName interactive_part_get_channel(const RID &p_vehicle, const RID &p_part) const;
+            int64_t interactive_part_get_states(const RID &p_vehicle, const RID &p_part) const;
+            /* What operating it does (an operation of interactive_part_list_operations()), and the
+             * part it does it to - itself of none */
+            StringName interactive_part_get_operation(const RID &p_vehicle, const RID &p_part) const;
+            StringName interactive_part_get_target(const RID &p_vehicle, const RID &p_part) const;
+            /* A part locked is operated by nothing - its operation not done to it - till unlocked:
+             * set by what governs it (a door's lock, its permit) */
+            void interactive_part_set_locked(const RID &p_vehicle, const RID &p_part, bool p_locked);
+            bool interactive_part_is_locked(const RID &p_vehicle, const RID &p_part) const;
+            /* The part operated, as a click on it does: the vehicle's command
+             * interactive_part_operate(id), which does the part's operation to its target */
+            void interactive_part_operate(const RID &p_vehicle, const RID &p_part);
+            /* The operations the vehicle's parts can do - its own and its components' */
+            PackedStringArray interactive_part_list_operations(const RID &p_vehicle) const;
     };
 } // namespace godot

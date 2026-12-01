@@ -148,15 +148,16 @@ namespace godot {
             /// place of what its model says; a backend of no such parts turns none
             virtual void instance_set_part_rotation_control(
                     const RID &p_instance, const StringName &p_part, const Dictionary &p_control);
-            /// The parts its model's data turns by a channel, each {part, source, time, default}: what
+            /// The parts its model's data turns or shifts by a channel (the model format's
+            /// rotation_control and translation_control), each {part, source, time, default}: what
             /// ModelRenderingServer moves to its channel's value over its time [s]; none of a backend
             /// of no such parts
-            virtual TypedArray<Dictionary> instance_get_rotation_controls(const RID &p_instance) const;
-            /// Where each part turned by a channel stands now, {part: level}, in place of its channel's
+            virtual TypedArray<Dictionary> instance_get_part_controls(const RID &p_instance) const;
+            /// Where each part moved by a channel stands now, {part: level}, in place of its channel's
             /// value - ModelRenderingServer's, on its way to it; a backend of no such parts does nothing
             virtual void instance_set_part_levels(const RID &p_instance, const Dictionary &p_levels);
-            /// The parts of its model a player operates, {part: {caption, states, source}} (the model
-            /// format's interaction); none of a backend of no such parts
+            /// The parts of its model a player operates, {part: {caption, states, source, operation,
+            /// target}} (the model format's interaction); none of a backend of no such parts
             virtual Dictionary instance_get_interactive_parts(const RID &p_instance) const;
     };
 } // namespace godot

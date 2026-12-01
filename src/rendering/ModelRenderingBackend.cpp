@@ -57,8 +57,7 @@ namespace godot {
                 D_METHOD("instance_set_channels", "instance", "channels"),
                 &ModelRenderingBackend::instance_set_channels);
         ClassDB::bind_method(
-                D_METHOD("instance_get_rotation_controls", "instance"),
-                &ModelRenderingBackend::instance_get_rotation_controls);
+                D_METHOD("instance_get_part_controls", "instance"), &ModelRenderingBackend::instance_get_part_controls);
         ClassDB::bind_method(
                 D_METHOD("instance_set_part_levels", "instance", "levels"),
                 &ModelRenderingBackend::instance_set_part_levels);
@@ -142,7 +141,7 @@ namespace godot {
     void ModelRenderingBackend::instance_set_part_rotation_control(
             const RID & /* p_instance */, const StringName & /* p_part */, const Dictionary & /* p_control */) {}
 
-    TypedArray<Dictionary> ModelRenderingBackend::instance_get_rotation_controls(const RID & /* p_instance */) const {
+    TypedArray<Dictionary> ModelRenderingBackend::instance_get_part_controls(const RID & /* p_instance */) const {
         return {};
     }
 

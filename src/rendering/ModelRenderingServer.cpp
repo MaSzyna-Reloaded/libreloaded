@@ -83,6 +83,8 @@ namespace godot {
                 D_METHOD("instance_get_interactive_parts", "instance"),
                 &ModelRenderingServer::instance_get_interactive_parts);
         ClassDB::bind_method(
+                D_METHOD("instance_get_part_controls", "instance"), &ModelRenderingServer::instance_get_part_controls);
+        ClassDB::bind_method(
                 D_METHOD("instance_set_channels", "instance", "channels"),
                 &ModelRenderingServer::instance_set_channels);
         ClassDB::bind_method(D_METHOD("glare_set_material", "material"), &ModelRenderingServer::glare_set_material);
@@ -455,6 +457,12 @@ namespace godot {
         }
     }
 
+    TypedArray<Dictionary> ModelRenderingServer::instance_get_part_controls(const RID &p_instance) const {
+        ModelRenderingBackend *backend = _get_instance_backend(p_instance);
+        ERR_FAIL_NULL_V(backend, {});
+        return backend->instance_get_part_controls(p_instance);
+    }
+
     Dictionary ModelRenderingServer::instance_get_interactive_parts(const RID &p_instance) const {
         const ModelRenderingBackend *backend = _get_instance_backend(p_instance);
         ERR_FAIL_NULL_V(backend, Dictionary());
@@ -466,7 +474,7 @@ namespace godot {
         if (backend == nullptr) {
             return;
         }
-        const TypedArray<Dictionary> controls = backend->instance_get_rotation_controls(p_instance);
+        const TypedArray<Dictionary> controls = backend->instance_get_part_controls(p_instance);
         if (controls.is_empty() && !motions.has(p_instance)) {
             return;
         }
