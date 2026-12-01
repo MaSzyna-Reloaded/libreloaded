@@ -36,12 +36,17 @@ var _stations:Dictionary[int, Array] = {}
 ## The stations of the sceneries loaded changed (station_list())
 signal station_list_changed
 
+## The scenery's lines' material (SceneryLines), loaded as the server is ready
+var _lines_material:Material = null
+
 
 ## A region file's lines are drawn as the scenery's own (SceneryLines), a world's geometry with the
 ## game's materials (WorldMeshPlacement)
 func _ready() -> void:
+    _lines_material = load(SceneryLines.MATERIAL_PATH)
     SceneryStreamingServer.content_set_consumer(
-        SceneryStreamingProvider.CONTENT_LINES, SceneryLines.create_mesh, SceneryMeshRenderingServer.mesh_free
+        SceneryStreamingProvider.CONTENT_LINES, SceneryLines.create_mesh.bind(_lines_material),
+        SceneryMeshRenderingServer.mesh_free
     )
     SceneryStreamingServer.content_set_consumer(
         SceneryStreamingProvider.CONTENT_MESHES, WorldMeshPlacement.create_mesh, SceneryMeshRenderingServer.mesh_free
@@ -148,7 +153,7 @@ func instantiate_compiled(
     await provider.instantiate_content(root, compiled, track_rids)
     if is_load_given_up(root):
         return
-    root._mesh_rids.append_array(SceneryLines.create_meshes(compiled.lines, world_3d.scenario))
+    root._mesh_rids.append_array(SceneryLines.create_meshes(compiled.lines, world_3d.scenario, _lines_material))
     await report_progress(root, OBJECTS_PROGRESS, SceneryContentNode.LoadStage.OBJECTS, "Instancing objects")
     await _attach_objects(root, instantiate_cached_nodes(compiled.nodes), OBJECTS_PROGRESS, VEHICLES_PROGRESS)
     if is_load_given_up(root):

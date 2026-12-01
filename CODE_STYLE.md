@@ -323,6 +323,28 @@ if (snow_overlay.is_null()) {
 // VehicleRenderingServer.vehicle_set_snow_material(vehicle, material)
 ```
 
+A constructor reads nothing whose state depends on the order things start in, either. Godot makes
+every autoload - its `_init()`, its fields' initializers, the `const` and `static var` of its script
+and of every script it names - before it puts any of them in the tree; what one of them reads then
+is there only by the luck of the order, and the `preload()`s are loaded as the script is, before
+the main scene, whether the game needs them or not. A project setting, a GDScript autoload or what
+one registers, a resource: read in `_enter_tree()` or `_ready()`, or handed by the owner. The C++
+Engine singletons (`register_types.cpp`) are made as the library's module is, before any script,
+and are no such dependency. An object that is no
+node takes them from whoever makes it. The one exception is a plugin registering its own project
+settings in its `_init()`: that is the plugin's initialisation, done before anything reads them.
+
+```gdscript
+# not this - read as the autoload is made: the setting is there only if a plugin registered it first
+var _real_mirrors:bool = ProjectSettings.get_setting(REAL_MIRRORS_SETTING)
+# nor this - loaded as the script is, before the main scene
+const TRACTION_AL_MATERIAL:Material = preload("../materials/traction_al.tres")
+
+# this - read as it enters the tree, once every autoload is made and every plugin registered
+func _ready() -> void:
+    _real_mirrors = ProjectSettings.get_setting(REAL_MIRRORS_SETTING)
+```
+
 ### Separation of concerns, enforced
 
 This is the rule the rest of this file exists to protect.
