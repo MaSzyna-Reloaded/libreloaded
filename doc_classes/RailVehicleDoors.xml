@@ -271,6 +271,14 @@
 				Activate previous permission preset. See [member RailVehicleDoors.permit_list].
 			</description>
 		</method>
+		<method name="request_doors">
+			<return type="void" />
+			<param index="0" name="open" type="bool" />
+			<param index="1" name="side" type="int" />
+			<description>
+				A request to open, or to close if [param open] is [code]false[/code], the doors of the vehicle's [param side] ([enum RailVehicleController.Side]) - a passenger's button - taken as the vehicle's doors take it, e.g. waiting for the driver's permit. The component does the generic operations to the vehicle's door parts ([code]door.&lt;left|right&gt;.&lt;n&gt;[/code], [method VehicleServer.interactive_part_operate]): [code]request_open[/code] and [code]request_close[/code] request so, of the vehicle first, then along its control line ([method RailVehicleServer.vehicle_send_line_command]) to every vehicle joined by it, each of its own side; [code]toggle[/code], [code]open[/code] and [code]close[/code] work the part's side as a passenger's handle does ([method operate_doors_locally]) - of doors worked by hand alone (opened and closed by passengers, of no power) left to the part's own channel. The door parts are locked while the lock or a missing permit keeps them shut ([method VehicleServer.interactive_part_set_locked]). Of the parts no one operates it moves the steps ([code]doorstep.&lt;side&gt;.&lt;n&gt;[/code]) as their side's step is out, and the mirrors ([code]mirror.&lt;end&gt;.&lt;side&gt;[/code]) out at the end whose cab is driven.
+			</description>
+		</method>
 		<method name="signal_departure">
 			<return type="void" />
 			<param index="0" name="state" type="bool" />

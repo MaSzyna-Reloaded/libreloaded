@@ -67,7 +67,7 @@
 			<return type="Dictionary" />
 			<param index="0" name="instance" type="RID" />
 			<description>
-				What [method ModelRenderingServer.instance_get_interactive_parts] asks of the backend: the parts of the instance's model a player operates, [code]{part: {caption, states, source}}[/code]. The base gives none.
+				What [method ModelRenderingServer.instance_get_interactive_parts] asks of the backend: the parts of the instance's model a player operates, [code]{part: {caption, states, source, default, operation, target}}[/code]. The base gives none.
 			</description>
 		</method>
 		<method name="instance_get_part_transform" qualifiers="const">
@@ -78,11 +78,11 @@
 				The part's transform in the model, through every parent, without any pose.
 			</description>
 		</method>
-		<method name="instance_get_rotation_controls" qualifiers="const">
+		<method name="instance_get_part_controls" qualifiers="const">
 			<return type="Dictionary[]" />
 			<param index="0" name="instance" type="RID" />
 			<description>
-				The parts the instance's model data turns by a channel, each [code]{part, source, time, default}[/code]: what [ModelRenderingServer] moves to its channel's value over its [code]time[/code] [lb]s[rb] ([method instance_set_part_levels]). The base gives none.
+				The parts the instance's model data turns or shifts by a channel (the model format's [code]rotation_control[/code] and [code]translation_control[/code]), each [code]{part, source, time, default}[/code]: what [ModelRenderingServer] moves to its channel's value over its [code]time[/code] [lb]s[rb] ([method instance_set_part_levels]). The base gives none.
 			</description>
 		</method>
 		<method name="instance_get_transform" qualifiers="const">

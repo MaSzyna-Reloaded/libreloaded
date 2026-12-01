@@ -34,3 +34,14 @@ metadata/extras = {
 "source": "lever.angle"
 }
 }
+
+[node name="Door" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0)
+metadata/extras = {
+"translation_control": {
+"axis": [0.0, 0.0, 1.0],
+"limits": [0.0, 0.6],
+"scale": 0.8,
+"source": "door.position"
+}
+}

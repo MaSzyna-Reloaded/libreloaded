@@ -83,6 +83,7 @@ func test_the_model_gives_the_parts_a_player_operates() -> void:
     assert_eq(parts[HATCH]["caption"], CAPTION)
     assert_eq(parts[HATCH]["states"], 2)
     assert_eq(parts[HATCH]["source"], CHANNEL)
+    assert_eq(parts[HATCH]["default"], 0.0, "standing at its control's default")
 
 
 func test_a_part_moves_to_its_channel_over_its_time_by_the_simulation() -> void:

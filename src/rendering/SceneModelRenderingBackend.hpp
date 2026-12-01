@@ -79,13 +79,16 @@ namespace godot {
                     uint32_t layer = 0;
             };
 
-            /* A node turned by a channel's value, as its glTF extras' rotation_control says: about
-             * its own axis by the value times the scale plus the offset [rad], within the limits
-             * where it has them; the default for a channel of no value */
-            struct RotationControl {
+            /* A node moved by a channel's value, as its glTF extras' rotation_control or
+             * translation_control says: turned about its own axis, or shifted along it, by the value
+             * times the scale plus the offset [rad or m], within the limits where it has them; the
+             * default for a channel of no value */
+            struct PartControl {
                     StringName part;
                     StringName source;
                     Vector3 axis;
+                    /* Shifted along its axis (translation_control), else turned about it */
+                    bool translation = false;
                     /* Its time from one end to the other [s] - ModelRenderingServer moves it so; 0 at once */
                     double time = 0.0;
                     double scale = 1.0;
@@ -140,7 +143,7 @@ namespace godot {
                     /* instance_set_channels(), the nodes of its model they turn (_read_model()), and
                      * their poses of them (_pose_channels()), in place of part_poses' */
                     Dictionary channels;
-                    Vector<RotationControl> rotation_controls;
+                    Vector<PartControl> part_controls;
                     /* instance_set_part_rotation_control(): the rotation_control of a part, by its name as
                      * set, in place of its model's - kept across rebuilds */
                     Dictionary rotation_overrides;
@@ -149,7 +152,7 @@ namespace godot {
                      * its channel's value, by its path */
                     HashMap<StringName, double> part_levels;
                     /* The parts a player operates (the model format's interaction), by their semantic_id
-                     * or else their path: {caption, states, source} */
+                     * or else their path: {caption, states, source, operation, target} */
                     Dictionary interactive_parts;
                     /* The lights and the lenses the channels dim (_read_model()), and their levels of
                      * them (_pose_channels()): a light's energy and a lens's emission times its level */
@@ -232,13 +235,13 @@ namespace godot {
                     const Node *p_node, const Vector<StringName> &p_names, const Vector<Transform3D> &p_transforms,
                     InstanceData &p_instance);
             static bool _pose_channels(InstanceData &p_instance);
-            /* A part's rotation of a rotation_control's extras (the model format's), none of no source or
-             * axis - a pure reading of the extras, of no state */
-            static bool _rotation_control_read(const Dictionary &p_control, RotationControl &p_rotation);
+            /* A part's control of a rotation_control's or a translation_control's extras (the model
+             * format's), none of no source or axis - a pure reading of the extras, of no state */
+            static bool _part_control_read(const Dictionary &p_control, PartControl &p_part_control);
             /* A part a player operates of a node's extras (the model format's interaction), driven by
-             * p_source - none of no interaction */
+             * p_source, standing at p_default of no value of it - none of no interaction */
             static void _interaction_read(
-                    const Dictionary &p_extras, const StringName &p_source, const StringName &p_part,
+                    const Dictionary &p_extras, const StringName &p_source, double p_default, const StringName &p_part,
                     InstanceData &p_instance);
             void _apply_emitters(const InstanceData &p_instance) const;
             static Transform3D _get_part_pose(const InstanceData &p_instance, const StringName &p_part);
@@ -326,7 +329,7 @@ namespace godot {
                     const Vector3 &p_to) const override;
             void instance_set_part_material_overlay(
                     const RID &p_instance, const StringName &p_part, const Ref<Material> &p_material) override;
-            TypedArray<Dictionary> instance_get_rotation_controls(const RID &p_instance) const override;
+            TypedArray<Dictionary> instance_get_part_controls(const RID &p_instance) const override;
             void instance_set_part_levels(const RID &p_instance, const Dictionary &p_levels) override;
             Dictionary instance_get_interactive_parts(const RID &p_instance) const override;
             void instance_set_part_rotation_control(

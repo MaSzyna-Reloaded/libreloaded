@@ -25,6 +25,12 @@ namespace godot {
 
 
         ClassDB::bind_method(D_METHOD("register_command", "command", "callable"), &VehicleController::register_command);
+        ClassDB::bind_method(
+                D_METHOD("register_interactive_part_operation", "operation", "callable"),
+                &VehicleController::register_interactive_part_operation);
+        ClassDB::bind_method(
+                D_METHOD("unregister_interactive_part_operation", "operation", "callable"),
+                &VehicleController::unregister_interactive_part_operation);
         ClassDB::bind_method(D_METHOD("unregister_command", "command"), &VehicleController::unregister_command);
         ClassDB::bind_method(D_METHOD("apply_config"), &VehicleController::apply_config);
         ClassDB::bind_method(D_METHOD("initialize"), &VehicleController::initialize);
@@ -104,6 +110,45 @@ namespace godot {
 
     void VehicleController::unregister_command(const StringName &p_command) {
         commands.erase(p_command);
+    }
+
+    void
+    VehicleController::register_interactive_part_operation(const StringName &p_operation, const Callable &p_callable) {
+        interactive_part_operations[p_operation].push_back(p_callable);
+    }
+
+    void VehicleController::unregister_interactive_part_operation(
+            const StringName &p_operation, const Callable &p_callable) {
+        Vector<Callable> *handlers = interactive_part_operations.getptr(p_operation);
+        if (handlers == nullptr) {
+            return;
+        }
+        handlers->erase(p_callable);
+        if (handlers->is_empty()) {
+            interactive_part_operations.erase(p_operation);
+        }
+    }
+
+    PackedStringArray VehicleController::get_interactive_part_operations() const {
+        PackedStringArray names;
+        for (const KeyValue<StringName, Vector<Callable>> &entry: interactive_part_operations) {
+            names.push_back(entry.key);
+        }
+        return names;
+    }
+
+    bool VehicleController::interactive_part_operation_do(
+            const StringName &p_operation, const StringName &p_target, const StringName &p_part) const {
+        const Vector<Callable> *handlers = interactive_part_operations.getptr(p_operation);
+        if (handlers == nullptr) {
+            return false;
+        }
+        for (int64_t index = handlers->size() - 1; index >= 0; --index) {
+            if (bool(handlers->get(index).call(p_target, p_part))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     PackedStringArray VehicleController::get_commands() const {

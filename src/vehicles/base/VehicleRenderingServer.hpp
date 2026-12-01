@@ -135,6 +135,9 @@ namespace godot {
                     /* The parts of its models a player operates (ModelRenderingServer
                      * instance_get_interactive_parts()), each picked by a click on it */
                     Vector<RID> part_pickables;
+                    /* Those parts made the vehicle's (VehicleServer::interactive_part_create()) as its
+                     * models are bound, by their ids */
+                    HashMap<StringName, RID> interactive_parts;
                     RID detection_area;
                     RID detection_shape;
                     /* vehicle_set_shown_cabin() */
@@ -169,6 +172,10 @@ namespace godot {
             virtual void _vehicle_models_changed(const RID &p_vehicle) {}
             /* The exterior's moving submodels were found again - in a model built, or none */
             virtual void _vehicle_parts_bound(const RID &p_vehicle) {}
+            /* The parts of the vehicle's model p_model a player operates, {part: interaction}: the
+             * model's own (ModelRenderingServer::instance_get_interactive_parts()); a kind of vehicle
+             * adds those its own data names, each interaction giving the part's `id` in the vehicle */
+            virtual Dictionary _vehicle_get_interactive_parts(const RID &p_vehicle, const RID &p_model) const;
             /* The vehicle moved, and its models went into another world */
             virtual void _vehicle_moved(const RID &p_vehicle) {}
             virtual void _vehicle_scenario_changed(const RID &p_vehicle, const RID &p_scenario) {}
@@ -258,6 +265,15 @@ namespace godot {
             void _cancel_build(const RID &p_vehicle, Visual &p_visual);
             void _update_detection_area(const RID &p_vehicle, Visual &p_visual);
             void _register_pickable(const RID &p_vehicle, Visual &p_visual);
+            /* The parts of its models a player operates made the vehicle's, and freed again */
+            void _create_interactive_parts(const RID &p_vehicle, Visual &p_visual) const;
+            static void _free_interactive_parts(const RID &p_vehicle, Visual &p_visual);
+            /* A part's id in its vehicle of what its model calls it: its semantic_id less the
+             * vehicle's prefix and the plain parts' (vehicle.part.hood: hood, vehicle.door.left.0:
+             * door.left.0), else its path */
+            static StringName _interactive_part_id(const String &p_part);
+            /* A part's id in its vehicle of its interaction's `id`, else of what its model calls it */
+            static StringName _interactive_part_id_of(const Variant &p_part, const Dictionary &p_interaction);
             void _on_vehicle_placed(const RID &p_vehicle);
             void _on_vehicle_config_changed(const RID &p_vehicle);
             void _on_vehicle_freed(const RID &p_vehicle);

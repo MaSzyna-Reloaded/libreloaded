@@ -104,7 +104,14 @@
 			<return type="Dictionary" />
 			<param index="0" name="instance" type="RID" />
 			<description>
-				The parts of the instance's model a player operates, as its data gives them - the glTF extras [code]interaction[/code] [code]{caption, states}[/code] of a node - by the part's [code]semantic_id[/code], else its path: [code]{part: {caption, states, source}}[/code], [code]source[/code] the channel of the part's [code]rotation_control[/code]. A click on one sets its channel to its next of [code]states[/code] levels ([method VehicleServer.interactive_part_channel_step]). Empty of a backend of no such parts.
+				The parts of the instance's model a player operates, as its data gives them - the glTF extras [code]interaction[/code] [code]{caption, states, operation, target}[/code] of a node - by the part's [code]semantic_id[/code], else its path: [code]{part: {caption, states, source, operation, target}}[/code], [code]source[/code] the channel of the part's [code]rotation_control[/code] or [code]translation_control[/code]. [code]operation[/code] and [code]target[/code] are names its vehicle defines; a vehicle's part is operated by [method VehicleServer.interactive_part_operate]. Empty of a backend of no such parts.
+			</description>
+		</method>
+		<method name="instance_get_part_controls" qualifiers="const">
+			<return type="Dictionary[]" />
+			<param index="0" name="instance" type="RID" />
+			<description>
+				The parts of the [param instance]'s model its data turns or shifts by a channel - the model format's [code]rotation_control[/code] and [code]translation_control[/code] - each [code]{part, source, time, default}[/code]. A vehicle's parts moved by their part's channel ([code]part.&lt;id&gt;.position[/code]) are made its parts by it ([method VehicleServer.interactive_part_create]), a step or a mirror no one operates among them. Empty of a backend of no such parts.
 			</description>
 		</method>
 		<method name="instance_get_part_transform" qualifiers="const">
@@ -299,7 +306,7 @@
 			<param index="1" name="part" type="StringName" />
 			<param index="2" name="control" type="Dictionary" />
 			<description>
-				Turns the [param instance]'s part [param part] by a channel as [param control] says - the model format's [code]rotation_control[/code]: [code]{source, axis, scale, offset, default, limits}[/code] - in place of what its model says, at once and across rebuilds. The part is named as [method instance_has_part] takes it, or by its [code]semantic_id[/code]. A vehicle's interactive part is turned so by its configuration ([VehicleInteractivePart]). A backend of no such parts turns none.
+				Turns the [param instance]'s part [param part] by a channel as [param control] says - the model format's [code]rotation_control[/code]: [code]{source, axis, scale, offset, default, limits}[/code] - in place of what its model says, at once and across rebuilds. The part is named as [method instance_has_part] takes it, or by its [code]semantic_id[/code]. A backend of no such parts turns none.
 			</description>
 		</method>
 		<method name="instance_set_part_visible">

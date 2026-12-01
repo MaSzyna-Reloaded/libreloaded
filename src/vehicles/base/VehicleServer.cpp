@@ -10,8 +10,20 @@ namespace godot {
     namespace {
         /* An interactive part's fewest levels: closed and open */
         constexpr int64_t INTERACTIVE_PART_MIN_STATES = 2;
+        /* The vehicle's command operating a part, and the operation of a part whose data names none */
+        const char *const INTERACTIVE_PART_OPERATE_COMMAND = "interactive_part_operate";
+        const char *const INTERACTIVE_PART_TOGGLE_OPERATION = "toggle";
+        /* The keys of a part's data (the model format's interaction) */
+        const char *const INTERACTION_CAPTION_KEY = "caption";
+        const char *const INTERACTION_STATES_KEY = "states";
+        const char *const INTERACTION_SOURCE_KEY = "source";
+        const char *const INTERACTION_OPERATION_KEY = "operation";
+        const char *const INTERACTION_TARGET_KEY = "target";
+        /* Where its channel stands of no value set: its model's rest (the control's default) */
+        const char *const INTERACTION_DEFAULT_KEY = "default";
     } // namespace
 
+    const char *const VehicleServer::CHANNEL_OPERATIONS[] = {INTERACTIVE_PART_TOGGLE_OPERATION, "open", "close"};
     const char *VehicleServer::vehicle_moved_signal = "vehicle_moved";
     const char *VehicleServer::light_channel_level_changed_signal = "light_channel_level_changed";
     const char *VehicleServer::emitter_channel_level_changed_signal = "emitter_channel_level_changed";
@@ -151,6 +163,42 @@ namespace godot {
         ClassDB::bind_method(
                 D_METHOD("interactive_part_channel_step", "vehicle", "channel", "states"),
                 &VehicleServer::interactive_part_channel_step);
+        ClassDB::bind_method(
+                D_METHOD("interactive_part_create", "vehicle", "id", "interaction"),
+                &VehicleServer::interactive_part_create);
+        ClassDB::bind_method(
+                D_METHOD("interactive_part_free", "vehicle", "part"), &VehicleServer::interactive_part_free);
+        ClassDB::bind_method(D_METHOD("interactive_part_list", "vehicle"), &VehicleServer::interactive_part_list);
+        ClassDB::bind_method(
+                D_METHOD("interactive_part_get_id", "vehicle", "part"), &VehicleServer::interactive_part_get_id);
+        ClassDB::bind_method(
+                D_METHOD("interactive_part_get_rid_by_id", "vehicle", "id"),
+                &VehicleServer::interactive_part_get_rid_by_id);
+        ClassDB::bind_method(
+                D_METHOD("interactive_part_get_caption", "vehicle", "part"),
+                &VehicleServer::interactive_part_get_caption);
+        ClassDB::bind_method(
+                D_METHOD("interactive_part_get_channel", "vehicle", "part"),
+                &VehicleServer::interactive_part_get_channel);
+        ClassDB::bind_method(
+                D_METHOD("interactive_part_get_states", "vehicle", "part"),
+                &VehicleServer::interactive_part_get_states);
+        ClassDB::bind_method(
+                D_METHOD("interactive_part_get_operation", "vehicle", "part"),
+                &VehicleServer::interactive_part_get_operation);
+        ClassDB::bind_method(
+                D_METHOD("interactive_part_get_target", "vehicle", "part"),
+                &VehicleServer::interactive_part_get_target);
+        ClassDB::bind_method(
+                D_METHOD("interactive_part_set_locked", "vehicle", "part", "locked"),
+                &VehicleServer::interactive_part_set_locked);
+        ClassDB::bind_method(
+                D_METHOD("interactive_part_is_locked", "vehicle", "part"), &VehicleServer::interactive_part_is_locked);
+        ClassDB::bind_method(
+                D_METHOD("interactive_part_operate", "vehicle", "part"), &VehicleServer::interactive_part_operate);
+        ClassDB::bind_method(
+                D_METHOD("interactive_part_list_operations", "vehicle"),
+                &VehicleServer::interactive_part_list_operations);
 
         ADD_SIGNAL(MethodInfo(
                 vehicle_moved_signal, PropertyInfo(Variant::RID, "vehicle"),
@@ -302,6 +350,10 @@ namespace godot {
         for (const RID &cabin: vehicle_cabins) {
             cabin_free(cabin);
         }
+        // its parts go with it
+        for (const KeyValue<StringName, RID> &part: vehicles.getptr(p_vehicle)->interactive_parts) {
+            interactive_parts.erase(part.value);
+        }
         const Vehicle *vehicle = vehicles.getptr(p_vehicle);
         // the id may have passed to a later vehicle of the same id - that one keeps it
         if (const RID *found = vehicles_by_id.getptr(vehicle->id); found != nullptr && *found == p_vehicle) {
@@ -373,6 +425,12 @@ namespace godot {
                 group->controllers.remove_at(index);
             }
             _disconnect_relays(p_vehicle);
+            previous->unregister_command(INTERACTIVE_PART_OPERATE_COMMAND);
+            for (const ChannelOperation operation:
+                 {CHANNEL_OPERATION_TOGGLE, CHANNEL_OPERATION_OPEN, CHANNEL_OPERATION_CLOSE}) {
+                previous->unregister_interactive_part_operation(
+                        CHANNEL_OPERATIONS[operation], _channel_operation_callable(operation, p_vehicle));
+            }
             previous->release();
             controllers.getptr(vehicle->controller)->vehicle = RID();
         }
@@ -400,6 +458,16 @@ namespace godot {
             group.controllers.push_back(slot->controller);
         }
         _connect_relays(p_vehicle);
+        // every vehicle operates its parts: toggles, opens and closes those nothing else governs -
+        // registered first, so its components' handlers are asked before
+        controller->register_command(
+                INTERACTIVE_PART_OPERATE_COMMAND,
+                callable_mp(this, &VehicleServer::_interactive_part_operate_command).bind(p_vehicle));
+        for (const ChannelOperation operation:
+             {CHANNEL_OPERATION_TOGGLE, CHANNEL_OPERATION_OPEN, CHANNEL_OPERATION_CLOSE}) {
+            controller->register_interactive_part_operation(
+                    CHANNEL_OPERATIONS[operation], _channel_operation_callable(operation, p_vehicle));
+        }
         emit_signal(vehicle_controller_changed_signal, p_vehicle);
         controller->attach_to_system();
         controller->initialize();
@@ -738,6 +806,178 @@ namespace godot {
         const double level = vehicle->interactive_part_channels.get(p_channel, 0.0);
         const double next = (Math::round(level * intervals) + 1.0) / intervals;
         interactive_part_channel_set_level(p_vehicle, p_channel, next > 1.0 ? 0.0 : next);
+    }
+
+    RID VehicleServer::interactive_part_create(
+            const RID &p_vehicle, const StringName &p_id, const Dictionary &p_interaction) {
+        Vehicle *vehicle = vehicles.getptr(p_vehicle);
+        ERR_FAIL_NULL_V(vehicle, RID());
+        // one part of every model drawing it - the body's door and its cab's inner face
+        if (const RID *made = vehicle->interactive_parts.getptr(p_id); made != nullptr) {
+            ++interactive_parts.getptr(*made)->owners;
+            return *made;
+        }
+        InteractivePart part;
+        part.vehicle = p_vehicle;
+        part.id = p_id;
+        part.caption = p_interaction.get(INTERACTION_CAPTION_KEY, String());
+        part.channel = p_interaction.get(INTERACTION_SOURCE_KEY, StringName());
+        part.states = p_interaction.get(INTERACTION_STATES_KEY, INTERACTIVE_PART_MIN_STATES);
+        part.operation = p_interaction.get(INTERACTION_OPERATION_KEY, StringName());
+        part.target = p_interaction.get(INTERACTION_TARGET_KEY, StringName());
+        const RID rid = UtilityFunctions::rid_from_int64(UtilityFunctions::rid_allocate_id());
+        interactive_parts.insert(rid, part);
+        vehicle->interactive_parts[p_id] = rid;
+        // its channel where its model has it standing, so the first operation moves it from there
+        if (!part.channel.is_empty() && !vehicle->interactive_part_channels.has(part.channel)) {
+            interactive_part_channel_set_level(
+                    p_vehicle, part.channel, p_interaction.get(INTERACTION_DEFAULT_KEY, 0.0));
+        }
+        return rid;
+    }
+
+    void VehicleServer::interactive_part_free(const RID &p_vehicle, const RID &p_part) {
+        InteractivePart *part = interactive_parts.getptr(p_part);
+        // gone with its vehicle already
+        if (part == nullptr) {
+            return;
+        }
+        ERR_FAIL_COND(part->vehicle != p_vehicle);
+        if (--part->owners > 0) {
+            return;
+        }
+        if (Vehicle *vehicle = vehicles.getptr(p_vehicle); vehicle != nullptr) {
+            vehicle->interactive_parts.erase(part->id);
+        }
+        interactive_parts.erase(p_part);
+    }
+
+    TypedArray<RID> VehicleServer::interactive_part_list(const RID &p_vehicle) const {
+        const Vehicle *vehicle = vehicles.getptr(p_vehicle);
+        ERR_FAIL_NULL_V(vehicle, {});
+        TypedArray<RID> parts;
+        for (const KeyValue<StringName, RID> &part: vehicle->interactive_parts) {
+            parts.push_back(part.value);
+        }
+        return parts;
+    }
+
+    const VehicleServer::InteractivePart *
+    VehicleServer::_get_interactive_part(const RID &p_vehicle, const RID &p_part) const {
+        const InteractivePart *part = interactive_parts.getptr(p_part);
+        return part != nullptr && part->vehicle == p_vehicle ? part : nullptr;
+    }
+
+    StringName VehicleServer::interactive_part_get_id(const RID &p_vehicle, const RID &p_part) const {
+        const InteractivePart *part = _get_interactive_part(p_vehicle, p_part);
+        ERR_FAIL_NULL_V(part, StringName());
+        return part->id;
+    }
+
+    RID VehicleServer::interactive_part_get_rid_by_id(const RID &p_vehicle, const StringName &p_id) const {
+        const Vehicle *vehicle = vehicles.getptr(p_vehicle);
+        ERR_FAIL_NULL_V(vehicle, RID());
+        const RID *part = vehicle->interactive_parts.getptr(p_id);
+        return part != nullptr ? *part : RID();
+    }
+
+    String VehicleServer::interactive_part_get_caption(const RID &p_vehicle, const RID &p_part) const {
+        const InteractivePart *part = _get_interactive_part(p_vehicle, p_part);
+        ERR_FAIL_NULL_V(part, String());
+        return part->caption;
+    }
+
+    StringName VehicleServer::interactive_part_get_channel(const RID &p_vehicle, const RID &p_part) const {
+        const InteractivePart *part = _get_interactive_part(p_vehicle, p_part);
+        ERR_FAIL_NULL_V(part, StringName());
+        return part->channel;
+    }
+
+    int64_t VehicleServer::interactive_part_get_states(const RID &p_vehicle, const RID &p_part) const {
+        const InteractivePart *part = _get_interactive_part(p_vehicle, p_part);
+        ERR_FAIL_NULL_V(part, 0);
+        return part->states;
+    }
+
+    StringName VehicleServer::interactive_part_get_operation(const RID &p_vehicle, const RID &p_part) const {
+        const InteractivePart *part = _get_interactive_part(p_vehicle, p_part);
+        ERR_FAIL_NULL_V(part, StringName());
+        return part->operation.is_empty() ? StringName(INTERACTIVE_PART_TOGGLE_OPERATION) : part->operation;
+    }
+
+    StringName VehicleServer::interactive_part_get_target(const RID &p_vehicle, const RID &p_part) const {
+        const InteractivePart *part = _get_interactive_part(p_vehicle, p_part);
+        ERR_FAIL_NULL_V(part, StringName());
+        return part->target.is_empty() ? part->id : part->target;
+    }
+
+    void VehicleServer::interactive_part_set_locked(const RID &p_vehicle, const RID &p_part, const bool p_locked) {
+        InteractivePart *part = interactive_parts.getptr(p_part);
+        ERR_FAIL_COND(part == nullptr || part->vehicle != p_vehicle);
+        part->locked = p_locked;
+    }
+
+    bool VehicleServer::interactive_part_is_locked(const RID &p_vehicle, const RID &p_part) const {
+        const InteractivePart *part = _get_interactive_part(p_vehicle, p_part);
+        ERR_FAIL_NULL_V(part, false);
+        return part->locked;
+    }
+
+    void VehicleServer::interactive_part_operate(const RID &p_vehicle, const RID &p_part) {
+        const InteractivePart *part = _get_interactive_part(p_vehicle, p_part);
+        ERR_FAIL_NULL(part);
+        vehicle_send_command(p_vehicle, INTERACTIVE_PART_OPERATE_COMMAND, part->id);
+    }
+
+    PackedStringArray VehicleServer::interactive_part_list_operations(const RID &p_vehicle) const {
+        ERR_FAIL_COND_V(!vehicles.has(p_vehicle), PackedStringArray());
+        const VehicleController *controller = _get_controller(p_vehicle);
+        return controller != nullptr ? controller->get_interactive_part_operations() : PackedStringArray();
+    }
+
+    void VehicleServer::_interactive_part_operate_command(const StringName &p_id, const RID &p_vehicle) {
+        const RID part = interactive_part_get_rid_by_id(p_vehicle, p_id);
+        ERR_FAIL_COND_MSG(!part.is_valid(), vformat("The vehicle has no interactive part %s", p_id));
+        const VehicleController *controller = _get_controller(p_vehicle);
+        ERR_FAIL_NULL(controller);
+        const StringName target_id = interactive_part_get_target(p_vehicle, part);
+        // a part locked is operated by nothing
+        const RID target = interactive_part_get_rid_by_id(p_vehicle, target_id);
+        if (target.is_valid() && interactive_part_is_locked(p_vehicle, target)) {
+            return;
+        }
+        const StringName operation = interactive_part_get_operation(p_vehicle, part);
+        if (!controller->interactive_part_operation_do(operation, target_id, p_id)) {
+            UtilityFunctions::push_error(
+                    vformat("The vehicle does not do the operation %s to its part %s", operation, target_id));
+        }
+    }
+
+    Callable VehicleServer::_channel_operation_callable(const ChannelOperation p_operation, const RID &p_vehicle) {
+        return callable_mp(this, &VehicleServer::_interactive_part_channel_operation)
+                .bind(int64_t(p_operation), p_vehicle);
+    }
+
+    bool VehicleServer::_interactive_part_channel_operation(
+            const StringName &p_target, const StringName & /* p_part */, const int64_t p_operation,
+            const RID &p_vehicle) {
+        const RID target = interactive_part_get_rid_by_id(p_vehicle, p_target);
+        const InteractivePart *part = interactive_parts.getptr(target);
+        if (part == nullptr || part->channel.is_empty()) {
+            return false;
+        }
+        switch (static_cast<ChannelOperation>(p_operation)) {
+            case CHANNEL_OPERATION_TOGGLE:
+                interactive_part_channel_step(p_vehicle, part->channel, part->states);
+                break;
+            case CHANNEL_OPERATION_OPEN:
+                interactive_part_channel_set_level(p_vehicle, part->channel, 1.0);
+                break;
+            case CHANNEL_OPERATION_CLOSE:
+                interactive_part_channel_set_level(p_vehicle, part->channel, 0.0);
+                break;
+        }
+        return true;
     }
 
     RID VehicleServer::cabin_create() {
