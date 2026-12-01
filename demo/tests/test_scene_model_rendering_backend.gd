@@ -740,3 +740,58 @@ func test_a_part_is_turned_as_its_rotation_control_is_set() -> void:
     ModelRenderingServer.instance_build(instance)
     hood = attached.find_child("Hood", true, false) as Node3D
     assert_true(hood.transform.basis.is_equal_approx(Basis(Vector3.RIGHT, PI / 2.0)), "built anew, still")
+
+
+## An interior's reflection probe (the model format's reflection_probe): a probe of its box, an interior's
+## of no sky and no fading at its sides, projected onto its box, captured once - at its node, built as
+## nodes or optimized
+const PROBE_SIZE:Vector3 = Vector3(10.5, 2.1, 1.9)
+
+
+func _probe_model() -> Resource:
+    var root:Node3D = Node3D.new()
+    var zone:Node3D = Node3D.new()
+    zone.name = "Compartment"
+    zone.position = Vector3(0.0, 1.5, 0.0)
+    zone.set_meta(&"extras", {"semantic_id": "vehicle.interior.reflection_probe.compartment",
+            "reflection_probe": {"size": [PROBE_SIZE.x, PROBE_SIZE.y, PROBE_SIZE.z], "interior": true,
+                    "box_projection": true, "update": "once"}})
+    root.add_child(zone)
+    zone.owner = root
+    var scene:PackedScene = PackedScene.new()
+    scene.pack(root)
+    root.free()
+    var path:String = "user://test_scene_model_probe.scn"
+    assert_eq(ResourceSaver.save(scene, path), OK)
+    return ModelRenderingServer.model_load(BACKEND, path)
+
+
+func test_a_models_reflection_probe_is_built_at_its_node() -> void:
+    var attached:Node3D = Node3D.new()
+    add_child_autofree(attached)
+    _instance = ModelRenderingServer.instance_create(BACKEND, _probe_model(), ModelRenderingServer.INSTANCER_NODES,
+            ModelRenderingServer.INSTANCE_KIND_DYNAMIC)
+    ModelRenderingServer.instance_attach_object_instance_id(_instance, attached.get_instance_id())
+    ModelRenderingServer.instance_build(_instance)
+
+    var zone:Node3D = attached.find_child("Compartment", true, false) as Node3D
+    var probe:ReflectionProbe = null
+    for child:Node in zone.get_children(true):
+        probe = child as ReflectionProbe if child is ReflectionProbe else probe
+    assert_not_null(probe, "a probe under its node")
+    if probe:
+        assert_eq(probe.size, PROBE_SIZE)
+        assert_true(probe.interior, "of no sky")
+        assert_true(probe.box_projection)
+        assert_eq(probe.update_mode, ReflectionProbe.UPDATE_ONCE)
+        assert_eq(probe.blend_distance, 0.0, "an interior's: meeting the next at a wall hard, no faded band")
+        assert_eq(probe.ambient_mode, ReflectionProbe.AMBIENT_DISABLED,
+                "reflections alone: of its capture a ceiling would take the lit floor's light")
+
+
+func test_a_models_reflection_probe_is_built_optimized_and_freed_with_it() -> void:
+    _instance = ModelRenderingServer.instance_create(BACKEND, _probe_model(), ModelRenderingServer.INSTANCER_OPTIMIZED,
+            ModelRenderingServer.INSTANCE_KIND_DYNAMIC)
+    ModelRenderingServer.instance_build(_instance)
+    ModelRenderingServer.instance_build(_instance)
+    assert_engine_error_count(0)

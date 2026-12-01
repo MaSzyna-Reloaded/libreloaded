@@ -72,6 +72,19 @@ namespace godot {
                     double default_value = 1.0;
             };
 
+            /* A reflection probe of the model (the format's reflection_probe): the nodes from the
+             * scene's root down to its node, as a mesh's (MeshPart), its box about the node [m],
+             * whether it is an interior's (no sky), projected onto its box, captured once or always */
+            struct ProbeControl {
+                    StringName part;
+                    Vector<StringName> path_names;
+                    Vector<Transform3D> path_transforms;
+                    Vector3 size;
+                    bool interior = true;
+                    bool box_projection = true;
+                    bool update_always = false;
+            };
+
             struct ShapePart {
                     Ref<Shape3D> shape;
                     Vector<StringName> path_names;
@@ -171,6 +184,12 @@ namespace godot {
                      * both by the lights' order */
                     Vector<RID> glare_instances;
                     Vector<ObjectID> glare_nodes;
+                    /* Its reflection probes (_read_model()); built optimized, a RenderingServer probe and
+                     * an instance of it each; built as nodes, a ReflectionProbe under the probe's node */
+                    Vector<ProbeControl> probe_controls;
+                    Vector<RID> probes;
+                    Vector<RID> probe_instances;
+                    Vector<ObjectID> probe_nodes;
                     HashMap<StringName, bool> part_visible;
                     HashMap<StringName, Ref<Material>> part_materials;
                     HashMap<StringName, float> part_emission;
@@ -244,6 +263,9 @@ namespace godot {
                     const Dictionary &p_extras, const StringName &p_source, double p_default, const StringName &p_part,
                     InstanceData &p_instance);
             void _apply_emitters(const InstanceData &p_instance) const;
+            /* Its reflection probes captured once captured anew - its lights changed, what they show
+             * too */
+            static void _probes_capture(const InstanceData &p_instance);
             static Transform3D _get_part_pose(const InstanceData &p_instance, const StringName &p_part);
             static Transform3D _get_path_transform(
                     const InstanceData &p_instance, const Vector<StringName> &p_names,

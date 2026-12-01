@@ -12,6 +12,7 @@
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/physics_server3d.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
+#include <godot_cpp/classes/reflection_probe.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/classes/spot_light3d.hpp>
@@ -101,6 +102,21 @@ namespace godot {
         constexpr int64_t AXIS_COMPONENTS = 3;
         constexpr int64_t LIMITS_BOUNDS = 2;
         constexpr int64_t RANGE_VALUES = 2;
+        /* The keys of a reflection probe's extras (the format's reflection_probe) and its update's value
+         * of always */
+        const char *const REFLECTION_PROBE_KEY = "reflection_probe";
+        const char *const PROBE_SIZE_KEY = "size";
+        const char *const PROBE_INTERIOR_KEY = "interior";
+        const char *const PROBE_BOX_PROJECTION_KEY = "box_projection";
+        const char *const PROBE_UPDATE_KEY = "update";
+        const char *const PROBE_UPDATE_ALWAYS = "always";
+        constexpr int64_t SIZE_COMPONENTS = 3;
+        /* An interior's probes meet at its walls, each up to its box's side: no fading between them,
+         * which would darken the wall they meet at; Godot's 1 m for any other probe. An interior's
+         * probe gives reflections alone, no ambient light: of its capture a ceiling would take the
+         * lit floor's and the floor the dark ceiling's */
+        constexpr float INTERIOR_PROBE_BLEND_DISTANCE = 0.0F;
+        constexpr float PROBE_BLEND_DISTANCE = 1.0F;
         /* The keys of an emitter's extras (the format's smoke_source) */
         const char *const SMOKE_SOURCE_KEY = "smoke_source";
         const char *const SMOKE_RATE_KEY = "rate";
@@ -168,6 +184,7 @@ namespace godot {
         p_instance.shapes.clear();
         p_instance.part_controls.clear();
         p_instance.light_controls.clear();
+        p_instance.probe_controls.clear();
         p_instance.lens_controls.clear();
         p_instance.emitter_controls.clear();
         p_instance.lens_states.clear();
@@ -385,6 +402,24 @@ namespace godot {
                                                       Math::deg_to_rad(spot->get_param(Light3D::PARAM_SPOT_ANGLE))))
                                             : -1.0F,
                                     extras.get(LIGHT_GLARE_KEY, true)});
+                }
+            }
+            // a reflection probe (the format's reflection_probe), its box about the node
+            const Variant probe_data = extras.get(REFLECTION_PROBE_KEY, Variant());
+            if (probe_data.get_type() == Variant::DICTIONARY) {
+                const Dictionary probe = probe_data;
+                const Array size = probe.get(PROBE_SIZE_KEY, Array());
+                if (size.size() == SIZE_COMPONENTS) {
+                    p_instance.probe_controls.push_back(
+                            ProbeControl{
+                                    path,
+                                    names,
+                                    transforms,
+                                    Vector3(size[0], size[1], size[2]),
+                                    probe.get(PROBE_INTERIOR_KEY, true),
+                                    probe.get(PROBE_BOX_PROJECTION_KEY, true),
+                                    String(probe.get(PROBE_UPDATE_KEY, String())) == PROBE_UPDATE_ALWAYS,
+                            });
                 }
             }
             // an emitter of particles (the format's smoke_source), of its channel or always on
@@ -649,6 +684,13 @@ namespace godot {
                         p_instance.transform *
                                 _get_path_transform(p_instance, control.path_names, control.path_transforms));
             }
+            for (int index = 0; index < p_instance.probe_instances.size(); ++index) {
+                const ProbeControl &control = p_instance.probe_controls[index];
+                rs->instance_set_transform(
+                        p_instance.probe_instances[index],
+                        p_instance.transform *
+                                _get_path_transform(p_instance, control.path_names, control.path_transforms));
+            }
             return;
         }
         Node3D *root = _get_root(p_instance);
@@ -716,6 +758,15 @@ namespace godot {
                 rs->instance_set_visible(
                         glare, p_instance.visible && lit > 0.0F && _is_path_visible(p_instance, control.path_names));
                 rs->instance_geometry_set_shader_parameter(glare, GLARE_LEVEL_PARAMETER, lit);
+            }
+            // the reflection probes, shown with their parts
+            for (int index = 0; index < p_instance.probe_instances.size(); ++index) {
+                const RID probe = p_instance.probe_instances[index];
+                rs->instance_set_scenario(probe, p_instance.scenario);
+                rs->instance_set_layer_mask(probe, p_instance.layer_mask);
+                rs->instance_set_visible(
+                        probe, p_instance.visible &&
+                                       _is_path_visible(p_instance, p_instance.probe_controls[index].path_names));
             }
             return;
         }
@@ -795,7 +846,16 @@ namespace godot {
             }
         }
         p_instance.glare_instances.clear();
-        // a glare built as a node goes with the scene's root, freed here too
+        for (const RID &probe: p_instance.probe_instances) {
+            rs->free_rid(probe);
+        }
+        p_instance.probe_instances.clear();
+        for (const RID &probe: p_instance.probes) {
+            rs->free_rid(probe);
+        }
+        p_instance.probes.clear();
+        // a glare and a probe built as nodes go with the scene's root, freed here too
+        p_instance.probe_nodes.clear();
         p_instance.glare_nodes.clear();
         p_instance.drawn_materials.clear();
         PhysicsServer3D *ps = PhysicsServer3D::get_singleton();
@@ -1034,6 +1094,47 @@ namespace godot {
                 instance->glare_nodes.push_back(ObjectID(glare->get_instance_id()));
             }
         }
+        // its reflection probes, of the boxes the model gives them
+        for (const ProbeControl &control: instance->probe_controls) {
+            if (instance->instancer == ModelRenderingServer::INSTANCER_OPTIMIZED) {
+                RenderingServer *rs = RenderingServer::get_singleton();
+                const RID probe = rs->reflection_probe_create();
+                rs->reflection_probe_set_size(probe, control.size);
+                rs->reflection_probe_set_as_interior(probe, control.interior);
+                rs->reflection_probe_set_enable_box_projection(probe, control.box_projection);
+                rs->reflection_probe_set_blend_distance(
+                        probe, control.interior ? INTERIOR_PROBE_BLEND_DISTANCE : PROBE_BLEND_DISTANCE);
+                rs->reflection_probe_set_ambient_mode(
+                        probe, control.interior ? RenderingServer::REFLECTION_PROBE_AMBIENT_DISABLED
+                                                : RenderingServer::REFLECTION_PROBE_AMBIENT_ENVIRONMENT);
+                rs->reflection_probe_set_update_mode(
+                        probe, control.update_always ? RenderingServer::REFLECTION_PROBE_UPDATE_ALWAYS
+                                                     : RenderingServer::REFLECTION_PROBE_UPDATE_ONCE);
+                const RID probe_instance = rs->instance_create();
+                rs->instance_set_base(probe_instance, probe);
+                instance->probes.push_back(probe);
+                instance->probe_instances.push_back(probe_instance);
+                continue;
+            }
+            Node3D *root = _get_root(*instance);
+            Node3D *node = root != nullptr
+                                   ? Object::cast_to<Node3D>(root->get_node_or_null(NodePath(String(control.part))))
+                                   : nullptr;
+            if (node == nullptr) {
+                continue;
+            }
+            ReflectionProbe *probe = memnew(ReflectionProbe);
+            probe->set_size(control.size);
+            probe->set_as_interior(control.interior);
+            probe->set_enable_box_projection(control.box_projection);
+            probe->set_blend_distance(control.interior ? INTERIOR_PROBE_BLEND_DISTANCE : PROBE_BLEND_DISTANCE);
+            probe->set_ambient_mode(
+                    control.interior ? ReflectionProbe::AMBIENT_DISABLED : ReflectionProbe::AMBIENT_ENVIRONMENT);
+            probe->set_update_mode(
+                    control.update_always ? ReflectionProbe::UPDATE_ALWAYS : ReflectionProbe::UPDATE_ONCE);
+            node->add_child(probe, false, Node::INTERNAL_MODE_BACK);
+            instance->probe_nodes.push_back(ObjectID(probe->get_instance_id()));
+        }
         PhysicsServer3D *ps = PhysicsServer3D::get_singleton();
         for (const ShapePart &shape: instance->shapes) {
             const RID body = ps->body_create();
@@ -1184,11 +1285,30 @@ namespace godot {
         InstanceData *instance = instances.getptr(p_instance);
         ERR_FAIL_NULL(instance);
         instance->channels = p_channels.duplicate();
-        // a light or a lens of another level redrawn whole - its materials - else only moved
+        // a light or a lens of another level redrawn whole - its materials - and what the probes
+        // captured of them captured anew, else only moved
         if (_pose_channels(*instance)) {
             _apply(*instance);
+            _probes_capture(*instance);
         } else {
             _apply_poses(*instance);
+        }
+    }
+
+    /// A probe's mode set anew captures it again (the engine's probe changed)
+    void SceneModelRenderingBackend::_probes_capture(const InstanceData &p_instance) {
+        RenderingServer *rs = RenderingServer::get_singleton();
+        for (int index = 0; index < p_instance.probes.size(); ++index) {
+            if (!p_instance.probe_controls[index].update_always) {
+                rs->reflection_probe_set_update_mode(
+                        p_instance.probes[index], RenderingServer::REFLECTION_PROBE_UPDATE_ONCE);
+            }
+        }
+        for (const ObjectID &id: p_instance.probe_nodes) {
+            ReflectionProbe *probe = Object::cast_to<ReflectionProbe>(ObjectDB::get_instance(id));
+            if (probe != nullptr && probe->get_update_mode() == ReflectionProbe::UPDATE_ONCE) {
+                probe->set_update_mode(ReflectionProbe::UPDATE_ONCE);
+            }
         }
     }
 
