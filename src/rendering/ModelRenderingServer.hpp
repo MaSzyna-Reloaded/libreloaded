@@ -88,6 +88,13 @@ namespace godot {
                     double time = 0.0;
                     double default_value = 0.0;
                     double level = 0.0;
+                    /* The curve of its moves (the control's easing, Math::ease()): 1 at an even pace */
+                    double easing = 1.0;
+                    /* The move it makes now: from where it stood to the value it goes to, and how far
+                     * along it is, 0 to 1 */
+                    double from = 0.0;
+                    double to = 0.0;
+                    double progress = 1.0;
             };
             /* An instance's parts turned over a time, and the channels it was given last
              * (instance_set_channels()); moving while one of them is not at its channel's value */

@@ -111,7 +111,7 @@
 			<return type="Dictionary[]" />
 			<param index="0" name="instance" type="RID" />
 			<description>
-				The parts of the [param instance]'s model its data turns or shifts by a channel - the model format's [code]rotation_control[/code] and [code]translation_control[/code] - each [code]{part, source, time, default}[/code]. A vehicle's parts moved by their part's channel ([code]part.&lt;id&gt;.position[/code]) are made its parts by it ([method VehicleServer.interactive_part_create]), a step or a mirror no one operates among them. Empty of a backend of no such parts.
+				The parts of the [param instance]'s model its data turns or shifts by a channel - the model format's [code]rotation_control[/code] and [code]translation_control[/code] - each [code]{part, source, time, default, easing}[/code]. A vehicle's parts moved by their part's channel ([code]part.&lt;id&gt;.position[/code]) are made its parts by it ([method VehicleServer.interactive_part_create]), a step or a mirror no one operates among them. Empty of a backend of no such parts.
 			</description>
 		</method>
 		<method name="instance_get_part_transform" qualifiers="const">

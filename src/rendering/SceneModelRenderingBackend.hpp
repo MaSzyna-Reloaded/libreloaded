@@ -107,6 +107,8 @@ namespace godot {
                     double scale = 1.0;
                     double offset = 0.0;
                     double default_value = 0.0;
+                    /* The curve of its moves over its time (Math::ease()): 1 at an even pace */
+                    double easing = 1.0;
                     bool limited = false;
                     double limit_min = 0.0;
                     double limit_max = 0.0;

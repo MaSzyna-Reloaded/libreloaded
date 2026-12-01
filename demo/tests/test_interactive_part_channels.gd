@@ -96,3 +96,38 @@ func test_a_part_moves_to_its_channel_over_its_time_by_the_simulation() -> void:
     assert_almost_eq(_hatch_turn(), OPEN_TURN / 2.0, 0.05, "half open after half its time")
     await step(ticks(OPERATING_TIME))
     assert_almost_eq(_hatch_turn(), OPEN_TURN, 0.001, "open after its time")
+
+
+
+## A part of an easing (its control's, Math::ease()) moving by its curve: soft at the start of 2, a
+## quarter of the way at half its time; there at its time all the same
+func test_a_part_moves_by_its_easing_over_its_time() -> void:
+    var hatch:Node3D = _attached.find_child("Hatch", true, false) as Node3D
+    ModelRenderingServer.instance_free(_instance)
+    var root:Node3D = Node3D.new()
+    var eased:MeshInstance3D = MeshInstance3D.new()
+    eased.name = "Hatch"
+    eased.mesh = BoxMesh.new()
+    eased.set_meta(&"extras", {
+        "semantic_id": String(HATCH),
+        "rotation_control": {"source": String(CHANNEL), "axis": [0.0, 1.0, 0.0], "scale": OPEN_TURN,
+                "time": OPERATING_TIME, "easing": 2.0},
+        "interaction": {"caption": CAPTION, "states": 2},
+    })
+    root.add_child(eased)
+    eased.owner = root
+    var scene:PackedScene = PackedScene.new()
+    scene.pack(root)
+    root.free()
+    assert_eq(ResourceSaver.save(scene, MODEL), OK)
+    _instance = ModelRenderingServer.instance_create(BACKEND, ModelRenderingServer.model_load(BACKEND, MODEL),
+            ModelRenderingServer.INSTANCER_NODES, ModelRenderingServer.INSTANCE_KIND_DYNAMIC)
+    ModelRenderingServer.instance_attach_object_instance_id(_instance, _attached.get_instance_id())
+    ModelRenderingServer.instance_build(_instance)
+    await wait_process_frames(1)
+    ModelRenderingServer.instance_set_channels(_instance, {CHANNEL: 1.0})
+
+    await step(ticks(OPERATING_TIME / 2.0))
+    assert_almost_eq(_hatch_turn(), OPEN_TURN * 0.25, 0.05, "a quarter of the way at half its time")
+    await step(ticks(OPERATING_TIME))
+    assert_almost_eq(_hatch_turn(), OPEN_TURN, 0.001, "open after its time")
