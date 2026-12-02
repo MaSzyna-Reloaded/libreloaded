@@ -50,6 +50,34 @@ namespace godot {
         return OK;
     }
 
+    /* Taken into every export: Godot leaves out an extension of no preflight of its own */
+    Error GltfLightUnits::_export_preflight(const Ref<GLTFState> & /* p_state */, Node * /* p_root */) {
+        return OK;
+    }
+
+    /* The lights written back in the format's units, as _import_post_parse() read them: Godot writes a
+     * light's energy as its intensity and its range as it is */
+    Error GltfLightUnits::_export_preserialize(const Ref<GLTFState> &p_state) {
+        const ProjectSettings *settings = ProjectSettings::get_singleton();
+        const double energy_candela = MAX(
+                static_cast<double>(settings->get_setting(LIGHT_ENERGY_CANDELA_SETTING, DEFAULT_LIGHT_ENERGY_CANDELA)),
+                MIN_LIGHT_ENERGY_CANDELA);
+        const double default_range = settings->get_setting(LIGHT_DEFAULT_RANGE_SETTING, DEFAULT_LIGHT_RANGE);
+        const TypedArray<GLTFLight> lights = p_state->get_lights();
+        for (int index = 0; index < lights.size(); ++index) {
+            const Ref<GLTFLight> light = lights[index];
+            const String type = light->get_light_type();
+            if (type != POINT_LIGHT && type != SPOT_LIGHT) {
+                continue;
+            }
+            light->set_intensity(static_cast<float>(light->get_intensity() * energy_candela));
+            if (Math::is_equal_approx(static_cast<double>(light->get_range()), default_range)) {
+                light->set_range(static_cast<float>(Math::INF));
+            }
+        }
+        return OK;
+    }
+
     /* A light of its node's shape "area" made an area light (AreaLight3D) in place of its point: its
      * colour, its energy and its range as the point's, its rectangle of area_size, its energy kept
      * whatever its size; nothing of any other node, made as Godot makes it */

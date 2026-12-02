@@ -90,3 +90,27 @@ func test_a_light_of_the_shape_area_is_an_area_light_of_its_size() -> void:
     assert_true(area.area_normalize_energy, "its energy kept whatever its size")
     assert_true(root.find_child("Unranged", true, false) is SpotLight3D, "the others as Godot makes them")
     root.free()
+
+
+## A model read and written again keeps its lights as it gave them: a spot's candelas, no range of one
+## of none, its own range of one of its own
+func test_a_model_written_again_keeps_its_lights_candelas_and_ranges() -> void:
+    var document:GLTFDocument = GLTFDocument.new()
+    var state:GLTFState = GLTFState.new()
+    assert_eq(document.append_from_buffer(_model(), "", state), OK)
+    var root:Node = document.generate_scene(state)
+    # written by one document: the extensions an export takes are its document's (its preflight)
+    var writer:GLTFDocument = GLTFDocument.new()
+    var written:GLTFState = GLTFState.new()
+    assert_eq(writer.append_from_scene(root, written), OK)
+    root.free()
+    var glb:PackedByteArray = writer.generate_buffer(written)
+    var json:Dictionary = JSON.parse_string(glb.slice(20, 20 + glb.decode_u32(12)).get_string_from_utf8())
+
+    var lights:Array = json["extensions"]["KHR_lights_punctual"]["lights"]
+    var by_intensity:Array = lights.filter(func(light:Dictionary) -> bool: return light["type"] == "spot")
+    assert_eq(by_intensity.size(), 2, "both spots")
+    for light:Dictionary in by_intensity:
+        assert_almost_eq(float(light["intensity"]), CANDELA, 0.01, "its candelas")
+    assert_eq(by_intensity.filter(func(light:Dictionary) -> bool: return light.has("range")).size(), 1,
+            "a range of the one of its own alone")
