@@ -58,6 +58,11 @@ theme_override_constants/separation = 6
 layout_mode = 2
 text = "Date"
 
+[node name="Fields" type="HBoxContainer" parent="Date"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 16
+
 [node name="Weather" type="VBoxContainer" parent="."]
 layout_mode = 2
 mouse_filter = 2
@@ -320,12 +325,6 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Header" type="Label" parent="Calendar/TimeGroup"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.76, 0.72, 0.9)
-theme_override_font_sizes/font_size = 12
-text = "Time"
-
 [node name="Row" type="HBoxContainer" parent="Calendar/TimeGroup"]
 layout_mode = 2
 mouse_filter = 2
@@ -350,34 +349,34 @@ theme_override_font_sizes/font_size = 13
 text = "12:00"
 horizontal_alignment = 2
 
-[node name="DayGroup" type="VBoxContainer" parent="Date"]
+[node name="DayGroup" type="VBoxContainer" parent="Date/Fields"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Header" type="Label" parent="Date/DayGroup"]
+[node name="Header" type="Label" parent="Date/Fields/DayGroup"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.72, 0.76, 0.72, 0.9)
 theme_override_font_sizes/font_size = 12
 text = "Day"
 
-[node name="Row" type="HBoxContainer" parent="Date/DayGroup"]
+[node name="Row" type="HBoxContainer" parent="Date/Fields/DayGroup"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 8
 alignment = 1
 
-[node name="DaySlider" type="HSlider" parent="Date/DayGroup/Row"]
+[node name="DaySlider" type="HSlider" parent="Date/Fields/DayGroup/Row"]
 unique_name_in_owner = true
 focus_mode = 0
-custom_minimum_size = Vector2(110, 24)
+custom_minimum_size = Vector2(80, 24)
 layout_mode = 2
 size_flags_horizontal = 3
 min_value = 1.0
 max_value = 31.0
 value = 1.0
 
-[node name="DayValueLabel" type="Label" parent="Date/DayGroup/Row"]
+[node name="DayValueLabel" type="Label" parent="Date/Fields/DayGroup/Row"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(40, 0)
 layout_mode = 2
@@ -386,34 +385,34 @@ theme_override_font_sizes/font_size = 13
 text = "1"
 horizontal_alignment = 2
 
-[node name="MonthGroup" type="VBoxContainer" parent="Date"]
+[node name="MonthGroup" type="VBoxContainer" parent="Date/Fields"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Header" type="Label" parent="Date/MonthGroup"]
+[node name="Header" type="Label" parent="Date/Fields/MonthGroup"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.72, 0.76, 0.72, 0.9)
 theme_override_font_sizes/font_size = 12
 text = "Month"
 
-[node name="Row" type="HBoxContainer" parent="Date/MonthGroup"]
+[node name="Row" type="HBoxContainer" parent="Date/Fields/MonthGroup"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 8
 alignment = 1
 
-[node name="MonthSlider" type="HSlider" parent="Date/MonthGroup/Row"]
+[node name="MonthSlider" type="HSlider" parent="Date/Fields/MonthGroup/Row"]
 unique_name_in_owner = true
 focus_mode = 0
-custom_minimum_size = Vector2(90, 24)
+custom_minimum_size = Vector2(80, 24)
 layout_mode = 2
 size_flags_horizontal = 3
 min_value = 1.0
 max_value = 12.0
 value = 1.0
 
-[node name="MonthValueLabel" type="Label" parent="Date/MonthGroup/Row"]
+[node name="MonthValueLabel" type="Label" parent="Date/Fields/MonthGroup/Row"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(40, 0)
 layout_mode = 2
@@ -422,34 +421,34 @@ theme_override_font_sizes/font_size = 13
 text = "1"
 horizontal_alignment = 2
 
-[node name="YearGroup" type="VBoxContainer" parent="Date"]
+[node name="YearGroup" type="VBoxContainer" parent="Date/Fields"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Header" type="Label" parent="Date/YearGroup"]
+[node name="Header" type="Label" parent="Date/Fields/YearGroup"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.72, 0.76, 0.72, 0.9)
 theme_override_font_sizes/font_size = 12
 text = "Year"
 
-[node name="Row" type="HBoxContainer" parent="Date/YearGroup"]
+[node name="Row" type="HBoxContainer" parent="Date/Fields/YearGroup"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 8
 alignment = 1
 
-[node name="YearSlider" type="HSlider" parent="Date/YearGroup/Row"]
+[node name="YearSlider" type="HSlider" parent="Date/Fields/YearGroup/Row"]
 unique_name_in_owner = true
 focus_mode = 0
-custom_minimum_size = Vector2(120, 24)
+custom_minimum_size = Vector2(80, 24)
 layout_mode = 2
 size_flags_horizontal = 3
 min_value = 1900.0
 max_value = 2100.0
 value = 1900.0
 
-[node name="YearValueLabel" type="Label" parent="Date/YearGroup/Row"]
+[node name="YearValueLabel" type="Label" parent="Date/Fields/YearGroup/Row"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(40, 0)
 layout_mode = 2
