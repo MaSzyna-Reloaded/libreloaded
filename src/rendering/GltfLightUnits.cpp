@@ -23,6 +23,9 @@ namespace godot {
         ReloadedProjectSetting::add(
                 LIGHT_ENERGY_CANDELA_SETTING, DEFAULT_LIGHT_ENERGY_CANDELA, Variant::FLOAT, PROPERTY_HINT_RANGE,
                 "1,100000,1,or_greater");
+        ReloadedProjectSetting::add(
+                LIGHT_FALLOFF_CANDELA_SETTING, DEFAULT_LIGHT_FALLOFF_CANDELA, Variant::FLOAT, PROPERTY_HINT_RANGE,
+                "1,100000,1,or_greater");
         ReloadedProjectSetting::add(LIGHT_DEFAULT_RANGE_SETTING, DEFAULT_LIGHT_RANGE, Variant::FLOAT);
         ReloadedProjectSetting::add(
                 LIGHT_ATTENUATION_SETTING, DEFAULT_LIGHT_ATTENUATION, Variant::FLOAT, PROPERTY_HINT_RANGE, "0,4,0.01");
@@ -55,27 +58,36 @@ namespace godot {
         return OK;
     }
 
-    /* The lights written back in the format's units, as _import_post_parse() read them: Godot writes a
-     * light's energy as its intensity and its range as it is */
-    Error GltfLightUnits::_export_preserialize(const Ref<GLTFState> &p_state) {
-        const ProjectSettings *settings = ProjectSettings::get_singleton();
-        const double energy_candela = MAX(
-                static_cast<double>(settings->get_setting(LIGHT_ENERGY_CANDELA_SETTING, DEFAULT_LIGHT_ENERGY_CANDELA)),
-                MIN_LIGHT_ENERGY_CANDELA);
-        const double default_range = settings->get_setting(LIGHT_DEFAULT_RANGE_SETTING, DEFAULT_LIGHT_RANGE);
+    /* A light written back in the format's units, as _import_post_parse() and _import_node() read it:
+     * Godot writes a light's energy as its intensity and its range as it is */
+    void GltfLightUnits::_convert_scene_node(
+            const Ref<GLTFState> &p_state, const Ref<GLTFNode> &p_gltf_node, Node *p_scene_node) {
+        const Light3D *node = Object::cast_to<Light3D>(p_scene_node);
         const TypedArray<GLTFLight> lights = p_state->get_lights();
-        for (int index = 0; index < lights.size(); ++index) {
-            const Ref<GLTFLight> light = lights[index];
-            const String type = light->get_light_type();
-            if (type != POINT_LIGHT && type != SPOT_LIGHT) {
-                continue;
-            }
-            light->set_intensity(static_cast<float>(light->get_intensity() * energy_candela));
-            if (Math::is_equal_approx(static_cast<double>(light->get_range()), default_range)) {
-                light->set_range(static_cast<float>(Math::INF));
-            }
+        const int index = p_gltf_node->get_light();
+        if (node == nullptr || index < 0 || index >= lights.size()) {
+            return;
         }
-        return OK;
+        const Ref<GLTFLight> light = lights[index];
+        const String type = light->get_light_type();
+        if (type != POINT_LIGHT && type != SPOT_LIGHT) {
+            return;
+        }
+        const ProjectSettings *settings = ProjectSettings::get_singleton();
+        light->set_intensity(static_cast<float>(node->get_param(Light3D::PARAM_ENERGY) * _candela_of(*node)));
+        const double default_range = settings->get_setting(LIGHT_DEFAULT_RANGE_SETTING, DEFAULT_LIGHT_RANGE);
+        if (Math::is_equal_approx(static_cast<double>(light->get_range()), default_range)) {
+            light->set_range(static_cast<float>(Math::INF));
+        }
+    }
+
+    double GltfLightUnits::_candela_of(const Light3D &p_light) {
+        const ProjectSettings *settings = ProjectSettings::get_singleton();
+        const char *setting = p_light.get_param(Light3D::PARAM_ATTENUATION) > 0.0F ? LIGHT_FALLOFF_CANDELA_SETTING
+                                                                                   : LIGHT_ENERGY_CANDELA_SETTING;
+        const double fallback = p_light.get_param(Light3D::PARAM_ATTENUATION) > 0.0F ? DEFAULT_LIGHT_FALLOFF_CANDELA
+                                                                                     : DEFAULT_LIGHT_ENERGY_CANDELA;
+        return MAX(static_cast<double>(settings->get_setting(setting, fallback)), MIN_LIGHT_ENERGY_CANDELA);
     }
 
     /* A light of its node's shape "area" made an area light (AreaLight3D) in place of its point: its
@@ -128,6 +140,13 @@ namespace godot {
                 falloff.get(
                         LIGHT_ATTENUATION_KEY, ProjectSettings::get_singleton()->get_setting(
                                                        LIGHT_ATTENUATION_SETTING, DEFAULT_LIGHT_ATTENUATION)));
+        // read of the vehicles' candelas (_import_post_parse()); one falling off with the distance of its own
+        const double energy_candela =
+                MAX(static_cast<double>(ProjectSettings::get_singleton()->get_setting(
+                            LIGHT_ENERGY_CANDELA_SETTING, DEFAULT_LIGHT_ENERGY_CANDELA)),
+                    MIN_LIGHT_ENERGY_CANDELA);
+        light->set_param(
+                Light3D::PARAM_ENERGY, light->get_param(Light3D::PARAM_ENERGY) * energy_candela / _candela_of(*light));
         if (falloff.has(LIGHT_ANGLE_ATTENUATION_KEY)) {
             light->set_param(Light3D::PARAM_SPOT_ATTENUATION, falloff[LIGHT_ANGLE_ATTENUATION_KEY]);
         }
