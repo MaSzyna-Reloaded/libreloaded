@@ -1,3 +1,4 @@
+#include "rendering/GltfAudioEmitters.hpp"
 #include "rendering/SceneModelRenderingBackend.hpp"
 #include "rendering/SmokeServer.hpp"
 #include "scenery/SceneryStreamingServer.hpp"
@@ -6,8 +7,10 @@
 #include "utils/ReloadedProjectSetting.hpp"
 
 #include <godot_cpp/classes/base_material3d.hpp>
+#include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/collision_object3d.hpp>
 #include <godot_cpp/classes/collision_shape3d.hpp>
+#include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/geometry3d.hpp>
 #include <godot_cpp/classes/geometry_instance3d.hpp>
 #include <godot_cpp/classes/light3d.hpp>
@@ -17,8 +20,11 @@
 #include <godot_cpp/classes/reflection_probe.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
+#include <godot_cpp/classes/scene_tree.hpp>
 #include <godot_cpp/classes/spot_light3d.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
+#include <godot_cpp/classes/viewport.hpp>
+#include <godot_cpp/classes/window.hpp>
 #include <godot_cpp/core/math.hpp>
 #include <godot_cpp/variant/callable_method_pointer.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -159,6 +165,9 @@ namespace godot {
         constexpr float PROBE_BLEND_DISTANCE = 1.0F;
         /* The keys of an emitter's extras (the format's smoke_source) */
         const char *const SMOKE_SOURCE_KEY = "smoke_source";
+        /* A sound's control by a channel (the model format's sound_control) and how it plays it */
+        const char *const SOUND_CONTROL_KEY = "sound_control";
+        const char *const SOUND_PLAY_KEY = "play";
         const char *const SMOKE_RATE_KEY = "rate";
         const char *const SMOKE_MAX_PARTICLES_KEY = "max_particles";
         const char *const SMOKE_LIFETIME_KEY = "lifetime";
@@ -227,6 +236,7 @@ namespace godot {
         p_instance.probe_controls.clear();
         p_instance.lens_controls.clear();
         p_instance.emitter_controls.clear();
+        p_instance.sound_controls.clear();
         p_instance.lens_states.clear();
         p_instance.part_local_transforms.clear();
         p_instance.part_model_transforms.clear();
@@ -290,6 +300,16 @@ namespace godot {
                 if (lens.state != LIGHT_STATE_ANY) {
                     p_instance.lens_states[lens.part] = lens.state;
                 }
+            }
+        }
+        // each lens of its group, as its layer names it
+        HashMap<StringName, StringName> groups;
+        for (const LensControl &lens: p_instance.lens_controls) {
+            groups[lens.part] = lens.source;
+        }
+        for (LensControl &lens: lenses) {
+            if (const StringName *group = groups.getptr(lens.part); group != nullptr) {
+                lens.group = *group;
             }
         }
         p_instance.lens_controls = lenses;
@@ -479,6 +499,23 @@ namespace godot {
                             });
                 }
             }
+            // a node's sounds (its KHR_audio_emitter, GltfAudioEmitters), of its channel (the format's
+            // sound_control); of none never played by the model, its player's own to play
+            const Variant sound_data = extras.get(SOUND_CONTROL_KEY, Variant());
+            if (sound_data.get_type() == Variant::DICTIONARY || p_node->has_meta(GltfAudioEmitters::SOUNDS_META)) {
+                const Dictionary sound =
+                        sound_data.get_type() == Variant::DICTIONARY ? Dictionary(sound_data) : Dictionary();
+                SoundControl control{
+                        path,
+                        String(sound.get(CONTROL_SOURCE_KEY, String())),
+                        sound.get(CONTROL_DEFAULT_KEY, 1.0),
+                        sound.is_empty() ? String() : String(sound.get(SOUND_PLAY_KEY, String(PLAY_NONZERO))),
+                };
+                control.sounds = p_node->get_meta(GltfAudioEmitters::SOUNDS_META, Array());
+                control.path_names = names;
+                control.path_transforms = transforms;
+                p_instance.sound_controls.push_back(control);
+            }
             // an emitter of particles (the format's smoke_source), of its channel or always on
             const Variant smoke_data = extras.get(SMOKE_SOURCE_KEY, Variant());
             if (smoke_data.get_type() == Variant::DICTIONARY) {
@@ -630,6 +667,22 @@ namespace godot {
         }
         p_instance.light_levels = light_levels;
         p_instance.lens_levels = lens_levels;
+        // each group's level: the most lit of its lights and lenses
+        p_instance.group_levels.clear();
+        const auto group_level_set = [&p_instance](const StringName &p_group, float p_level) {
+            if (p_group.is_empty()) {
+                return;
+            }
+            const StringName channel = String(LIGHT_CHANNEL_PREFIX) + String(p_group);
+            const float *was = p_instance.group_levels.getptr(channel);
+            p_instance.group_levels[channel] = was != nullptr ? MAX(*was, p_level) : p_level;
+        };
+        for (const LightControl &control: p_instance.light_controls) {
+            group_level_set(control.group, light_levels[control.part]);
+        }
+        for (const LensControl &control: p_instance.lens_controls) {
+            group_level_set(control.group, lens_levels[control.part]);
+        }
         p_instance.channel_poses.clear();
         for (const PartControl &control: p_instance.part_controls) {
             // where it stands on its way to its channel's value (ModelRenderingServer), else the value
@@ -646,6 +699,21 @@ namespace godot {
                             : Transform3D(Basis(control.axis, static_cast<real_t>(Math::fmod(amount, Math::TAU))));
         }
         return lit_changed;
+    }
+
+    /// A channel's value a sound or an emitter plays of: a light group's (LIGHT_CHANNEL_PREFIX) as the
+    /// backend lights it, its one author, the rest as the instance's owner sets them; the default of
+    /// none or of a channel not set
+    double SceneModelRenderingBackend::_get_channel(
+            const InstanceData &p_instance, const StringName &p_channel, double p_default) {
+        if (p_channel.is_empty()) {
+            return p_default;
+        }
+        const float *group_level = p_instance.group_levels.getptr(p_channel);
+        if (group_level != nullptr) {
+            return static_cast<double>(*group_level);
+        }
+        return static_cast<double>(p_instance.channels.get(p_channel, p_default));
     }
 
     /// A part's pose on top of its own transform: its channel's, the one writer of a part its data
@@ -747,6 +815,22 @@ namespace godot {
         return lit;
     }
 
+    Node3D *SceneModelRenderingBackend::_sound_holder() {
+        Node3D *holder = Object::cast_to<Node3D>(ObjectDB::get_instance(sound_holder));
+        if (holder != nullptr) {
+            return holder;
+        }
+        SceneTree *tree = Object::cast_to<SceneTree>(Engine::get_singleton()->get_main_loop());
+        if (tree == nullptr || tree->get_root() == nullptr) {
+            return nullptr;
+        }
+        holder = memnew(Node3D);
+        holder->set_name("ModelSounds");
+        tree->get_root()->add_child(holder);
+        sound_holder = ObjectID(holder->get_instance_id());
+        return holder;
+    }
+
     Node3D *SceneModelRenderingBackend::_get_root(const InstanceData &p_instance) const {
         return Object::cast_to<Node3D>(ObjectDB::get_instance(p_instance.root_id));
     }
@@ -766,19 +850,66 @@ namespace godot {
                     emitter, p_instance.transform *
                                      _get_path_transform(p_instance, control.path_names, control.path_transforms));
             smoke->smoke_set_visible(emitter, p_instance.visible && _is_path_visible(p_instance, control.path_names));
-            const double level =
-                    control.channel.is_empty()
-                            ? control.default_value
-                            : static_cast<double>(p_instance.channels.get(control.channel, control.default_value));
+            const double level = _get_channel(p_instance, control.channel, control.default_value);
             smoke->smoke_set_intensity(emitter, static_cast<float>(CLAMP(level, 0.0, 1.0)));
         }
     }
+
+    /* The sounds played of their channels as their sound_control.play says (PLAY_ALWAYS...): one of a
+     * state of its channel (always, never, nonzero, zero) is on in it - a looped one played while it
+     * is, a one-shot started as it comes to be - as loud as the value of "nonzero", fully of the rest;
+     * "rising" and "falling" started as the value rises of 0, as loud as it is then, and as it falls to
+     * 0, as loud as it was. A hidden instance's are silent. The value a channel plays of is its owner's
+     * to tell: gnd-sfx's players only play (GltfAudioEmitters), of every instancer */
+    void SceneModelRenderingBackend::_apply_sounds(InstanceData &p_instance) const {
+        for (const SoundControl &control: p_instance.sound_controls) {
+            if (control.play.is_empty()) {
+                continue;
+            }
+            const double level = _get_channel(p_instance, control.channel, control.default_value);
+            const SoundState *was = p_instance.sound_states.getptr(control.part);
+            const bool zero = Math::is_zero_approx(level);
+            const bool on =
+                    p_instance.visible && (control.play == PLAY_ALWAYS || (control.play == PLAY_NONZERO && !zero) ||
+                                           (control.play == PLAY_ZERO && zero));
+            const bool rose = was != nullptr && Math::is_zero_approx(was->level) && !zero;
+            const bool fell = was != nullptr && !Math::is_zero_approx(was->level) && zero;
+            const bool edge = control.play == PLAY_RISING ? rose : control.play == PLAY_FALLING && fell;
+            double gain = control.play == PLAY_NONZERO || control.play == PLAY_RISING ? level : 1.0;
+            if (control.play == PLAY_FALLING && was != nullptr) {
+                gain = was->level;
+            }
+            const bool came_on = on && (was == nullptr || !was->on);
+            for (const SoundPlayer &sound: control.players) {
+                Node3D *player = Object::cast_to<Node3D>(ObjectDB::get_instance(sound.player));
+                if (player == nullptr) {
+                    continue;
+                }
+                const bool playing = player->call("is_playing", GltfAudioEmitters::SOUND_EVENT);
+                // started anew: a one-shot as its state comes on, or at its channel's rise or fall
+                const bool start = p_instance.visible && (edge || (!sound.looped && came_on));
+                const bool stop = !p_instance.visible || control.play == PLAY_NEVER || (sound.looped && !on && !edge);
+                if (start || on) {
+                    player->call("set_parameter", GltfAudioEmitters::LEVEL_PARAMETER, gain);
+                }
+                if (playing && (start || stop)) {
+                    player->call("stop", GltfAudioEmitters::SOUND_EVENT);
+                }
+                if (start || (sound.looped && on && !playing)) {
+                    player->call("play", GltfAudioEmitters::SOUND_EVENT);
+                }
+            }
+            p_instance.sound_states[control.part] = SoundState{level, on};
+        }
+    }
+
 
     void SceneModelRenderingBackend::_apply_poses(InstanceData &p_instance) const {
         if (!p_instance.built) {
             return;
         }
         _apply_emitters(p_instance);
+        _apply_sounds(p_instance);
         PhysicsServer3D *ps = PhysicsServer3D::get_singleton();
         for (int index = 0; index < p_instance.bodies.size(); ++index) {
             const ShapePart &shape = p_instance.shapes[index];
@@ -810,6 +941,17 @@ namespace godot {
                         p_instance.probe_instances[index],
                         p_instance.transform *
                                 _get_path_transform(p_instance, control.path_names, control.path_transforms));
+            }
+            // its sounds' players under the holder, where their nodes stand
+            for (const SoundControl &control: p_instance.sound_controls) {
+                const Transform3D placed = p_instance.transform *
+                                           _get_path_transform(p_instance, control.path_names, control.path_transforms);
+                for (const SoundPlayer &sound: control.players) {
+                    Node3D *player = Object::cast_to<Node3D>(ObjectDB::get_instance(sound.player));
+                    if (player != nullptr) {
+                        player->set_transform(placed);
+                    }
+                }
             }
             return;
         }
@@ -967,6 +1109,17 @@ namespace godot {
     /// What the instance draws freed; what is set on it stays
     void SceneModelRenderingBackend::_clear(InstanceData &p_instance) {
         RenderingServer *rs = RenderingServer::get_singleton();
+        // its sounds' players: under its nodes they go with its root below, under the holder freed here
+        const Node3D *holder = Object::cast_to<Node3D>(ObjectDB::get_instance(sound_holder));
+        for (SoundControl &control: p_instance.sound_controls) {
+            for (const SoundPlayer &sound: control.players) {
+                Node *player = Object::cast_to<Node>(ObjectDB::get_instance(sound.player));
+                if (player != nullptr && holder != nullptr && player->get_parent() == holder) {
+                    player->queue_free();
+                }
+            }
+            control.players.clear();
+        }
         for (const RID &render_instance: p_instance.render_instances) {
             rs->free_rid(render_instance);
         }
@@ -1183,6 +1336,37 @@ namespace godot {
             }
             attached->add_child(root);
             instance->root_id = root->get_instance_id();
+        }
+        // its sounds' players of gnd-sfx, made of their nodes' sounds (GltfAudioEmitters) - a scene keeps none:
+        // under their nodes, else - an instance of no nodes - under the backend's holder, where their nodes
+        // stand (_apply_poses()); each cut beyond gnd-sfx's hard cut distance by gnd-sfx itself
+        {
+            Node3D *root = _get_root(*instance);
+            for (SoundControl &control: instance->sound_controls) {
+                Node *node = root != nullptr ? root->get_node_or_null(NodePath(String(control.part))) : nullptr;
+                Node *parent = node;
+                if (parent == nullptr && root == nullptr) {
+                    parent = _sound_holder();
+                }
+                for (const Variant &item: parent != nullptr ? control.sounds : Array()) {
+                    const Dictionary sound = item;
+                    Node3D *player = GltfAudioEmitters::player_make(
+                            sound.get(GltfAudioEmitters::SOUND_STREAM, Variant()),
+                            sound.get(GltfAudioEmitters::SOUND_SOURCE, Dictionary()),
+                            sound.get(GltfAudioEmitters::SOUND_EMITTER, Dictionary()));
+                    if (player == nullptr) {
+                        continue;
+                    }
+                    player->set_name(GltfAudioEmitters::SOUND_NODE_NAME);
+                    parent->add_child(player, true, Node::INTERNAL_MODE_BACK);
+                    control.players.push_back(
+                            SoundPlayer{
+                                    ObjectID(player->get_instance_id()),
+                                    Dictionary(sound.get(GltfAudioEmitters::SOUND_SOURCE, Dictionary()))
+                                            .get(GltfAudioEmitters::SOURCE_LOOP_KEY, false),
+                            });
+                }
+            }
         }
         // a glare a lamp, drawn while it is lit (_apply()); none without its material
         if (glare_material.is_valid()) {
@@ -1514,6 +1698,17 @@ namespace godot {
         const InstanceData *instance = instances.getptr(p_instance);
         ERR_FAIL_NULL_V(instance, {});
         return instance->interactive_parts.duplicate(true);
+    }
+
+    /// Its light groups' levels (_pose_channels()), by their channels
+    Dictionary SceneModelRenderingBackend::instance_get_own_channels(const RID &p_instance) const {
+        const InstanceData *instance = instances.getptr(p_instance);
+        ERR_FAIL_NULL_V(instance, {});
+        Dictionary channels;
+        for (const KeyValue<StringName, float> &level: instance->group_levels) {
+            channels[String(level.key)] = level.value;
+        }
+        return channels;
     }
 
     /// Kept for its part's rebuilds (_read_node()); of a model built, its part turned so at once

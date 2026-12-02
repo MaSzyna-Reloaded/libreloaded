@@ -205,6 +205,9 @@ namespace godot {
             /// operation, target}}: its channel `source`, of `states` levels, and what operating it does
             /// to which part - names its vehicle defines (VehicleServer.interactive_part_operate())
             Dictionary instance_get_interactive_parts(const RID &p_instance) const;
+            /// The channels the instance tells of itself, its backend their one author, {channel: value}:
+            /// a light group's light.<light_id>, 1 while it is lit, 0 while it is not - set by none else
+            Dictionary instance_get_own_channels(const RID &p_instance) const;
             /// The parts of the instance's model its data turns or shifts by a channel (the model
             /// format's rotation_control and translation_control), each {part, source, time, default}
             TypedArray<Dictionary> instance_get_part_controls(const RID &p_instance) const;

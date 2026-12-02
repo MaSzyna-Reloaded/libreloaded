@@ -30,6 +30,18 @@ namespace godot {
         public:
             /// The name it is registered with in ModelRenderingServer (ModelData.rendering_backend)
             static constexpr const char *NAME = "scene";
+            /// When a sound plays of its channel (the model format's sound_control.play): always, never,
+            /// while its value is not 0 (as loud as it), while it is 0, once as it rises of 0 (as loud as
+            /// it is then), once as it falls to 0 (as loud as it was) - "nonzero" of none given
+            static constexpr const char *PLAY_ALWAYS = "always";
+            static constexpr const char *PLAY_NEVER = "never";
+            static constexpr const char *PLAY_NONZERO = "nonzero";
+            static constexpr const char *PLAY_ZERO = "zero";
+            static constexpr const char *PLAY_RISING = "rising";
+            static constexpr const char *PLAY_FALLING = "falling";
+            /// A light group's channel, of its light_id after this: 1 while it is lit, 0 while it is not, as
+            /// the backend lights it - of its channel or of the light of the surroundings; a sound plays of it
+            static constexpr const char *LIGHT_CHANNEL_PREFIX = "light.";
             /// A static instance's lights - a scenery's lamp, an asset's - as bright as their energy times
             /// this, a street lamp of 1300 cd lighting the platform 10 m below, and lighting the volumetric
             /// fog by this much, as libmaszyna's scenery lamps; a dynamic one's - a vehicle's - as its
@@ -70,6 +82,31 @@ namespace godot {
             /* One collision shape of a model: the nodes from the scene's root down to its shape's node,
              * as a mesh's (MeshPart), so that it is posed as the meshes of its part are; the physics
              * layer of its body's role (ModelRenderingServer.BODY_LAYER_SETTING, .INTERIOR_...) */
+            /* A sound played by a channel (the model format's sound_control on the node of its
+             * KHR_audio_emitter, GltfAudioEmitters): the node, its channel, its value before it is set,
+             * when it plays (PLAY_ALWAYS...; empty of a sound of no channel), its players of gnd-sfx as
+             * they are made (_build()), each whether its source loops */
+            struct SoundPlayer {
+                    ObjectID player;
+                    bool looped = false;
+            };
+            struct SoundControl {
+                    StringName part;
+                    StringName channel;
+                    double default_value = 1.0;
+                    String play;
+                    Vector<SoundPlayer> players;
+                    /* Its node's sounds as GltfAudioEmitters read them (SOUNDS_META), and the nodes from the
+                     * scene's root down to it, its players placed of them where the instance has no nodes */
+                    Array sounds;
+                    Vector<StringName> path_names;
+                    Vector<Transform3D> path_transforms;
+            };
+            /* A sound's channel's value as it was last played of, and whether it was on of it */
+            struct SoundState {
+                    double level = 0.0;
+                    bool on = false;
+            };
             /* An emitter of the model (the format's smoke_source): the nodes from the scene's root down
              * to its node, as a mesh's (MeshPart), the particles it gives, the material it is drawn
              * with - by its id, a library's (SmokeServer.smoke_material_set_sprite()) - and the
@@ -164,6 +201,8 @@ namespace godot {
                     LightState state = LIGHT_STATE_ANY;
                     double threshold = 0.0;
                     bool of_ambient_light = false;
+                    /* Its group (its light_id) */
+                    StringName group;
             };
 
             struct InstanceData {
@@ -199,9 +238,17 @@ namespace godot {
                     Vector<LensControl> lens_controls;
                     /* Its emitters (_read_model()), a SmokeServer emitter each once built, by their order */
                     Vector<EmitterControl> emitter_controls;
+                    /* Its sounds the channels play (_read_model()), drawn as nodes */
+                    Vector<SoundControl> sound_controls;
+                    /* Each sound's state as it was last played of (_apply_sounds()), by its node: its
+                     * channel's changes told of it */
+                    HashMap<StringName, SoundState> sound_states;
                     Vector<RID> emitters;
                     HashMap<StringName, float> light_levels;
                     HashMap<StringName, float> lens_levels;
+                    /* Each light group's level, its channel LIGHT_CHANNEL_PREFIX + its light_id: the most
+                     * lit of its lights and lenses (_pose_channels()), the backend its one author */
+                    HashMap<StringName, float> group_levels;
                     /* The lenses of a state of their light by their parts (_read_model()), drawn only
                      * in that state (_is_part_visible()) */
                     HashMap<StringName, LightState> lens_states;
@@ -285,6 +332,7 @@ namespace godot {
                     InstanceData &p_instance);
             static bool _pose_channels(InstanceData &p_instance);
             void _on_light_level_changed(double p_light_level);
+            /* The players of a sound's node (GltfAudioEmitters.SOUND_NODE_NAME and those numbered after) */
             /* A part's control of a rotation_control's or a translation_control's extras (the model
              * format's), none of no source or axis - a pure reading of the extras, of no state */
             static bool _part_control_read(const Dictionary &p_control, PartControl &p_part_control);
@@ -294,14 +342,20 @@ namespace godot {
                     const Dictionary &p_extras, const StringName &p_source, double p_default, const StringName &p_part,
                     InstanceData &p_instance);
             void _apply_emitters(const InstanceData &p_instance) const;
+            void _apply_sounds(InstanceData &p_instance) const;
             /* Its reflection probes captured once captured anew - its lights changed, what they show
              * too */
             static void _probes_capture(const InstanceData &p_instance);
             static Transform3D _get_part_pose(const InstanceData &p_instance, const StringName &p_part);
+            static double _get_channel(const InstanceData &p_instance, const StringName &p_channel, double p_default);
             static Transform3D _get_path_transform(
                     const InstanceData &p_instance, const Vector<StringName> &p_names,
                     const Vector<Transform3D> &p_transforms);
             Node3D *_get_root(const InstanceData &p_instance) const;
+            /* Where the players of an instance of no nodes stand in the tree: one node of the backend's
+             * under the scene tree's root, made the first time */
+            Node3D *_sound_holder();
+            ObjectID sound_holder;
             static bool _is_path_visible(const InstanceData &p_instance, const Vector<StringName> &p_names);
             /* What is drawn over the mesh: the instance's overlay, else its part's of the part it is of */
             Ref<Material> _get_mesh_overlay(const InstanceData &p_instance, const MeshPart &p_mesh) const;
@@ -385,6 +439,7 @@ namespace godot {
             TypedArray<Dictionary> instance_get_part_controls(const RID &p_instance) const override;
             void instance_set_part_levels(const RID &p_instance, const Dictionary &p_levels) override;
             Dictionary instance_get_interactive_parts(const RID &p_instance) const override;
+            Dictionary instance_get_own_channels(const RID &p_instance) const override;
             void instance_set_part_rotation_control(
                     const RID &p_instance, const StringName &p_part, const Dictionary &p_control) override;
     };
