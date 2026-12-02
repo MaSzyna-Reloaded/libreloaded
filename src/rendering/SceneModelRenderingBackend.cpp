@@ -2,6 +2,7 @@
 #include "rendering/SmokeServer.hpp"
 #include "scenery/SceneryStreamingServer.hpp"
 #include "signalling/SignallingServer.hpp"
+#include "simulation/SimulationServer.hpp"
 
 #include <godot_cpp/classes/base_material3d.hpp>
 #include <godot_cpp/classes/collision_object3d.hpp>
@@ -30,6 +31,27 @@ namespace godot {
         stream_owner = streaming->owner_create(
                 "scene models", Callable(), callable_mp(this, &SceneModelRenderingBackend::_stream_build),
                 callable_mp(this, &SceneModelRenderingBackend::_stream_clear));
+        // its lenses of no channel follow the light of the surroundings
+        SimulationServer *simulation = SimulationServer::get_instance();
+        ERR_FAIL_NULL(simulation);
+        simulation->connect(
+                SimulationServer::light_level_changed_signal,
+                callable_mp(this, &SceneModelRenderingBackend::_on_light_level_changed));
+    }
+
+    /// The light of the surroundings changed: each instance of a lens of no channel lit or put out
+    /// anew, as a channel's value would
+    void SceneModelRenderingBackend::_on_light_level_changed(double /*p_light_level*/) {
+        for (KeyValue<RID, InstanceData> &item: instances) {
+            bool of_ambient_light = false;
+            for (const LensControl &control: item.value.lens_controls) {
+                of_ambient_light = of_ambient_light || control.of_ambient_light;
+            }
+            if (of_ambient_light && _pose_channels(item.value)) {
+                _apply(item.value);
+                _probes_capture(item.value);
+            }
+        }
     }
 
     SceneModelRenderingBackend::~SceneModelRenderingBackend() {
@@ -94,6 +116,10 @@ namespace godot {
         const char *const LIGHT_STATE_KEY = "light_state";
         const char *const LIGHT_STATE_LIT = "on";
         const char *const LIGHT_STATE_UNLIT = "off";
+        /* The key of a lens's extras of the light of the surroundings below which a lens of no channel
+         * is lit, and the model format's value of none */
+        const char *const LIGHT_THRESHOLD_KEY = "light_threshold";
+        constexpr double DEFAULT_LIGHT_THRESHOLD = 0.325;
         /* The glare shader's instance uniforms: its lamp's colour, the cosine of its spot's edge and
          * its level (light_glare.gdshader) */
         const char *const GLARE_COLOR_PARAMETER = "light_color";
@@ -223,6 +249,7 @@ namespace godot {
                 }
                 continue;
             }
+            bool of_light = false;
             for (const LightControl &light: p_instance.light_controls) {
                 const Node *light_node = root->get_node_or_null(NodePath(String(light.part)));
                 if (light_node == nullptr) {
@@ -239,6 +266,14 @@ namespace godot {
                     if (lens.state != LIGHT_STATE_ANY) {
                         p_instance.lens_states[lens.part] = lens.state;
                     }
+                    of_light = true;
+                }
+            }
+            // a lens of no channel lit by the light of the surroundings, below its threshold
+            if (!of_light) {
+                lenses.push_back(LensControl{lens.part, StringName(), 0.0, lens.state, lens.threshold, true});
+                if (lens.state != LIGHT_STATE_ANY) {
+                    p_instance.lens_states[lens.part] = lens.state;
                 }
             }
         }
@@ -442,7 +477,14 @@ namespace godot {
                 } else if (state == LIGHT_STATE_UNLIT) {
                     lens_state = LIGHT_STATE_OFF;
                 }
-                p_instance.lens_controls.push_back(LensControl{path, light_id, 0.0, lens_state});
+                p_instance.lens_controls.push_back(
+                        LensControl{
+                                path,
+                                light_id,
+                                0.0,
+                                lens_state,
+                                extras.get(LIGHT_THRESHOLD_KEY, DEFAULT_LIGHT_THRESHOLD),
+                        });
             }
         }
         const MeshInstance3D *mesh_instance = Object::cast_to<MeshInstance3D>(p_node);
@@ -495,9 +537,14 @@ namespace godot {
                     MAX(0.0, static_cast<double>(p_instance.channels.get(control.source, control.default_value))));
         }
         HashMap<StringName, float> lens_levels;
+        const double ambient_light = SimulationServer::get_instance()->get_light_level();
         for (const LensControl &control: p_instance.lens_controls) {
-            lens_levels[control.part] = static_cast<float>(
+            float level = static_cast<float>(
                     MAX(0.0, static_cast<double>(p_instance.channels.get(control.source, control.default_value))));
+            if (control.of_ambient_light) {
+                level = ambient_light < control.threshold ? 1.0F : 0.0F;
+            }
+            lens_levels[control.part] = level;
         }
         bool lit_changed = light_levels.size() != p_instance.light_levels.size() ||
                            lens_levels.size() != p_instance.lens_levels.size();

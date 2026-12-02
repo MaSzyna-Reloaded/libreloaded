@@ -135,11 +135,15 @@ namespace godot {
             /* Which state of its light a lens's mesh is (the model format's light_state): drawn always,
              * dimmed by the light's level, or only while it is lit, or only while it is not */
             enum LightState { LIGHT_STATE_ANY, LIGHT_STATE_ON, LIGHT_STATE_OFF };
+            /* A lens dimmed by a channel - its own light_control's, or its light's - or, of none, lit while
+             * the light of the surroundings is below its threshold (the model format's light_threshold) */
             struct LensControl {
                     StringName part;
                     StringName source;
                     double default_value = 0.0;
                     LightState state = LIGHT_STATE_ANY;
+                    double threshold = 0.0;
+                    bool of_ambient_light = false;
             };
 
             struct InstanceData {
@@ -256,6 +260,7 @@ namespace godot {
                     const Node *p_node, const Vector<StringName> &p_names, const Vector<Transform3D> &p_transforms,
                     InstanceData &p_instance);
             static bool _pose_channels(InstanceData &p_instance);
+            void _on_light_level_changed(double p_light_level);
             /* A part's control of a rotation_control's or a translation_control's extras (the model
              * format's), none of no source or axis - a pure reading of the extras, of no state */
             static bool _part_control_read(const Dictionary &p_control, PartControl &p_part_control);

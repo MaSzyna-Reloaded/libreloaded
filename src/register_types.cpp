@@ -488,7 +488,8 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         // before the plugins' servers, which register their model renderers with it
         model_rendering_server_singleton = memnew(ModelRenderingServer);
         Engine::get_singleton()->register_singleton("ModelRenderingServer", model_rendering_server_singleton); // 13a
-        // after SceneryStreamingServer, which streams its placements
+        // after SceneryStreamingServer, which streams its placements, and SimulationServer, whose light
+        // of the surroundings lights its lenses of no channel
         scene_model_rendering_backend = memnew(SceneModelRenderingBackend);
         model_rendering_server_singleton->backend_register(
                 SceneModelRenderingBackend::NAME, scene_model_rendering_backend->get_instance_id()); // 13b

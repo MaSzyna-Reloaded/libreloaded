@@ -795,3 +795,35 @@ func test_a_models_reflection_probe_is_built_optimized_and_freed_with_it() -> vo
     ModelRenderingServer.instance_build(_instance)
     ModelRenderingServer.instance_build(_instance)
     assert_engine_error_count(0)
+
+
+## A model of lenses of no light and no channel, saved where the backend loads it of
+const AMBIENT_LENS_MODEL:String = "user://scene_model_ambient_lenses.scn"
+
+
+## A lens of no light and no channel of its own (a board's backlight) lit while the light of the
+## surroundings is below its threshold (the model format's light_threshold) and put out above it
+func test_a_lens_of_no_channel_is_lit_below_its_light_threshold() -> void:
+    var root:Node3D = Node3D.new()
+    # the light of the surroundings is 0-1: a threshold above it always lit, one below never
+    for lens:Array in [["Dark", 2.0], ["Bright", -1.0]]:
+        var mesh:MeshInstance3D = MeshInstance3D.new()
+        mesh.name = lens[0]
+        mesh.mesh = BoxMesh.new()
+        mesh.set_meta(&"extras", {"light_id": "backlight", "light_state": "on", "light_threshold": lens[1]})
+        root.add_child(mesh)
+        mesh.owner = root
+    var scene:PackedScene = PackedScene.new()
+    scene.pack(root)
+    root.free()
+    assert_eq(ResourceSaver.save(scene, AMBIENT_LENS_MODEL), OK)
+    var attached:Node3D = Node3D.new()
+    add_child_autofree(attached)
+    _instance = ModelRenderingServer.instance_create(BACKEND, ModelRenderingServer.model_load(BACKEND, AMBIENT_LENS_MODEL),
+            ModelRenderingServer.INSTANCER_NODES, ModelRenderingServer.INSTANCE_KIND_STATIC)
+    ModelRenderingServer.instance_attach_object_instance_id(_instance, attached.get_instance_id())
+    ModelRenderingServer.instance_build(_instance)
+
+    assert_true((attached.find_child("Dark", true, false) as Node3D).visible, "lit below its threshold")
+    assert_false((attached.find_child("Bright", true, false) as Node3D).visible, "out above it")
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(AMBIENT_LENS_MODEL))
