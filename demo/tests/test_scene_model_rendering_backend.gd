@@ -827,3 +827,51 @@ func test_a_lens_of_no_channel_is_lit_below_its_light_threshold() -> void:
     assert_true((attached.find_child("Dark", true, false) as Node3D).visible, "lit below its threshold")
     assert_false((attached.find_child("Bright", true, false) as Node3D).visible, "out above it")
     DirAccess.remove_absolute(ProjectSettings.globalize_path(AMBIENT_LENS_MODEL))
+
+
+## A model of lights of groups (the model format's light_id on a light's node), saved where the
+## backend loads it of
+const LIGHT_GROUPS_MODEL:String = "user://scene_model_light_groups.scn"
+
+
+## A light of a group and no channel of its own lit as its group is: below its threshold of the light
+## of the surroundings, or of the channel of its group's light layer; a light of neither always lit
+func test_a_light_of_a_group_is_lit_as_its_group() -> void:
+    var root:Node3D = Node3D.new()
+    # the light of the surroundings is 0-1: a threshold above it always lit, one below never
+    var lights:Dictionary = {
+        "Night": {"light_id": "lamp", "light_threshold": 2.0},
+        "Day": {"light_id": "sign", "light_threshold": -1.0},
+        "Beacon": {"light_id": "beacon"},
+        "Always": {},
+    }
+    for light_name:String in lights:
+        var light:SpotLight3D = SpotLight3D.new()
+        light.name = light_name
+        light.set_meta(&"extras", lights[light_name])
+        root.add_child(light)
+        light.owner = root
+    var lens:MeshInstance3D = MeshInstance3D.new()
+    lens.name = "BeaconLens"
+    lens.mesh = BoxMesh.new()
+    lens.set_meta(&"extras", {"light_id": "beacon", "light_control": {"source": "beacon.level", "default": 0.0}})
+    root.add_child(lens)
+    lens.owner = root
+    var scene:PackedScene = PackedScene.new()
+    scene.pack(root)
+    root.free()
+    assert_eq(ResourceSaver.save(scene, LIGHT_GROUPS_MODEL), OK)
+    var attached:Node3D = Node3D.new()
+    add_child_autofree(attached)
+    _instance = ModelRenderingServer.instance_create(BACKEND, ModelRenderingServer.model_load(BACKEND, LIGHT_GROUPS_MODEL),
+            ModelRenderingServer.INSTANCER_NODES, ModelRenderingServer.INSTANCE_KIND_STATIC)
+    ModelRenderingServer.instance_attach_object_instance_id(_instance, attached.get_instance_id())
+    ModelRenderingServer.instance_build(_instance)
+
+    assert_true((attached.find_child("Night", true, false) as Light3D).visible, "lit below its threshold")
+    assert_false((attached.find_child("Day", true, false) as Light3D).visible, "out above it")
+    assert_false((attached.find_child("Beacon", true, false) as Light3D).visible, "out of its layer's channel")
+    assert_true((attached.find_child("Always", true, false) as Light3D).visible, "of no group always lit")
+    ModelRenderingServer.instance_set_channels(_instance, {"beacon.level": 1.0})
+    assert_true((attached.find_child("Beacon", true, false) as Light3D).visible, "lit as its layer's channel is set")
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(LIGHT_GROUPS_MODEL))

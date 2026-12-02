@@ -39,12 +39,15 @@ namespace godot {
                 callable_mp(this, &SceneModelRenderingBackend::_on_light_level_changed));
     }
 
-    /// The light of the surroundings changed: each instance of a lens of no channel lit or put out
-    /// anew, as a channel's value would
+    /// The light of the surroundings changed: each instance of a lens or a light of no channel lit or
+    /// put out anew, as a channel's value would
     void SceneModelRenderingBackend::_on_light_level_changed(double /*p_light_level*/) {
         for (KeyValue<RID, InstanceData> &item: instances) {
             bool of_ambient_light = false;
             for (const LensControl &control: item.value.lens_controls) {
+                of_ambient_light = of_ambient_light || control.of_ambient_light;
+            }
+            for (const LightControl &control: item.value.light_controls) {
                 of_ambient_light = of_ambient_light || control.of_ambient_light;
             }
             if (of_ambient_light && _pose_channels(item.value)) {
@@ -228,6 +231,7 @@ namespace godot {
         for (int index = 0; index < root->get_child_count(); ++index) {
             _read_node(root->get_child(index), Vector<StringName>(), Vector<Transform3D>(), p_instance);
         }
+        _light_groups_resolve(root, p_instance);
         // a lens takes the channel of the light it names, read by now (_read_node() keeps the name) - a
         // part of a channel of its own (its light_control) that channel, a light of the model or none
         Vector<LensControl> lenses;
@@ -252,7 +256,8 @@ namespace godot {
             bool of_light = false;
             for (const LightControl &light: p_instance.light_controls) {
                 const Node *light_node = root->get_node_or_null(NodePath(String(light.part)));
-                if (light_node == nullptr) {
+                // a light of no channel lends none: the lens of its group lit as the group is (below)
+                if (light_node == nullptr || light.source.is_empty()) {
                     continue;
                 }
                 const Dictionary extras = light_node->has_meta(EXTRAS_META)
@@ -419,26 +424,32 @@ namespace godot {
             _interaction_read(
                     extras, control_source, control.default_value, semantic_id.is_empty() ? path : semantic_id,
                     p_instance);
-            // a light dimmed by a channel, and a lens of a light (named here, its channel once all
-            // the lights are read)
+            // a light: dimmed by a channel, lit with its group (its channel once all the lights and
+            // the layers are read), or always lit
             const Light3D *light = Object::cast_to<Light3D>(p_node);
-            const Variant light_data = extras.get(LIGHT_CONTROL_KEY, Variant());
-            if (light != nullptr && light_data.get_type() == Variant::DICTIONARY) {
-                const Dictionary control = light_data;
+            if (light != nullptr) {
+                const Variant light_data = extras.get(LIGHT_CONTROL_KEY, Variant());
+                const Dictionary control =
+                        light_data.get_type() == Variant::DICTIONARY ? Dictionary(light_data) : Dictionary();
                 const String source = control.get(CONTROL_SOURCE_KEY, String());
-                if (!source.is_empty()) {
-                    const SpotLight3D *spot = Object::cast_to<SpotLight3D>(p_node);
-                    p_instance.light_controls.push_back(
-                            LightControl{
-                                    path, source, control.get(CONTROL_DEFAULT_KEY, 0.0),
-                                    static_cast<float>(light->get_param(Light3D::PARAM_ENERGY)), names, transforms,
-                                    light->get_color(),
-                                    spot != nullptr
-                                            ? static_cast<float>(Math::cos(
-                                                      Math::deg_to_rad(spot->get_param(Light3D::PARAM_SPOT_ANGLE))))
-                                            : -1.0F,
-                                    extras.get(LIGHT_GLARE_KEY, true)});
-                }
+                const SpotLight3D *spot = Object::cast_to<SpotLight3D>(p_node);
+                LightControl light_control{
+                        path,
+                        source,
+                        source.is_empty() ? 1.0 : double(control.get(CONTROL_DEFAULT_KEY, 0.0)),
+                        static_cast<float>(light->get_param(Light3D::PARAM_ENERGY)),
+                        names,
+                        transforms,
+                        light->get_color(),
+                        spot != nullptr ? static_cast<float>(Math::cos(
+                                                  Math::deg_to_rad(spot->get_param(Light3D::PARAM_SPOT_ANGLE))))
+                                        : -1.0F,
+                        extras.get(LIGHT_GLARE_KEY, true),
+                };
+                light_control.group = String(extras.get(LIGHT_ID_KEY, String()));
+                light_control.has_threshold = extras.has(LIGHT_THRESHOLD_KEY);
+                light_control.threshold = extras.get(LIGHT_THRESHOLD_KEY, DEFAULT_LIGHT_THRESHOLD);
+                p_instance.light_controls.push_back(light_control);
             }
             // a reflection probe (the format's reflection_probe), its box about the node
             const Variant probe_data = extras.get(REFLECTION_PROBE_KEY, Variant());
@@ -468,7 +479,8 @@ namespace godot {
                                 names, transforms, source, String(smoke.get(SMOKE_MATERIAL_KEY, String())),
                                 String(smoke.get(CONTROL_SOURCE_KEY, String())), smoke.get(CONTROL_DEFAULT_KEY, 1.0)});
             }
-            const String light_id = extras.get(LIGHT_ID_KEY, String());
+            // a light layer (a lens): a mesh's node of a light_id, not a light's
+            const String light_id = light == nullptr ? String(extras.get(LIGHT_ID_KEY, String())) : String();
             if (!light_id.is_empty()) {
                 const String state = extras.get(LIGHT_STATE_KEY, String());
                 LightState lens_state = LIGHT_STATE_ANY;
@@ -527,17 +539,67 @@ namespace godot {
         }
     }
 
+    void SceneModelRenderingBackend::_light_groups_resolve(Node *p_root, InstanceData &p_instance) {
+        struct GroupChannel {
+                StringName source;
+                double default_value = 0.0;
+        };
+        HashMap<StringName, GroupChannel> channels;
+        HashMap<StringName, double> thresholds;
+        for (const LightControl &light: p_instance.light_controls) {
+            if (!light.group.is_empty() && !light.source.is_empty() && !channels.has(light.group)) {
+                channels[light.group] = GroupChannel{light.source, light.default_value};
+            }
+        }
+        // a layer's light_id is its lens's name of its light until the lenses are resolved (_read_model())
+        for (const LensControl &lens: p_instance.lens_controls) {
+            const Node *node = p_root->get_node_or_null(NodePath(String(lens.part)));
+            const Dictionary own = node != nullptr && node->has_meta(EXTRAS_META)
+                                           ? Dictionary(node->get_meta(EXTRAS_META))
+                                           : Dictionary();
+            const Variant own_control = own.get(LIGHT_CONTROL_KEY, Variant());
+            const String source = own_control.get_type() == Variant::DICTIONARY
+                                          ? String(Dictionary(own_control).get(CONTROL_SOURCE_KEY, String()))
+                                          : String();
+            if (!source.is_empty() && !channels.has(lens.source)) {
+                channels[lens.source] = GroupChannel{source, Dictionary(own_control).get(CONTROL_DEFAULT_KEY, 0.0)};
+            }
+            if (own.has(LIGHT_THRESHOLD_KEY) && !thresholds.has(lens.source)) {
+                thresholds[lens.source] = lens.threshold;
+            }
+        }
+        for (LightControl &light: p_instance.light_controls) {
+            if (!light.source.is_empty() || light.group.is_empty()) {
+                continue;
+            }
+            if (const GroupChannel *channel = channels.getptr(light.group); channel != nullptr) {
+                light.source = channel->source;
+                light.default_value = channel->default_value;
+                continue;
+            }
+            light.of_ambient_light = true;
+            if (const double *threshold = thresholds.getptr(light.group);
+                !light.has_threshold && threshold != nullptr) {
+                light.threshold = *threshold;
+            }
+        }
+    }
+
     /// The nodes the channels turn posed of their values (instance_set_channels()), or of their
     /// defaults - a turn reduced to a full one - and the lights and the lenses they dim at their
     /// levels; whether a light's or a lens's level changed
     bool SceneModelRenderingBackend::_pose_channels(InstanceData &p_instance) {
         HashMap<StringName, float> light_levels;
+        const double ambient_light = SimulationServer::get_instance()->get_light_level();
         for (const LightControl &control: p_instance.light_controls) {
-            light_levels[control.part] = static_cast<float>(
+            float level = static_cast<float>(
                     MAX(0.0, static_cast<double>(p_instance.channels.get(control.source, control.default_value))));
+            if (control.of_ambient_light) {
+                level = ambient_light < control.threshold ? 1.0F : 0.0F;
+            }
+            light_levels[control.part] = level;
         }
         HashMap<StringName, float> lens_levels;
-        const double ambient_light = SimulationServer::get_instance()->get_light_level();
         for (const LensControl &control: p_instance.lens_controls) {
             float level = static_cast<float>(
                     MAX(0.0, static_cast<double>(p_instance.channels.get(control.source, control.default_value))));
