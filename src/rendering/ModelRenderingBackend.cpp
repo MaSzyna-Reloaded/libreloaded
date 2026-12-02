@@ -91,6 +91,9 @@ namespace godot {
                 D_METHOD("instance_set_replaceable_textures", "instance", "textures"),
                 &ModelRenderingBackend::instance_set_replaceable_textures);
         ClassDB::bind_method(
+                D_METHOD("instance_set_repeat_count", "instance", "count"),
+                &ModelRenderingBackend::instance_set_repeat_count);
+        ClassDB::bind_method(
                 D_METHOD("instance_has_light", "instance", "light"), &ModelRenderingBackend::instance_has_light);
         ClassDB::bind_method(
                 D_METHOD("instance_set_lights_state", "instance", "lights_state"),
@@ -130,6 +133,8 @@ namespace godot {
 
     void ModelRenderingBackend::instance_set_replaceable_textures(
             const RID & /* p_instance */, const Dictionary & /* p_textures */) {}
+
+    void ModelRenderingBackend::instance_set_repeat_count(const RID & /* p_instance */, const int64_t /* p_count */) {}
 
     Dictionary ModelRenderingBackend::instance_part_intersect_segment(
             const RID & /* p_instance */, const StringName & /* p_part */, const Vector3 & /* p_from */,

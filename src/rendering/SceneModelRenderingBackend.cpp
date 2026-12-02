@@ -138,6 +138,19 @@ namespace godot {
         /* The keys of a light's or a lens's extras saying it is lit by the light of the surroundings, and
          * the light below which it is then, and the model format's value of none */
         const char *const LIGHT_AMBIENT_KEY = "light_ambient";
+        /* The keys of a node's extras repeating it (the model format's repeat): its part - the start,
+         * the middle repeated, the end after it - the middle's step [m] along its axis, and the count
+         * the model draws of none set (instance_set_repeat_count()) */
+        const char *const REPEAT_KEY = "repeat";
+        const char *const REPEAT_MIDDLE = "middle";
+        const char *const REPEAT_END = "end";
+        const char *const REPEAT_PITCH_KEY = "repeat_pitch";
+        const char *const REPEAT_AXIS_KEY = "repeat_axis";
+        const char *const REPEAT_COUNT_KEY = "repeat_count";
+        const char *const DEFAULT_REPEAT_AXIS = "+X";
+        constexpr int64_t DEFAULT_REPEAT_COUNT = 1;
+        /* A repeat axis: its sign and its letter */
+        constexpr int AXIS_TEXT_LENGTH = 2;
         const char *const LIGHT_THRESHOLD_KEY = "light_threshold";
         constexpr double DEFAULT_LIGHT_THRESHOLD = 0.325;
         /* The glare shader's instance uniforms: its lamp's colour, the cosine of its spot's edge and
@@ -244,6 +257,7 @@ namespace godot {
         p_instance.part_model_hidden.clear();
         p_instance.part_paths.clear();
         p_instance.interactive_parts.clear();
+        p_instance.repeat = RepeatControl();
         if (p_instance.model.is_null()) {
             return;
         }
@@ -437,6 +451,21 @@ namespace godot {
             const StringName semantic_id = String(extras.get(SEMANTIC_ID_KEY, String()));
             if (!semantic_id.is_empty()) {
                 p_instance.part_paths[semantic_id] = p_instance.part_paths.has(semantic_id) ? StringName() : path;
+            }
+            // a part repeated: the middle's step along its axis of the model's frame, the end after it
+            const String repeat = extras.get(REPEAT_KEY, String());
+            if (repeat == REPEAT_MIDDLE) {
+                const String axis = String(extras.get(REPEAT_AXIS_KEY, DEFAULT_REPEAT_AXIS)).to_upper();
+                Vector3 direction;
+                if (axis.length() == AXIS_TEXT_LENGTH && String("XYZ").contains(axis.substr(1))) {
+                    direction[static_cast<int>(String("XYZ").find(axis.substr(1)))] =
+                            axis.begins_with("-") ? -1.0 : 1.0;
+                }
+                p_instance.repeat.middle = path;
+                p_instance.repeat.step = direction * static_cast<real_t>(double(extras.get(REPEAT_PITCH_KEY, 0.0)));
+                p_instance.repeat.count = MAX(int64_t(extras.get(REPEAT_COUNT_KEY, DEFAULT_REPEAT_COUNT)), 1);
+            } else if (repeat == REPEAT_END) {
+                p_instance.repeat.end = path;
             }
             // a node turned, or else shifted, by a channel (the model format's rotation_control and
             // translation_control): of a source and an axis; its rotation set
@@ -778,7 +807,25 @@ namespace godot {
         for (int64_t index = 0; index < p_names.size(); ++index) {
             transform = transform * p_transforms[index] * _get_part_pose(p_instance, p_names[index]);
         }
+        // the end of a part repeated after its last copy
+        if (!p_instance.repeat.end.is_empty() && p_names.has(p_instance.repeat.end)) {
+            transform = transform.translated(_repeat_end_shift(p_instance));
+        }
         return transform;
+    }
+
+    /// The count of its middle part an instance draws: its own, else the model's; 1 of a model of none
+    int64_t SceneModelRenderingBackend::_repeat_count(const InstanceData &p_instance) {
+        if (p_instance.repeat.middle.is_empty() || p_instance.repeat.step.is_zero_approx()) {
+            return 1;
+        }
+        return p_instance.repeat_count > 0 ? p_instance.repeat_count : p_instance.repeat.count;
+    }
+
+    /// Where the end of a part repeated stands from where the model has it, in the model's frame: after
+    /// the copies past the middle's own
+    Vector3 SceneModelRenderingBackend::_repeat_end_shift(const InstanceData &p_instance) {
+        return p_instance.repeat.step * static_cast<real_t>(_repeat_count(p_instance) - 1);
     }
 
     /// Whether no node down to a mesh or a shape is hidden (_is_part_visible())
@@ -1003,9 +1050,16 @@ namespace godot {
         }
         for (const KeyValue<StringName, Transform3D> &part: p_instance.part_local_transforms) {
             Node3D *node = Object::cast_to<Node3D>(root->get_node_or_null(NodePath(String(part.key))));
-            if (node != nullptr) {
-                node->set_transform(part.value * _get_part_pose(p_instance, part.key));
+            if (node == nullptr) {
+                continue;
             }
+            Transform3D transform = part.value * _get_part_pose(p_instance, part.key);
+            // the end of a part repeated after its last copy, its shift in its parent's frame
+            if (part.key == p_instance.repeat.end) {
+                const Transform3D parent = p_instance.part_model_transforms[part.key] * part.value.affine_inverse();
+                transform = transform.translated(parent.basis.inverse().xform(_repeat_end_shift(p_instance)));
+            }
+            node->set_transform(transform);
         }
     }
 
@@ -1015,6 +1069,50 @@ namespace godot {
             return;
         }
         _apply_poses(p_instance);
+        RenderingServer *rs = RenderingServer::get_singleton();
+        // the copies of the middle part repeated, where the instance stands - as the model's root stands
+        // built as nodes - drawn as the middle part's meshes are
+        {
+            const Node3D *root = _get_root(p_instance);
+            const Transform3D frame =
+                    root != nullptr && root->is_inside_tree() ? root->get_global_transform() : p_instance.transform;
+            for (int index = 0; index < p_instance.repeat_instances.size(); ++index) {
+                const RID copies = p_instance.repeat_instances[index];
+                const MeshPart &mesh = p_instance.meshes[p_instance.repeat_meshes[index]];
+                rs->instance_set_scenario(copies, p_instance.scenario);
+                rs->instance_set_transform(copies, frame);
+                rs->instance_set_visible(copies, p_instance.visible && _is_path_visible(p_instance, mesh.path_names));
+                rs->instance_set_layer_mask(copies, p_instance.layer_mask);
+                // a multimesh is drawn of its mesh's own materials: a mesh of the materials the middle
+                // part is drawn with now (a skin's, a part's own), the model's of none of its own - made
+                // only as they change
+                const Ref<Mesh> &kept = p_instance.repeat_drawn_meshes[index];
+                bool kept_drawn = true;
+                bool own_drawn = true;
+                Vector<Ref<Material>> materials;
+                for (int surface = 0; surface < mesh.mesh->get_surface_count(); ++surface) {
+                    Ref<Material> material = _get_surface_material(p_instance, mesh, surface);
+                    if (material.is_null()) {
+                        material = mesh.mesh->surface_get_material(surface);
+                    }
+                    kept_drawn = kept_drawn && material == kept->surface_get_material(surface);
+                    own_drawn = own_drawn && material == mesh.mesh->surface_get_material(surface);
+                    materials.push_back(material);
+                }
+                if (kept_drawn) {
+                    continue;
+                }
+                Ref<Mesh> drawn = mesh.mesh;
+                if (!own_drawn) {
+                    drawn = mesh.mesh->duplicate();
+                    for (int surface = 0; surface < materials.size(); ++surface) {
+                        drawn->surface_set_material(surface, materials[surface]);
+                    }
+                }
+                p_instance.repeat_drawn_meshes.set(index, drawn);
+                rs->multimesh_set_mesh(p_instance.repeat_multimeshes[index], drawn->get_rid());
+            }
+        }
         // the collision shapes where the meshes of their parts are (_apply_poses()); none of a part hidden
         PhysicsServer3D *ps = PhysicsServer3D::get_singleton();
         for (int index = 0; index < p_instance.bodies.size(); ++index) {
@@ -1022,7 +1120,6 @@ namespace godot {
                     p_instance.bodies[index], 0,
                     !p_instance.visible || !_is_path_visible(p_instance, p_instance.shapes[index].path_names));
         }
-        RenderingServer *rs = RenderingServer::get_singleton();
         if (p_instance.instancer == ModelRenderingServer::INSTANCER_OPTIMIZED) {
             p_instance.drawn_materials.clear();
             for (int index = 0; index < p_instance.meshes.size(); ++index) {
@@ -1166,6 +1263,16 @@ namespace godot {
             rs->free_rid(render_instance);
         }
         p_instance.render_instances.clear();
+        for (const RID &copies: p_instance.repeat_instances) {
+            rs->free_rid(copies);
+        }
+        p_instance.repeat_instances.clear();
+        for (const RID &multimesh: p_instance.repeat_multimeshes) {
+            rs->free_rid(multimesh);
+        }
+        p_instance.repeat_multimeshes.clear();
+        p_instance.repeat_meshes.clear();
+        p_instance.repeat_drawn_meshes.clear();
         for (const RID &glare: p_instance.glare_instances) {
             if (glare.is_valid()) {
                 rs->free_rid(glare);
@@ -1379,6 +1486,33 @@ namespace godot {
             attached->add_child(root);
             instance->root_id = root->get_instance_id();
         }
+        // the copies of its middle part repeated after its own, each mesh's a multimesh drawn of the mesh
+        // as the model places it, a step further each
+        if (const int64_t count = _repeat_count(*instance); count > 1) {
+            RenderingServer *rs = RenderingServer::get_singleton();
+            for (int index = 0; index < instance->meshes.size(); ++index) {
+                const MeshPart &mesh = instance->meshes[index];
+                if (!mesh.path_names.has(instance->repeat.middle)) {
+                    continue;
+                }
+                const RID multimesh = rs->multimesh_create();
+                rs->multimesh_allocate_data(
+                        multimesh, static_cast<int>(count - 1), RenderingServer::MULTIMESH_TRANSFORM_3D);
+                rs->multimesh_set_mesh(multimesh, mesh.mesh->get_rid());
+                const Transform3D placed = _get_path_transform(*instance, mesh.path_names, mesh.path_transforms);
+                for (int64_t copy = 1; copy < count; ++copy) {
+                    rs->multimesh_instance_set_transform(
+                            multimesh, static_cast<int>(copy - 1),
+                            placed.translated(instance->repeat.step * static_cast<real_t>(copy)));
+                }
+                const RID copies = rs->instance_create();
+                rs->instance_set_base(copies, multimesh);
+                instance->repeat_multimeshes.push_back(multimesh);
+                instance->repeat_instances.push_back(copies);
+                instance->repeat_meshes.push_back(index);
+                instance->repeat_drawn_meshes.push_back(mesh.mesh);
+            }
+        }
         // its sounds' players of gnd-sfx, made of their nodes' sounds (GltfAudioEmitters) - a scene keeps none:
         // under their nodes, else - an instance of no nodes - under the backend's holder, where their nodes
         // stand (_apply_poses()); each cut beyond gnd-sfx's hard cut distance by gnd-sfx itself
@@ -1517,6 +1651,19 @@ namespace godot {
         emit_signal(instance_built_signal, p_instance);
     }
 
+    void SceneModelRenderingBackend::instance_set_repeat_count(const RID &p_instance, const int64_t p_count) {
+        InstanceData *instance = instances.getptr(p_instance);
+        ERR_FAIL_NULL(instance);
+        if (instance->repeat_count == p_count) {
+            return;
+        }
+        instance->repeat_count = p_count;
+        // its copies made anew of the count, its end moved after them
+        if (instance->built) {
+            instance_build(p_instance);
+        }
+    }
+
     void SceneModelRenderingBackend::instance_set_skins(
             const RID & /* p_instance */, const PackedStringArray & /* p_skins */) {
         // a scene is drawn whole, in its own materials
@@ -1595,8 +1742,13 @@ namespace godot {
         AABB bounds;
         bool first = true;
         for (const MeshPart &mesh: instance->meshes) {
-            const AABB mesh_bounds =
+            AABB mesh_bounds =
                     _get_path_transform(*instance, mesh.path_names, mesh.path_transforms).xform(mesh.mesh->get_aabb());
+            // a mesh of the middle part repeated, to its last copy
+            if (!instance->repeat.middle.is_empty() && mesh.path_names.has(instance->repeat.middle)) {
+                mesh_bounds =
+                        mesh_bounds.merge(AABB(mesh_bounds.position + _repeat_end_shift(*instance), mesh_bounds.size));
+            }
             bounds = first ? mesh_bounds : bounds.merge(mesh_bounds);
             first = false;
         }

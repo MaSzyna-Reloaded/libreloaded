@@ -1113,3 +1113,66 @@ func test_a_sound_plays_as_its_light_group_is_lit() -> void:
     await wait_process_frames(3)
     assert_false(day.is_playing(&"sound"), "silent while it is out of the light of the surroundings")
 
+
+
+## A model of a part repeated (the model format's repeat): a start, a middle module of a step along
+## +X and an end after it, saved where the backend loads it of
+const REPEAT_MODEL:String = "user://scene_model_repeat.scn"
+## The middle module's step [m] and the count the model gives
+const REPEAT_PITCH:float = 1.0
+const REPEAT_MODEL_COUNT:int = 3
+const REPEAT_SET_COUNT:int = 5
+
+
+func _repeat_model() -> Resource:
+    var root:Node3D = Node3D.new()
+    for part:Array in [["Start", -0.5, {"repeat": "start"}],
+            ["Module", 0.5, {"repeat": "middle", "repeat_pitch": REPEAT_PITCH, "repeat_axis": "+X",
+                    "repeat_count": REPEAT_MODEL_COUNT}],
+            ["End", 1.5, {"repeat": "end"}]]:
+        var mesh:MeshInstance3D = MeshInstance3D.new()
+        mesh.name = part[0]
+        mesh.mesh = BoxMesh.new()
+        mesh.position = Vector3(part[1], 0.0, 0.0)
+        mesh.set_meta(&"extras", part[2])
+        root.add_child(mesh)
+        mesh.owner = root
+    var scene:PackedScene = PackedScene.new()
+    scene.pack(root)
+    root.free()
+    assert_eq(ResourceSaver.save(scene, REPEAT_MODEL), OK)
+    return ModelRenderingServer.model_load(BACKEND, REPEAT_MODEL)
+
+
+## A part repeated drawn as many times as the model gives, its end after the last copy, the
+## instance's bounds to it; as many as the instance sets in place of them, the end moved along
+func test_a_part_repeated_is_drawn_as_many_times_as_given_or_set() -> void:
+    var model:Resource = _repeat_model()
+    for instancer:int in [ModelRenderingServer.INSTANCER_OPTIMIZED, ModelRenderingServer.INSTANCER_NODES]:
+        var attached:Node3D = Node3D.new()
+        add_child_autofree(attached)
+        _instance = ModelRenderingServer.instance_create(BACKEND, model, instancer,
+                ModelRenderingServer.INSTANCE_KIND_STATIC)
+        ModelRenderingServer.instance_attach_object_instance_id(_instance, attached.get_instance_id())
+        ModelRenderingServer.instance_build(_instance)
+
+        # the start's box from -1 and the end's to +2, the end moved by two steps more
+        var bounds:AABB = ModelRenderingServer.instance_get_aabb(_instance)
+        assert_almost_eq(bounds.size.x, 3.0 + REPEAT_PITCH * (REPEAT_MODEL_COUNT - 1), 0.001,
+                "to the end after the model's count")
+        if instancer == ModelRenderingServer.INSTANCER_NODES:
+            var end:Node3D = attached.find_child("End", true, false)
+            assert_almost_eq(end.position.x, 1.5 + REPEAT_PITCH * (REPEAT_MODEL_COUNT - 1), 0.001, "its end moved")
+        ModelRenderingServer.instance_set_repeat_count(_instance, REPEAT_SET_COUNT)
+        bounds = ModelRenderingServer.instance_get_aabb(_instance)
+        assert_almost_eq(bounds.size.x, 3.0 + REPEAT_PITCH * (REPEAT_SET_COUNT - 1), 0.001, "to the count set")
+        if instancer == ModelRenderingServer.INSTANCER_NODES:
+            # the model built anew of the count set, the one before going
+            var built:Node = attached.get_children().filter(func(child:Node) -> bool:
+                return not child.is_queued_for_deletion()).back()
+            var moved:Node3D = built.find_child("End", true, false)
+            assert_almost_eq(moved.position.x, 1.5 + REPEAT_PITCH * (REPEAT_SET_COUNT - 1), 0.001,
+                    "its end moved along")
+        ModelRenderingServer.instance_free(_instance)
+        _instance = RID()
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(REPEAT_MODEL))
