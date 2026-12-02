@@ -389,6 +389,7 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         // the settings read in C++, by their owners, before UserSettings applies the player's values
         ModelRenderingServer::project_settings_register();
         GltfLightUnits::project_settings_register();
+        SceneModelRenderingBackend::project_settings_register();
         PlayerServer::project_settings_register();
         RailVehicleServer::project_settings_register();
         ReloadedTranslationServer::project_settings_register();

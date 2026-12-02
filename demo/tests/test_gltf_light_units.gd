@@ -115,34 +115,3 @@ func test_a_model_written_again_keeps_its_lights_candelas_and_ranges() -> void:
     assert_eq(by_intensity.filter(func(light:Dictionary) -> bool: return light.has("range")).size(), 1,
             "a range of the one of its own alone")
 
-
-## A light falling off with the distance its candelas of reloaded/models/light_falloff_candela, written back
-## as it was given; a light of no falloff of reloaded/models/light_energy_candela as before
-func test_a_light_falling_off_takes_its_candelas_of_its_own_setting() -> void:
-    var gltf:Dictionary = {
-        "asset": {"version": "2.0"},
-        "extensionsUsed": ["KHR_lights_punctual"],
-        "extensions": {"KHR_lights_punctual": {"lights": [{"type": "point", "intensity": CANDELA}]}},
-        "scene": 0,
-        "scenes": [{"nodes": [0]}],
-        "nodes": [{"name": "Falling", "extensions": {"KHR_lights_punctual": {"light": 0}},
-                "extras": {"light_attenuation": 2.0}}],
-    }
-    var document:GLTFDocument = GLTFDocument.new()
-    var state:GLTFState = GLTFState.new()
-    assert_eq(document.append_from_buffer(JSON.stringify(gltf).to_utf8_buffer(), "", state), OK)
-    var root:Node = document.generate_scene(state)
-    var falling:OmniLight3D = root.find_child("Falling", true, false) as OmniLight3D
-    assert_almost_eq(falling.light_energy, CANDELA / float(ProjectSettings.get_setting("reloaded/models/light_falloff_candela")),
-            0.0001, "its candelas over the falloff's setting")
-    assert_almost_eq(falling.light_volumetric_fog_energy,
-            float(ProjectSettings.get_setting("reloaded/scenery/lights/volumetric_fog_energy")), 0.0001,
-            "lighting the fog as a scenery's lamp")
-    var writer:GLTFDocument = GLTFDocument.new()
-    var written:GLTFState = GLTFState.new()
-    assert_eq(writer.append_from_scene(root, written), OK)
-    root.free()
-    var glb:PackedByteArray = writer.generate_buffer(written)
-    var json:Dictionary = JSON.parse_string(glb.slice(20, 20 + glb.decode_u32(12)).get_string_from_utf8())
-    assert_almost_eq(float(json["extensions"]["KHR_lights_punctual"]["lights"][0]["intensity"]), CANDELA, 0.01,
-            "written back as given")

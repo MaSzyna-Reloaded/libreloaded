@@ -3,6 +3,7 @@
 #include "scenery/SceneryStreamingServer.hpp"
 #include "signalling/SignallingServer.hpp"
 #include "simulation/SimulationServer.hpp"
+#include "utils/ReloadedProjectSetting.hpp"
 
 #include <godot_cpp/classes/base_material3d.hpp>
 #include <godot_cpp/classes/collision_object3d.hpp>
@@ -41,6 +42,15 @@ namespace godot {
 
     /// The light of the surroundings changed: each instance of a lens or a light of no channel lit or
     /// put out anew, as a channel's value would
+    void SceneModelRenderingBackend::project_settings_register() {
+        ReloadedProjectSetting::add(
+                SCENERY_LIGHT_ENERGY_SETTING, DEFAULT_SCENERY_LIGHT_ENERGY, Variant::FLOAT, PROPERTY_HINT_RANGE,
+                "0,1000,0.1,or_greater");
+        ReloadedProjectSetting::add(
+                SCENERY_LIGHT_VOLUMETRIC_FOG_ENERGY_SETTING, DEFAULT_SCENERY_LIGHT_VOLUMETRIC_FOG_ENERGY,
+                Variant::FLOAT, PROPERTY_HINT_RANGE, "0,64,0.1");
+    }
+
     void SceneModelRenderingBackend::_on_light_level_changed(double /*p_light_level*/) {
         for (KeyValue<RID, InstanceData> &item: instances) {
             bool of_ambient_light = false;
@@ -899,15 +909,26 @@ namespace godot {
             }
             node->set_visible(_is_part_visible(p_instance, part.key));
         }
-        // the lights the channels dim, at their levels - off at 0; drawn optimized, a scene's
-        // lights are not drawn at all
+        // the lights the channels dim, at their levels - off at 0, a static instance's (a scenery's
+        // lamp) of the scenery's brightness and fog; drawn optimized, a scene's lights are not drawn at all
+        const bool scenery = p_instance.instance_kind == ModelRenderingServer::INSTANCE_KIND_STATIC;
+        const ProjectSettings *settings = ProjectSettings::get_singleton();
+        const float scenery_energy = scenery ? static_cast<float>(settings->get_setting(
+                                                       SCENERY_LIGHT_ENERGY_SETTING, DEFAULT_SCENERY_LIGHT_ENERGY))
+                                             : 1.0F;
         for (const LightControl &control: p_instance.light_controls) {
             Light3D *light = Object::cast_to<Light3D>(root->get_node_or_null(NodePath(String(control.part))));
             const float *level = p_instance.light_levels.getptr(control.part);
             if (light == nullptr || level == nullptr) {
                 continue;
             }
-            light->set_param(Light3D::PARAM_ENERGY, control.energy * *level);
+            light->set_param(Light3D::PARAM_ENERGY, control.energy * *level * scenery_energy);
+            if (scenery) {
+                light->set_param(
+                        Light3D::PARAM_VOLUMETRIC_FOG_ENERGY, settings->get_setting(
+                                                                      SCENERY_LIGHT_VOLUMETRIC_FOG_ENERGY_SETTING,
+                                                                      DEFAULT_SCENERY_LIGHT_VOLUMETRIC_FOG_ENERGY));
+            }
             light->set_visible(_is_part_visible(p_instance, control.part) && *level > 0.0F);
         }
         // the glares of the lamps lit, at their levels
