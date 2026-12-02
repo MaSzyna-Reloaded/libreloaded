@@ -115,6 +115,9 @@ namespace godot {
                 D_METHOD("instance_set_replaceable_textures", "instance", "textures"),
                 &ModelRenderingServer::instance_set_replaceable_textures);
         ClassDB::bind_method(
+                D_METHOD("instance_set_repeat_count", "instance", "count"),
+                &ModelRenderingServer::instance_set_repeat_count);
+        ClassDB::bind_method(
                 D_METHOD("instance_has_light", "instance", "light"), &ModelRenderingServer::instance_has_light);
         ClassDB::bind_method(
                 D_METHOD("instance_set_lights_state", "instance", "lights_state"),
@@ -651,6 +654,12 @@ namespace godot {
         ModelRenderingBackend *backend = _get_instance_backend(p_instance);
         ERR_FAIL_NULL(backend);
         backend->instance_set_replaceable_textures(p_instance, p_textures);
+    }
+
+    void ModelRenderingServer::instance_set_repeat_count(const RID &p_instance, const int64_t p_count) {
+        ModelRenderingBackend *backend = _get_instance_backend(p_instance);
+        ERR_FAIL_NULL(backend);
+        backend->instance_set_repeat_count(p_instance, p_count);
     }
 
     bool ModelRenderingServer::instance_has_light(const RID &p_instance, const String &p_light) const {

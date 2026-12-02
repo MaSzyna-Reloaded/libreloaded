@@ -207,6 +207,17 @@ namespace godot {
                     StringName group;
             };
 
+            /* A model's parts repeated (the model format's repeat): its middle part, by its path,
+             * drawn `count` times in all - copies after its own along its step (its repeat_pitch
+             * along its repeat_axis, in the model's frame) - and its end part, by its path, moved
+             * after the last copy; the count the model gives (repeat_count). None of a model of no
+             * middle part or no step */
+            struct RepeatControl {
+                    StringName middle;
+                    StringName end;
+                    Vector3 step;
+                    int64_t count = 1;
+            };
             struct InstanceData {
                     Ref<PackedScene> model;
                     /* The change of its model it was read of (_model_follow()) */
@@ -275,6 +286,18 @@ namespace godot {
                      * over it */
                     StringName overlay_part;
                     Ref<Material> part_overlay;
+                    /* Its parts repeated (_read_model()), the count the instance draws in place of the
+                     * model's (instance_set_repeat_count(), 0 of none), and the copies of its middle
+                     * part's meshes once built: a multimesh and an instance of it each, by the mesh's
+                     * index among the meshes */
+                    RepeatControl repeat;
+                    int64_t repeat_count = 0;
+                    Vector<RID> repeat_multimeshes;
+                    Vector<RID> repeat_instances;
+                    Vector<int> repeat_meshes;
+                    /* The mesh each multimesh of the copies is drawn of: the middle part's own, else a
+                     * copy of it in the materials it is drawn with now, kept as long as it is drawn */
+                    Vector<Ref<Mesh>> repeat_drawn_meshes;
                     /* instance_set_replaceable_textures(), and the model's materials of their slots
                      * with them, by the material each is of (_replace_materials()) */
                     Dictionary replaceable_textures;
@@ -321,6 +344,8 @@ namespace godot {
             HashMap<uint64_t, uint64_t> model_versions;
 
             static void _read_model(InstanceData &p_instance);
+            static int64_t _repeat_count(const InstanceData &p_instance);
+            static Vector3 _repeat_end_shift(const InstanceData &p_instance);
             /* The lights of a group of no channel of their own given their group's: of its light of a
              * channel, else of its layer's own light_control; of none lit by the light of the
              * surroundings below their threshold, else their layer's (p_root the model's scene) */
@@ -429,6 +454,7 @@ namespace godot {
             void instance_set_material_overlay(const RID &p_instance, const Ref<Material> &p_material) override;
             void instance_set_shader_parameter(
                     const RID &p_instance, const StringName &p_name, const Variant &p_value) override;
+            void instance_set_repeat_count(const RID &p_instance, int64_t p_count) override;
             void instance_set_skins(const RID &p_instance, const PackedStringArray &p_skins) override;
             void instance_set_replaceable_textures(const RID &p_instance, const Dictionary &p_textures) override;
             Dictionary instance_intersect_segment(

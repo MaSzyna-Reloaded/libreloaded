@@ -77,19 +77,19 @@
 				What [method ModelRenderingServer.instance_get_own_channels] asks of the backend: the channels the instance tells of itself, [code]{channel: value}[/code]. The base gives none.
 			</description>
 		</method>
+		<method name="instance_get_part_controls" qualifiers="const">
+			<return type="Dictionary[]" />
+			<param index="0" name="instance" type="RID" />
+			<description>
+				The parts the instance's model data turns or shifts by a channel (the model format's [code]rotation_control[/code] and [code]translation_control[/code]), each [code]{part, source, time, default, easing}[/code]: what [ModelRenderingServer] moves to its channel's value over its [code]time[/code] [lb]s[rb] ([method instance_set_part_levels]). The base gives none.
+			</description>
+		</method>
 		<method name="instance_get_part_transform" qualifiers="const">
 			<return type="Transform3D" />
 			<param index="0" name="instance" type="RID" />
 			<param index="1" name="part" type="String" />
 			<description>
 				The part's transform in the model, through every parent, without any pose.
-			</description>
-		</method>
-		<method name="instance_get_part_controls" qualifiers="const">
-			<return type="Dictionary[]" />
-			<param index="0" name="instance" type="RID" />
-			<description>
-				The parts the instance's model data turns or shifts by a channel (the model format's [code]rotation_control[/code] and [code]translation_control[/code]), each [code]{part, source, time, default, easing}[/code]: what [ModelRenderingServer] moves to its channel's value over its [code]time[/code] [lb]s[rb] ([method instance_set_part_levels]). The base gives none.
 			</description>
 		</method>
 		<method name="instance_get_transform" qualifiers="const">
@@ -257,6 +257,14 @@
 			<param index="2" name="visible" type="bool" />
 			<description>
 				Shows or hides a part, by name, kept across rebuilds.
+			</description>
+		</method>
+		<method name="instance_set_repeat_count">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="count" type="int" />
+			<description>
+				How many times the model's part repeated is drawn in all (see [method ModelRenderingServer.instance_set_repeat_count]); a backend of no such parts does nothing.
 			</description>
 		</method>
 		<method name="instance_set_replaceable_textures">

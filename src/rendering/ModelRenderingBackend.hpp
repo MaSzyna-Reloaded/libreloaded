@@ -109,6 +109,9 @@ namespace godot {
             /// (ModelRenderingServer.instance_set_replaceable_textures()); a backend of no such slots
             /// does nothing
             virtual void instance_set_replaceable_textures(const RID &p_instance, const Dictionary &p_textures);
+            /// How many times the model's part repeated is drawn in all
+            /// (ModelRenderingServer.instance_set_repeat_count()); a backend of no such parts does nothing
+            virtual void instance_set_repeat_count(const RID &p_instance, int64_t p_count);
 
             /// The model has the light, by name
             virtual bool instance_has_light(const RID &p_instance, const String &p_light) const = 0;
