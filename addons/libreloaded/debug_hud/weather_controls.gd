@@ -11,6 +11,17 @@ const CLOCK_REFRESH_INTERVAL: float = 0.1
 ## not stop the world; stopping it is the pause button's
 const TIME_SCALE_STEPS: Array[float] = [0.1, 0.25, 0.5, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 20.0]
 
+## The groups of controls it shows - an editor's panels show the time and the weather apart, the HUD
+## window all of them: the clock and its speed, the calendar (the time of day and the date beside it),
+## the weather, the fog
+enum Section { SETTINGS = 1, CALENDAR = 2, WEATHER = 4, FOG = 8 }
+const ALL_SECTIONS: int = Section.SETTINGS | Section.CALENDAR | Section.WEATHER | Section.FOG
+@export_flags("Settings", "Calendar", "Weather", "Fog") var sections: int = ALL_SECTIONS:
+    set(value):
+        sections = value
+        if is_node_ready():
+            _sections_show()
+
 ## The environment of the world being shown (attach_environment()); null in the menu, where the HUD
 ## and this window are hidden
 var _environment_node: EnvironmentNode = null
@@ -26,10 +37,10 @@ var _refresh_timer: Timer
 @onready var _time_value_label: Label = %TimeValueLabel
 @onready var _day_value_label: Label = %DayValueLabel
 @onready var _month_value_label: Label = %MonthValueLabel
-@onready var _year_value_label: Label = %YearValueLabel
 @onready var _day_slider: HSlider = %DaySlider
 @onready var _month_slider: HSlider = %MonthSlider
-@onready var _year_slider: HSlider = %YearSlider
+## The year, set seldom, of a number field: a slider of two centuries took the date's row
+@onready var _year_spin: SpinBox = %YearSpin
 @onready var _time_scale_value_label: Label = %TimeScaleValueLabel
 @onready var _wind_strength_slider: HSlider = %WindSlider
 @onready var _wind_direction_slider: HSlider = %WindDirectionSlider
@@ -46,6 +57,7 @@ var _refresh_timer: Timer
 
 
 func _ready() -> void:
+    _sections_show()
     _wind_strength_slider.value_changed.connect(_on_wind_strength_changed)
     _wind_direction_slider.value_changed.connect(_on_wind_direction_changed)
     _rain_slider.value_changed.connect(_on_rain_changed)
@@ -65,13 +77,22 @@ func _ready() -> void:
     _on_simulation_speed_changed()
     _day_slider.value_changed.connect(_on_day_changed)
     _month_slider.value_changed.connect(_on_month_changed)
-    _year_slider.value_changed.connect(_on_year_changed)
+    _year_spin.value_changed.connect(_on_year_changed)
     _system_time_check_box.toggled.connect(_on_system_time_toggled)
     _refresh_timer = Timer.new()
     _refresh_timer.wait_time = CLOCK_REFRESH_INTERVAL
     add_child(_refresh_timer)
     _refresh_timer.timeout.connect(_on_refresh_timeout)
     _refresh_timer.start()
+
+
+## Each group of controls shown as `sections` has it
+func _sections_show() -> void:
+    $Settings.visible = sections & Section.SETTINGS
+    $Calendar.visible = sections & Section.CALENDAR
+    $Date.visible = sections & Section.CALENDAR
+    $Weather.visible = sections & Section.WEATHER
+    $Fog.visible = sections & Section.FOG
 
 
 func _exit_tree() -> void:
@@ -116,14 +137,13 @@ func _process_dirty() -> void:
     _time_scale_slider.editable = editable
     _day_slider.editable = editable
     _month_slider.editable = editable
-    _year_slider.editable = editable
+    _year_spin.editable = editable
     _refresh_clock()
     _day_slider.set_value_no_signal(_environment_node.day)
     _day_value_label.text = str(_environment_node.day)
     _month_slider.set_value_no_signal(_environment_node.month)
     _month_value_label.text = str(_environment_node.month)
-    _year_slider.set_value_no_signal(_environment_node.year)
-    _year_value_label.text = str(_environment_node.year)
+    _year_spin.set_value_no_signal(_environment_node.year)
     _wind_strength_slider.set_value_no_signal(_environment_node.wind_strength)
     _wind_value_label.text = _format_percent(_environment_node.wind_strength)
     _wind_direction_slider.set_value_no_signal(_environment_node.wind_direction)
