@@ -74,14 +74,14 @@ namespace godot {
             return;
         }
         const ProjectSettings *settings = ProjectSettings::get_singleton();
-        light->set_intensity(static_cast<float>(node->get_param(Light3D::PARAM_ENERGY) * _candela_of(*node)));
+        light->set_intensity(static_cast<float>(node->get_param(Light3D::PARAM_ENERGY) * candela_of(*node)));
         const double default_range = settings->get_setting(LIGHT_DEFAULT_RANGE_SETTING, DEFAULT_LIGHT_RANGE);
         if (Math::is_equal_approx(static_cast<double>(light->get_range()), default_range)) {
             light->set_range(static_cast<float>(Math::INF));
         }
     }
 
-    double GltfLightUnits::_candela_of(const Light3D &p_light) {
+    double GltfLightUnits::candela_of(const Light3D &p_light) {
         const ProjectSettings *settings = ProjectSettings::get_singleton();
         const char *setting = p_light.get_param(Light3D::PARAM_ATTENUATION) > 0.0F ? LIGHT_FALLOFF_CANDELA_SETTING
                                                                                    : LIGHT_ENERGY_CANDELA_SETTING;
@@ -146,7 +146,7 @@ namespace godot {
                             LIGHT_ENERGY_CANDELA_SETTING, DEFAULT_LIGHT_ENERGY_CANDELA)),
                     MIN_LIGHT_ENERGY_CANDELA);
         light->set_param(
-                Light3D::PARAM_ENERGY, light->get_param(Light3D::PARAM_ENERGY) * energy_candela / _candela_of(*light));
+                Light3D::PARAM_ENERGY, light->get_param(Light3D::PARAM_ENERGY) * energy_candela / candela_of(*light));
         if (falloff.has(LIGHT_ANGLE_ATTENUATION_KEY)) {
             light->set_param(Light3D::PARAM_SPOT_ATTENUATION, falloff[LIGHT_ANGLE_ATTENUATION_KEY]);
         }
