@@ -64,6 +64,8 @@ namespace godot {
         ClassDB::bind_method(
                 D_METHOD("instance_get_interactive_parts", "instance"),
                 &ModelRenderingBackend::instance_get_interactive_parts);
+        ClassDB::bind_method(
+                D_METHOD("instance_get_own_channels", "instance"), &ModelRenderingBackend::instance_get_own_channels);
         ClassDB::bind_method(D_METHOD("glare_set_material", "material"), &ModelRenderingBackend::glare_set_material);
         ClassDB::bind_method(
                 D_METHOD("instance_set_part_visible", "instance", "part", "visible"),
@@ -149,6 +151,10 @@ namespace godot {
     ModelRenderingBackend::instance_set_part_levels(const RID & /* p_instance */, const Dictionary & /* p_levels */) {}
 
     Dictionary ModelRenderingBackend::instance_get_interactive_parts(const RID & /* p_instance */) const {
+        return {};
+    }
+
+    Dictionary ModelRenderingBackend::instance_get_own_channels(const RID & /* p_instance */) const {
         return {};
     }
 } // namespace godot

@@ -28,6 +28,7 @@
 #include "register_types.h"
 #include "rendering/DrawingServer.hpp"
 #include "rendering/DrawingTexture.hpp"
+#include "rendering/GltfAudioEmitters.hpp"
 #include "rendering/GltfLightUnits.hpp"
 #include "rendering/ModelRenderingBackend.hpp"
 #include "rendering/ModelRenderingServer.hpp"
@@ -210,6 +211,7 @@ HUDServer *hud_server_singleton = nullptr;
 DrawingServer *drawing_server_singleton = nullptr;
 Ref<OggVorbisFormatLoader> ogg_vorbis_format_loader;
 Ref<GltfLightUnits> gltf_light_units;
+Ref<GltfAudioEmitters> gltf_audio_emitters;
 
 void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
     UtilityFunctions::print("Initializing libreloaded module on level " + String::num(p_level) + "...");
@@ -241,6 +243,7 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         GDREGISTER_CLASS(TrackRenderingLook);
         GDREGISTER_CLASS(SceneModelRenderingBackend);
         GDREGISTER_CLASS(GltfLightUnits);
+        GDREGISTER_CLASS(GltfAudioEmitters);
         GDREGISTER_CLASS(ReloadedMaterialServer);
         GDREGISTER_CLASS(ReloadedModel3D);
         GDREGISTER_CLASS(SmokeSource);
@@ -556,6 +559,9 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         // a glTF model's lights in Godot's units, however it is read
         gltf_light_units.instantiate();
         GLTFDocument::register_gltf_document_extension(gltf_light_units);
+        // a glTF model's sounds, which Godot reads none of
+        gltf_audio_emitters.instantiate();
+        GLTFDocument::register_gltf_document_extension(gltf_audio_emitters);
     }
 }
 
@@ -566,6 +572,10 @@ void uninitialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         return;
     }
 
+    if (gltf_audio_emitters.is_valid()) {
+        GLTFDocument::unregister_gltf_document_extension(gltf_audio_emitters);
+        gltf_audio_emitters.unref();
+    }
     if (gltf_light_units.is_valid()) {
         GLTFDocument::unregister_gltf_document_extension(gltf_light_units);
         gltf_light_units.unref();

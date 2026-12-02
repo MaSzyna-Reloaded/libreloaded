@@ -84,6 +84,8 @@ namespace godot {
                 D_METHOD("instance_get_interactive_parts", "instance"),
                 &ModelRenderingServer::instance_get_interactive_parts);
         ClassDB::bind_method(
+                D_METHOD("instance_get_own_channels", "instance"), &ModelRenderingServer::instance_get_own_channels);
+        ClassDB::bind_method(
                 D_METHOD("instance_get_part_controls", "instance"), &ModelRenderingServer::instance_get_part_controls);
         ClassDB::bind_method(
                 D_METHOD("instance_set_channels", "instance", "channels"),
@@ -468,6 +470,12 @@ namespace godot {
         const ModelRenderingBackend *backend = _get_instance_backend(p_instance);
         ERR_FAIL_NULL_V(backend, Dictionary());
         return backend->instance_get_interactive_parts(p_instance);
+    }
+
+    Dictionary ModelRenderingServer::instance_get_own_channels(const RID &p_instance) const {
+        const ModelRenderingBackend *backend = _get_instance_backend(p_instance);
+        ERR_FAIL_NULL_V(backend, Dictionary());
+        return backend->instance_get_own_channels(p_instance);
     }
 
     void ModelRenderingServer::_motions_read(const RID &p_instance) {

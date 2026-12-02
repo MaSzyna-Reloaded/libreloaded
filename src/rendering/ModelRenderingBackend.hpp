@@ -159,5 +159,8 @@ namespace godot {
             /// The parts of its model a player operates, {part: {caption, states, source, operation,
             /// target}} (the model format's interaction); none of a backend of no such parts
             virtual Dictionary instance_get_interactive_parts(const RID &p_instance) const;
+            /// The channels the instance tells of itself, the backend their one author, {channel: value}
+            /// (a light group's light.<light_id>); none of a backend of no such channels
+            virtual Dictionary instance_get_own_channels(const RID &p_instance) const;
     };
 } // namespace godot
