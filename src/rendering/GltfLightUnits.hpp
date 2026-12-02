@@ -31,6 +31,12 @@ namespace godot {
             /// street lamp of 1300 cd lighting the platform 10 m below
             static constexpr const char *LIGHT_FALLOFF_CANDELA_SETTING = "reloaded/models/light_falloff_candela";
             static constexpr double DEFAULT_LIGHT_FALLOFF_CANDELA = 100.0;
+            /// How much a light falling off with the distance - a street lamp's - lights the volumetric fog
+            /// (Light3D's PARAM_VOLUMETRIC_FOG_ENERGY): the glow about it in the mist, as libmaszyna's
+            /// scenery lamps; a light of none - a vehicle's lamp - as Godot reads it
+            static constexpr const char *LIGHT_VOLUMETRIC_FOG_ENERGY_SETTING =
+                    "reloaded/scenery/lights/volumetric_fog_energy";
+            static constexpr double DEFAULT_LIGHT_VOLUMETRIC_FOG_ENERGY = 4.0;
             static constexpr const char *LIGHT_DEFAULT_RANGE_SETTING = "reloaded/models/light_default_range";
             static constexpr double DEFAULT_LIGHT_RANGE = 60.0;
             /// A light's node's extras of its falloff: how it dims with the distance (Light3D's

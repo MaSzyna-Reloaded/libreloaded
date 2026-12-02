@@ -24,6 +24,9 @@ namespace godot {
                 LIGHT_ENERGY_CANDELA_SETTING, DEFAULT_LIGHT_ENERGY_CANDELA, Variant::FLOAT, PROPERTY_HINT_RANGE,
                 "1,100000,1,or_greater");
         ReloadedProjectSetting::add(
+                LIGHT_VOLUMETRIC_FOG_ENERGY_SETTING, DEFAULT_LIGHT_VOLUMETRIC_FOG_ENERGY, Variant::FLOAT,
+                PROPERTY_HINT_RANGE, "0,64,0.1");
+        ReloadedProjectSetting::add(
                 LIGHT_FALLOFF_CANDELA_SETTING, DEFAULT_LIGHT_FALLOFF_CANDELA, Variant::FLOAT, PROPERTY_HINT_RANGE,
                 "1,100000,1,or_greater");
         ReloadedProjectSetting::add(LIGHT_DEFAULT_RANGE_SETTING, DEFAULT_LIGHT_RANGE, Variant::FLOAT);
@@ -147,6 +150,12 @@ namespace godot {
                     MIN_LIGHT_ENERGY_CANDELA);
         light->set_param(
                 Light3D::PARAM_ENERGY, light->get_param(Light3D::PARAM_ENERGY) * energy_candela / candela_of(*light));
+        if (light->get_param(Light3D::PARAM_ATTENUATION) > 0.0F) {
+            light->set_param(
+                    Light3D::PARAM_VOLUMETRIC_FOG_ENERGY,
+                    ProjectSettings::get_singleton()->get_setting(
+                            LIGHT_VOLUMETRIC_FOG_ENERGY_SETTING, DEFAULT_LIGHT_VOLUMETRIC_FOG_ENERGY));
+        }
         if (falloff.has(LIGHT_ANGLE_ATTENUATION_KEY)) {
             light->set_param(Light3D::PARAM_SPOT_ATTENUATION, falloff[LIGHT_ANGLE_ATTENUATION_KEY]);
         }

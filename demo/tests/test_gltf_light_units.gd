@@ -135,6 +135,9 @@ func test_a_light_falling_off_takes_its_candelas_of_its_own_setting() -> void:
     var falling:OmniLight3D = root.find_child("Falling", true, false) as OmniLight3D
     assert_almost_eq(falling.light_energy, CANDELA / float(ProjectSettings.get_setting("reloaded/models/light_falloff_candela")),
             0.0001, "its candelas over the falloff's setting")
+    assert_almost_eq(falling.light_volumetric_fog_energy,
+            float(ProjectSettings.get_setting("reloaded/scenery/lights/volumetric_fog_energy")), 0.0001,
+            "lighting the fog as a scenery's lamp")
     var writer:GLTFDocument = GLTFDocument.new()
     var written:GLTFState = GLTFState.new()
     assert_eq(writer.append_from_scene(root, written), OK)
