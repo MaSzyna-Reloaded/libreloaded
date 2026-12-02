@@ -52,13 +52,13 @@ namespace godot {
             static constexpr const char *LIGHT_SHAPE_AREA = "area";
             static constexpr const char *AREA_SIZE_KEY = "area_size";
 
-            /* The candelas of energy 1 of a light: of one falling off with the distance, of one of none */
-            static double _candela_of(const Light3D &p_light);
-
         protected:
             static void _bind_methods() {}
 
         public:
+            /// The candelas of energy 1 of a light: of one falling off with the distance, of one of none - as
+            /// a light's intensity [cd] and its energy are told of each other wherever one is set
+            static double candela_of(const Light3D &p_light);
             static void project_settings_register();
 
             Error _import_post_parse(const Ref<GLTFState> &p_state) override;
