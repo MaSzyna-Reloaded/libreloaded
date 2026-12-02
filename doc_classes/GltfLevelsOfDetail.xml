@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="GltfLevelsOfDetail" inherits="GLTFDocumentExtension" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		A glTF model's levels of detail ([code]MSFT_lod[/code]), which Godot reads none of.
+	</brief_description>
+	<description>
+		Registered with [GLTFDocument] as the library starts, so every glTF model read - by the game, a backend or an editor - draws its levels of detail. A node's lower levels (the extension's [code]ids[/code]), nodes of no scene, are put under the node where it stands, so a part posed carries them. Each level is drawn from the distance the node's extras give ([code]lod_distances_m[/code] [lb]m[rb]), else from where the node covers its share of the screen ([code]MSFT_screencoverage[/code]) at the camera's default field of view of 75 degrees; the node's own meshes up to it - one level drawn at a time (see [method levels_set]).
+		The nodes of levels are listed on the scene's root (see [method levels_get]), for an editor to show them and to set their distances anew.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="levels_get" qualifiers="static">
+			<return type="Dictionary" />
+			<param index="0" name="root" type="Node" />
+			<description>
+				The nodes of levels of a scene made of a glTF model, by their paths from [param root]: each a [Dictionary] of its glTF node's index ([code]"node"[/code]), its lower levels' node names under it ([code]"levels"[/code]), the distances each gives way to the next from [lb]m[rb] ([code]"distances"[/code]) and the margin they switch within [lb]m[rb] ([code]"hysteresis"[/code]) the model gives, the middle of its own meshes in the root's frame ([code]"center"[/code]) - where a distance to it is measured from - and the triangles of each level's meshes, its own first ([code]"triangles"[/code]). Empty of a model of no levels.
+			</description>
+		</method>
+		<method name="levels_set" qualifiers="static">
+			<return type="void" />
+			<param index="0" name="detailed" type="Node3D" />
+			<param index="1" name="levels" type="PackedStringArray" />
+			<param index="2" name="distances" type="PackedFloat64Array" />
+			<param index="3" name="hysteresis" type="float" />
+			<description>
+				Draws the levels of [param detailed] - its lower levels under it by their names in [param levels] - from [param distances] [lb]m[rb], as Godot's visibility ranges and parents draw them: a level's meshes from its distance on, the node's own up to the first; each mesh but the last level's shown while its own part of the next level (of its name and that level's ending, [code]Axle_1[/code] of [code]Axle_1_LOD1[/code]) is hidden for the camera being nearer, else the next level's still mesh: one level drawn at a time, never none and never two. Each mesh is measured from the middle of the node's meshes (its custom box), a mesh a channel turns ([code]rotation_control[/code]) from the still point of its turn. [param hysteresis] is not drawn: Godot's margin of no fading leaves a model built anew of neither level, and its fading draws both.
+			</description>
+		</method>
+		<method name="mesh_triangles" qualifiers="static">
+			<return type="int" />
+			<param index="0" name="mesh" type="Mesh" />
+			<description>
+				The triangles of [param mesh]'s surfaces of triangles, as its file has them; 0 of none.
+			</description>
+		</method>
+	</methods>
+</class>
