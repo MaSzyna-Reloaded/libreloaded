@@ -325,6 +325,14 @@
 				Shows or hides a part, by name, kept across rebuilds.
 			</description>
 		</method>
+		<method name="instance_set_repeat_count">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="count" type="int" />
+			<description>
+				How many times the model's part repeated - a platform wall's module, a fence's - is drawn in all, the copies a step further each along the model's [code]repeat_axis[/code] by its [code]repeat_pitch[/code], its end part after the last copy (the model format's [code]repeat[/code] of a node's extras). 0 draws as many as the model gives ([code]repeat_count[/code], 1 of none). The copies are drawn of one multimesh for each mesh of the part, nothing written into the model.
+			</description>
+		</method>
 		<method name="instance_set_replaceable_textures">
 			<return type="void" />
 			<param index="0" name="instance" type="RID" />
