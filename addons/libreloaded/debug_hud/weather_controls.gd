@@ -11,6 +11,16 @@ const CLOCK_REFRESH_INTERVAL: float = 0.1
 ## not stop the world; stopping it is the pause button's
 const TIME_SCALE_STEPS: Array[float] = [0.1, 0.25, 0.5, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 20.0]
 
+## The groups of controls it shows - an editor's panels show the time and the weather apart, the HUD
+## window all of them: the clock and its speed, the calendar, the weather, the fog
+enum Section { SETTINGS = 1, CALENDAR = 2, WEATHER = 4, FOG = 8 }
+const ALL_SECTIONS: int = Section.SETTINGS | Section.CALENDAR | Section.WEATHER | Section.FOG
+@export_flags("Settings", "Calendar", "Weather", "Fog") var sections: int = ALL_SECTIONS:
+    set(value):
+        sections = value
+        if is_node_ready():
+            _sections_show()
+
 ## The environment of the world being shown (attach_environment()); null in the menu, where the HUD
 ## and this window are hidden
 var _environment_node: EnvironmentNode = null
@@ -46,6 +56,7 @@ var _refresh_timer: Timer
 
 
 func _ready() -> void:
+    _sections_show()
     _wind_strength_slider.value_changed.connect(_on_wind_strength_changed)
     _wind_direction_slider.value_changed.connect(_on_wind_direction_changed)
     _rain_slider.value_changed.connect(_on_rain_changed)
@@ -72,6 +83,14 @@ func _ready() -> void:
     add_child(_refresh_timer)
     _refresh_timer.timeout.connect(_on_refresh_timeout)
     _refresh_timer.start()
+
+
+## Each group of controls shown as `sections` has it
+func _sections_show() -> void:
+    $Settings.visible = sections & Section.SETTINGS
+    $Calendar.visible = sections & Section.CALENDAR
+    $Weather.visible = sections & Section.WEATHER
+    $Fog.visible = sections & Section.FOG
 
 
 func _exit_tree() -> void:
