@@ -307,19 +307,6 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 16
 text = "--"
 
-[node name="Row" type="HBoxContainer" parent="Settings/SystemTimeGroup"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 8
-alignment = 1
-
-[node name="SystemTimeCheckBox" type="CheckBox" parent="Settings/SystemTimeGroup/Row"]
-unique_name_in_owner = true
-layout_mode = 2
-focus_mode = 0
-theme_override_font_sizes/font_size = 13
-text = "Use system time"
-
 [node name="TimeGroup" type="VBoxContainer" parent="Calendar"]
 layout_mode = 2
 mouse_filter = 2
@@ -349,6 +336,18 @@ theme_override_font_sizes/font_size = 13
 text = "12:00"
 horizontal_alignment = 2
 
+[node name="SystemTimeRow" type="HBoxContainer" parent="Calendar"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="SystemTimeCheckBox" type="CheckBox" parent="Calendar/SystemTimeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 13
+text = "Use system time"
+
 [node name="DayGroup" type="VBoxContainer" parent="Date/Fields"]
 layout_mode = 2
 mouse_filter = 2
@@ -369,7 +368,7 @@ alignment = 1
 [node name="DaySlider" type="HSlider" parent="Date/Fields/DayGroup/Row"]
 unique_name_in_owner = true
 focus_mode = 0
-custom_minimum_size = Vector2(80, 24)
+custom_minimum_size = Vector2(110, 24)
 layout_mode = 2
 size_flags_horizontal = 3
 min_value = 1.0
@@ -378,7 +377,7 @@ value = 1.0
 
 [node name="DayValueLabel" type="Label" parent="Date/Fields/DayGroup/Row"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(40, 0)
+custom_minimum_size = Vector2(28, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.86, 0.89, 0.85, 0.88)
 theme_override_font_sizes/font_size = 13
@@ -405,7 +404,7 @@ alignment = 1
 [node name="MonthSlider" type="HSlider" parent="Date/Fields/MonthGroup/Row"]
 unique_name_in_owner = true
 focus_mode = 0
-custom_minimum_size = Vector2(80, 24)
+custom_minimum_size = Vector2(110, 24)
 layout_mode = 2
 size_flags_horizontal = 3
 min_value = 1.0
@@ -414,7 +413,7 @@ value = 1.0
 
 [node name="MonthValueLabel" type="Label" parent="Date/Fields/MonthGroup/Row"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(40, 0)
+custom_minimum_size = Vector2(28, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.86, 0.89, 0.85, 0.88)
 theme_override_font_sizes/font_size = 13
@@ -441,7 +440,7 @@ alignment = 1
 [node name="YearSlider" type="HSlider" parent="Date/Fields/YearGroup/Row"]
 unique_name_in_owner = true
 focus_mode = 0
-custom_minimum_size = Vector2(80, 24)
+custom_minimum_size = Vector2(170, 24)
 layout_mode = 2
 size_flags_horizontal = 3
 min_value = 1900.0
@@ -450,7 +449,7 @@ value = 1900.0
 
 [node name="YearValueLabel" type="Label" parent="Date/Fields/YearGroup/Row"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(40, 0)
+custom_minimum_size = Vector2(44, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.86, 0.89, 0.85, 0.88)
 theme_override_font_sizes/font_size = 13
