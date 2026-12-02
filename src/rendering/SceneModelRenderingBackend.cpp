@@ -135,8 +135,9 @@ namespace godot {
         const char *const LIGHT_STATE_KEY = "light_state";
         const char *const LIGHT_STATE_LIT = "on";
         const char *const LIGHT_STATE_UNLIT = "off";
-        /* The key of a lens's extras of the light of the surroundings below which a lens of no channel
-         * is lit, and the model format's value of none */
+        /* The keys of a light's or a lens's extras saying it is lit by the light of the surroundings, and
+         * the light below which it is then, and the model format's value of none */
+        const char *const LIGHT_AMBIENT_KEY = "light_ambient";
         const char *const LIGHT_THRESHOLD_KEY = "light_threshold";
         constexpr double DEFAULT_LIGHT_THRESHOLD = 0.325;
         /* The glare shader's instance uniforms: its lamp's colour, the cosine of its spot's edge and
@@ -294,9 +295,18 @@ namespace godot {
                     of_light = true;
                 }
             }
-            // a lens of no channel lit by the light of the surroundings, below its threshold
+            // a lens of no channel lit by the light of the surroundings below its threshold, as it or its
+            // group says (_light_groups_resolve()), else lit always
             if (!of_light) {
-                lenses.push_back(LensControl{lens.part, StringName(), 0.0, lens.state, lens.threshold, true});
+                lenses.push_back(
+                        LensControl{
+                                lens.part,
+                                StringName(),
+                                lens.of_ambient_light ? 0.0 : 1.0,
+                                lens.state,
+                                lens.threshold,
+                                lens.of_ambient_light,
+                        });
                 if (lens.state != LIGHT_STATE_ANY) {
                     p_instance.lens_states[lens.part] = lens.state;
                 }
@@ -477,7 +487,8 @@ namespace godot {
                         extras.get(LIGHT_GLARE_KEY, true),
                 };
                 light_control.group = String(extras.get(LIGHT_ID_KEY, String()));
-                light_control.has_threshold = extras.has(LIGHT_THRESHOLD_KEY);
+                light_control.of_ambient_light = source.is_empty() && bool(extras.get(LIGHT_AMBIENT_KEY, false));
+                light_control.has_threshold = light_control.of_ambient_light && extras.has(LIGHT_THRESHOLD_KEY);
                 light_control.threshold = extras.get(LIGHT_THRESHOLD_KEY, DEFAULT_LIGHT_THRESHOLD);
                 p_instance.light_controls.push_back(light_control);
             }
@@ -543,6 +554,7 @@ namespace godot {
                                 0.0,
                                 lens_state,
                                 extras.get(LIGHT_THRESHOLD_KEY, DEFAULT_LIGHT_THRESHOLD),
+                                bool(extras.get(LIGHT_AMBIENT_KEY, false)),
                         });
             }
         }
@@ -592,13 +604,23 @@ namespace godot {
                 double default_value = 0.0;
         };
         HashMap<StringName, GroupChannel> channels;
+        // the groups lit by the light of the surroundings, as a light or a lens of theirs says
+        // (light_ambient), and the threshold one of them gives
+        HashSet<StringName> ambient;
         HashMap<StringName, double> thresholds;
         for (const LightControl &light: p_instance.light_controls) {
             if (!light.group.is_empty() && !light.source.is_empty() && !channels.has(light.group)) {
                 channels[light.group] = GroupChannel{light.source, light.default_value};
             }
+            if (!light.group.is_empty() && light.of_ambient_light) {
+                ambient.insert(light.group);
+                if (light.has_threshold && !thresholds.has(light.group)) {
+                    thresholds[light.group] = light.threshold;
+                }
+            }
         }
         // a layer's light_id is its lens's name of its light until the lenses are resolved (_read_model())
+        HashSet<StringName> lens_thresholds;
         for (const LensControl &lens: p_instance.lens_controls) {
             const Node *node = p_root->get_node_or_null(NodePath(String(lens.part)));
             const Dictionary own = node != nullptr && node->has_meta(EXTRAS_META)
@@ -611,10 +633,18 @@ namespace godot {
             if (!source.is_empty() && !channels.has(lens.source)) {
                 channels[lens.source] = GroupChannel{source, Dictionary(own_control).get(CONTROL_DEFAULT_KEY, 0.0)};
             }
-            if (own.has(LIGHT_THRESHOLD_KEY) && !thresholds.has(lens.source)) {
-                thresholds[lens.source] = lens.threshold;
+            if (lens.of_ambient_light) {
+                ambient.insert(lens.source);
+                if (own.has(LIGHT_THRESHOLD_KEY)) {
+                    lens_thresholds.insert(lens.part);
+                    if (!thresholds.has(lens.source)) {
+                        thresholds[lens.source] = lens.threshold;
+                    }
+                }
             }
         }
+        // a light of a group and no channel of its own: of the group's channel, else lit by the light of
+        // the surroundings if the group is, below its own threshold or the group's
         for (LightControl &light: p_instance.light_controls) {
             if (!light.source.is_empty() || light.group.is_empty()) {
                 continue;
@@ -622,12 +652,24 @@ namespace godot {
             if (const GroupChannel *channel = channels.getptr(light.group); channel != nullptr) {
                 light.source = channel->source;
                 light.default_value = channel->default_value;
+                light.of_ambient_light = false;
                 continue;
             }
-            light.of_ambient_light = true;
+            light.of_ambient_light = ambient.has(light.group);
             if (const double *threshold = thresholds.getptr(light.group);
-                !light.has_threshold && threshold != nullptr) {
+                light.of_ambient_light && !light.has_threshold && threshold != nullptr) {
                 light.threshold = *threshold;
+            }
+        }
+        // a lens of a group of no channel lit by the light of the surroundings if the group is
+        for (LensControl &lens: p_instance.lens_controls) {
+            if (channels.has(lens.source) || !ambient.has(lens.source)) {
+                continue;
+            }
+            lens.of_ambient_light = true;
+            if (const double *threshold = thresholds.getptr(lens.source);
+                !lens_thresholds.has(lens.part) && threshold != nullptr) {
+                lens.threshold = *threshold;
             }
         }
     }
