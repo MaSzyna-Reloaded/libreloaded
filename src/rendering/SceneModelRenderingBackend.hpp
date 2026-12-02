@@ -165,10 +165,11 @@ namespace godot {
             /* A light of the model, dimmed by a channel's value as its glTF extras' light_control says:
              * its own energy times the value - off at 0 - the default for a channel of no value; one of
              * a group of lights (its light_id, the model format's) and no channel of its own lit with
-             * its group - of the channel of the group's light or light layer, else while the light of
-             * the surroundings is below its threshold (its light_threshold, else its layer's); one of
-             * neither always lit. A lens of a light (extras' light_id naming the light's node, its
-             * semantic_id or the light_id the light has too) lit of the same channel */
+             * its group - of the channel of the group's light or light layer, else, of a group lit by
+             * the light of the surroundings (a light's or a layer's light_ambient), while that light is
+             * below its threshold (its light_threshold, else its group's); one of no group and no
+             * channel lit so of its own light_ambient; one of neither always lit. A lens of a light (extras' light_id
+             * naming the light's node, its semantic_id or the light_id the light has too) lit of the same channel */
             struct LightControl {
                     StringName part;
                     StringName source;
@@ -183,7 +184,7 @@ namespace godot {
                     /* Whether it has a glare (its extras' light_glare, true of none) */
                     bool glare = true;
                     /* Its group (its light_id), and its threshold of the light of the surroundings,
-                     * lit by it while it has no channel */
+                     * lit by it while it has no channel and it or its group says so (light_ambient) */
                     StringName group;
                     double threshold = 0.0;
                     bool has_threshold = false;
@@ -193,7 +194,8 @@ namespace godot {
              * dimmed by the light's level, or only while it is lit, or only while it is not */
             enum LightState { LIGHT_STATE_ANY, LIGHT_STATE_ON, LIGHT_STATE_OFF };
             /* A lens dimmed by a channel - its own light_control's, or its light's - or, of none, lit while
-             * the light of the surroundings is below its threshold (the model format's light_threshold) */
+             * the light of the surroundings is below its threshold (the model format's light_threshold) if
+             * it or its group says so (light_ambient), else lit always */
             struct LensControl {
                     StringName part;
                     StringName source;

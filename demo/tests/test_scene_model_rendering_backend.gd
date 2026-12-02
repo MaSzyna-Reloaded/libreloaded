@@ -802,15 +802,17 @@ const AMBIENT_LENS_MODEL:String = "user://scene_model_ambient_lenses.scn"
 
 
 ## A lens of no light and no channel of its own (a board's backlight) lit while the light of the
-## surroundings is below its threshold (the model format's light_threshold) and put out above it
+## surroundings is below its threshold (the model format's light_threshold) as it says so
+## (light_ambient) and put out above it; one that does not say so lit always, of any threshold
 func test_a_lens_of_no_channel_is_lit_below_its_light_threshold() -> void:
     var root:Node3D = Node3D.new()
     # the light of the surroundings is 0-1: a threshold above it always lit, one below never
-    for lens:Array in [["Dark", 2.0], ["Bright", -1.0]]:
+    for lens:Array in [["Dark", 2.0, true], ["Bright", -1.0, true], ["Steady", -1.0, false]]:
         var mesh:MeshInstance3D = MeshInstance3D.new()
         mesh.name = lens[0]
         mesh.mesh = BoxMesh.new()
-        mesh.set_meta(&"extras", {"light_id": "backlight", "light_state": "on", "light_threshold": lens[1]})
+        mesh.set_meta(&"extras", {"light_id": lens[0], "light_state": "on", "light_threshold": lens[1],
+                "light_ambient": lens[2]})
         root.add_child(mesh)
         mesh.owner = root
     var scene:PackedScene = PackedScene.new()
@@ -826,6 +828,7 @@ func test_a_lens_of_no_channel_is_lit_below_its_light_threshold() -> void:
 
     assert_true((attached.find_child("Dark", true, false) as Node3D).visible, "lit below its threshold")
     assert_false((attached.find_child("Bright", true, false) as Node3D).visible, "out above it")
+    assert_true((attached.find_child("Steady", true, false) as Node3D).visible, "lit always of no light_ambient")
     DirAccess.remove_absolute(ProjectSettings.globalize_path(AMBIENT_LENS_MODEL))
 
 
@@ -835,15 +838,18 @@ const LIGHT_GROUPS_MODEL:String = "user://scene_model_light_groups.scn"
 
 
 ## A light of a group and no channel of its own lit as its group is: below its threshold of the light
-## of the surroundings, or of the channel of its group's light layer; a light of neither always lit
+## of the surroundings as it says so (light_ambient), or of the channel of its group's light layer; a
+## light of no group lit so of its own light_ambient; a light of neither always lit, of any threshold
 func test_a_light_of_a_group_is_lit_as_its_group() -> void:
     var root:Node3D = Node3D.new()
     # the light of the surroundings is 0-1: a threshold above it always lit, one below never
     var lights:Dictionary = {
-        "Night": {"light_id": "lamp", "light_threshold": 2.0},
-        "Day": {"light_id": "sign", "light_threshold": -1.0},
+        "Night": {"light_id": "lamp", "light_ambient": true, "light_threshold": 2.0},
+        "Day": {"light_id": "sign", "light_ambient": true, "light_threshold": -1.0},
         "Beacon": {"light_id": "beacon"},
         "Always": {},
+        "Steady": {"light_id": "steady", "light_threshold": -1.0},
+        "Lone": {"light_ambient": true, "light_threshold": -1.0},
     }
     for light_name:String in lights:
         var light:SpotLight3D = SpotLight3D.new()
@@ -872,6 +878,8 @@ func test_a_light_of_a_group_is_lit_as_its_group() -> void:
     assert_false((attached.find_child("Day", true, false) as Light3D).visible, "out above it")
     assert_false((attached.find_child("Beacon", true, false) as Light3D).visible, "out of its layer's channel")
     assert_true((attached.find_child("Always", true, false) as Light3D).visible, "of no group always lit")
+    assert_true((attached.find_child("Steady", true, false) as Light3D).visible, "lit always of no light_ambient")
+    assert_false((attached.find_child("Lone", true, false) as Light3D).visible, "of no group out above its own")
     ModelRenderingServer.instance_set_channels(_instance, {"beacon.level": 1.0})
     assert_true((attached.find_child("Beacon", true, false) as Light3D).visible, "lit as its layer's channel is set")
     DirAccess.remove_absolute(ProjectSettings.globalize_path(LIGHT_GROUPS_MODEL))
@@ -1094,14 +1102,14 @@ func test_a_sound_plays_as_its_light_group_is_lit() -> void:
     _instance = RID()
 
     var dusk:SfxPlayer3D = _sound_instance("nonzero", true, 0.0, ModelRenderingServer.INSTANCER_NODES,
-            "light.leds", {"light_id": "leds", "light_threshold": 2.0})
+            "light.leds", {"light_id": "leds", "light_ambient": true, "light_threshold": 2.0})
     await wait_process_frames(3)
     assert_true(dusk.is_playing(&"sound"), "played while its group is lit of the light of the surroundings")
     ModelRenderingServer.instance_free(_instance)
     _instance = RID()
 
     var day:SfxPlayer3D = _sound_instance("nonzero", true, 0.0, ModelRenderingServer.INSTANCER_NODES,
-            "light.leds", {"light_id": "leds", "light_threshold": -1.0})
+            "light.leds", {"light_id": "leds", "light_ambient": true, "light_threshold": -1.0})
     await wait_process_frames(3)
     assert_false(day.is_playing(&"sound"), "silent while it is out of the light of the surroundings")
 

@@ -111,7 +111,7 @@
 			<return type="Dictionary" />
 			<param index="0" name="instance" type="RID" />
 			<description>
-				The channels the instance tells of itself, its backend their one author: [code]{channel: value}[/code]. A light group of the model (the glTF extras [code]light_id[/code]) tells [code]light.&lt;light_id&gt;[/code], 1 while the group is lit - by its [code]light_control[/code], else below its [code]light_threshold[/code] of the light of the surroundings - and 0 while it is not; a sound or an emitter of the model plays of it. None sets them by [method instance_set_channels].
+				The channels the instance tells of itself, its backend their one author: [code]{channel: value}[/code]. A light group of the model (the glTF extras [code]light_id[/code]) tells [code]light.&lt;light_id&gt;[/code], 1 while the group is lit - by its [code]light_control[/code], else, as it says so by [code]light_ambient[/code], below its [code]light_threshold[/code] of the light of the surroundings, else always - and 0 while it is not; a sound or an emitter of the model plays of it. None sets them by [method instance_set_channels].
 			</description>
 		</method>
 		<method name="instance_get_part_controls" qualifiers="const">
