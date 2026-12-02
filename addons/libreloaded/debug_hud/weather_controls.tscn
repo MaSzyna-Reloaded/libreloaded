@@ -296,12 +296,12 @@ theme_override_font_sizes/font_size = 13
 text = "470 m"
 horizontal_alignment = 2
 
-[node name="SystemTimeGroup" type="VBoxContainer" parent="Settings"]
+[node name="SystemTimeGroup" type="VBoxContainer" parent="Calendar"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="SimulationTime" type="Label" parent="Settings/SystemTimeGroup"]
+[node name="SimulationTime" type="Label" parent="Calendar/SystemTimeGroup"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
