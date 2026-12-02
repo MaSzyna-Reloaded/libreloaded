@@ -17,6 +17,8 @@ namespace godot {
         const char *const EXTRAS_KEY = "extras";
         /* The glTF's nodes, by their index */
         const char *const NODES_KEY = "nodes";
+        /* The meta of a glTF node Godot writes its extras of */
+        const char *const EXTRAS_META = "extras";
     } // namespace
 
     void GltfLightUnits::project_settings_register() {
@@ -56,7 +58,8 @@ namespace godot {
     }
 
     /* A light written back in the format's units, as _import_post_parse() and _import_node() read it:
-     * Godot writes a light's energy as its intensity and its range as it is */
+     * Godot writes a light's energy as its intensity and its range as it is; an area light, of no type
+     * of the format's, a point of its colour, its shape and size in its node's extras */
     void GltfLightUnits::_convert_scene_node(
             const Ref<GLTFState> &p_state, const Ref<GLTFNode> &p_gltf_node, Node *p_scene_node) {
         const Light3D *node = Object::cast_to<Light3D>(p_scene_node);
@@ -66,6 +69,16 @@ namespace godot {
             return;
         }
         const Ref<GLTFLight> light = lights[index];
+        if (const AreaLight3D *area = Object::cast_to<AreaLight3D>(p_scene_node); area != nullptr) {
+            // its shape and rectangle in its node's extras, as _generate_scene_node() reads them back
+            Dictionary extras = Dictionary(p_gltf_node->get_meta(EXTRAS_META, Dictionary())).duplicate();
+            extras[LIGHT_SHAPE_KEY] = LIGHT_SHAPE_AREA;
+            extras[AREA_SIZE_KEY] = Array::make(area->get_area_size().x, area->get_area_size().y);
+            p_gltf_node->set_meta(EXTRAS_META, extras);
+            light->set_light_type(POINT_LIGHT);
+            light->set_color(node->get_color().srgb_to_linear());
+            light->set_range(static_cast<float>(node->get_param(Light3D::PARAM_RANGE)));
+        }
         const String type = light->get_light_type();
         if (type != POINT_LIGHT && type != SPOT_LIGHT) {
             return;
