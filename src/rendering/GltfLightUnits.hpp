@@ -12,7 +12,9 @@ namespace godot {
      * is; a light's falloff and its shadows its node's extras give (LIGHT_ATTENUATION_KEY,
      * LIGHT_ANGLE_ATTENUATION_KEY, LIGHT_SHADOWS_KEY) and an area light of its shape (LIGHT_SHAPE_KEY),
      * which the extension has none of. Registered with GLTFDocument as
-     * the library starts, it works on every glTF read - imported into a project and its packs, or read at run time. */
+     * the library starts, it works on every glTF read - imported into a project and its packs, or read at run time -
+     * and back on every glTF written of a scene: a light's energy written as its intensity [cd] of the same setting,
+     * one LIGHT_DEFAULT_RANGE_SETTING far written of no range, as it was read. */
     class GltfLightUnits : public GLTFDocumentExtension {
             GDCLASS(GltfLightUnits, GLTFDocumentExtension)
 
@@ -49,6 +51,8 @@ namespace godot {
             static void project_settings_register();
 
             Error _import_post_parse(const Ref<GLTFState> &p_state) override;
+            Error _export_preflight(const Ref<GLTFState> &p_state, Node *p_root) override;
+            Error _export_preserialize(const Ref<GLTFState> &p_state) override;
             Node3D *_generate_scene_node(
                     const Ref<GLTFState> &p_state, const Ref<GLTFNode> &p_gltf_node, Node *p_scene_parent) override;
             Error _import_node(
