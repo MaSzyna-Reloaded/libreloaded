@@ -115,3 +115,39 @@ func test_a_model_written_again_keeps_its_lights_candelas_and_ranges() -> void:
     assert_eq(by_intensity.filter(func(light:Dictionary) -> bool: return light.has("range")).size(), 1,
             "a range of the one of its own alone")
 
+
+## An area light written as the format has it - a point of its candelas, its shape and rectangle in
+## its node's extras - and read back an area light of its size
+func test_an_area_light_is_written_a_point_of_its_shape_and_read_back() -> void:
+    var root:Node3D = Node3D.new()
+    var area:AreaLight3D = AreaLight3D.new()
+    area.name = "Area"
+    area.area_size = AREA_SIZE
+    area.light_energy = CANDELA / float(ProjectSettings.get_setting(ENERGY_CANDELA_SETTING))
+    area.light_color = Color(1.0, 0.5, 0.25)
+    root.add_child(area)
+    area.owner = root
+    var writer:GLTFDocument = GLTFDocument.new()
+    var written:GLTFState = GLTFState.new()
+    assert_eq(writer.append_from_scene(root, written), OK)
+    root.free()
+    var glb:PackedByteArray = writer.generate_buffer(written)
+    var json:Dictionary = JSON.parse_string(glb.slice(20, 20 + glb.decode_u32(12)).get_string_from_utf8())
+
+    var light:Dictionary = json["extensions"]["KHR_lights_punctual"]["lights"][0]
+    assert_eq(light["type"], "point", "a point")
+    assert_almost_eq(float(light["intensity"]), CANDELA, 0.01, "of its candelas")
+    var node:Dictionary = (json["nodes"] as Array).filter(func(each:Dictionary) -> bool: return each.has("extensions"))[0]
+    assert_eq(node.get("extras", {}).get("light_shape"), "area", "its shape")
+    assert_eq(node.get("extras", {}).get("area_size"), [AREA_SIZE.x, AREA_SIZE.y], "its rectangle")
+    var reader:GLTFDocument = GLTFDocument.new()
+    var read:GLTFState = GLTFState.new()
+    # its JSON alone: a scene of no mesh has no data in its buffer
+    json.erase("buffers")
+    assert_eq(reader.append_from_buffer(JSON.stringify(json).to_utf8_buffer(), "", read), OK)
+    var scene:Node = reader.generate_scene(read)
+    var back:AreaLight3D = scene.find_child("Area", true, false) as AreaLight3D
+    assert_not_null(back, "read back an area light")
+    assert_eq(back.area_size, AREA_SIZE, "of its rectangle")
+    assert_true(back.light_color.is_equal_approx(Color(1.0, 0.5, 0.25)), "of its colour")
+    scene.free()
