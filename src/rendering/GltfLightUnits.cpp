@@ -23,12 +23,6 @@ namespace godot {
         ReloadedProjectSetting::add(
                 LIGHT_ENERGY_CANDELA_SETTING, DEFAULT_LIGHT_ENERGY_CANDELA, Variant::FLOAT, PROPERTY_HINT_RANGE,
                 "1,100000,1,or_greater");
-        ReloadedProjectSetting::add(
-                LIGHT_VOLUMETRIC_FOG_ENERGY_SETTING, DEFAULT_LIGHT_VOLUMETRIC_FOG_ENERGY, Variant::FLOAT,
-                PROPERTY_HINT_RANGE, "0,64,0.1");
-        ReloadedProjectSetting::add(
-                LIGHT_FALLOFF_CANDELA_SETTING, DEFAULT_LIGHT_FALLOFF_CANDELA, Variant::FLOAT, PROPERTY_HINT_RANGE,
-                "1,100000,1,or_greater");
         ReloadedProjectSetting::add(LIGHT_DEFAULT_RANGE_SETTING, DEFAULT_LIGHT_RANGE, Variant::FLOAT);
         ReloadedProjectSetting::add(
                 LIGHT_ATTENUATION_SETTING, DEFAULT_LIGHT_ATTENUATION, Variant::FLOAT, PROPERTY_HINT_RANGE, "0,4,0.01");
@@ -84,13 +78,11 @@ namespace godot {
         }
     }
 
-    double GltfLightUnits::candela_of(const Light3D &p_light) {
-        const ProjectSettings *settings = ProjectSettings::get_singleton();
-        const char *setting = p_light.get_param(Light3D::PARAM_ATTENUATION) > 0.0F ? LIGHT_FALLOFF_CANDELA_SETTING
-                                                                                   : LIGHT_ENERGY_CANDELA_SETTING;
-        const double fallback = p_light.get_param(Light3D::PARAM_ATTENUATION) > 0.0F ? DEFAULT_LIGHT_FALLOFF_CANDELA
-                                                                                     : DEFAULT_LIGHT_ENERGY_CANDELA;
-        return MAX(static_cast<double>(settings->get_setting(setting, fallback)), MIN_LIGHT_ENERGY_CANDELA);
+    double GltfLightUnits::candela_of(const Light3D & /* p_light */) {
+        return MAX(
+                static_cast<double>(ProjectSettings::get_singleton()->get_setting(
+                        LIGHT_ENERGY_CANDELA_SETTING, DEFAULT_LIGHT_ENERGY_CANDELA)),
+                MIN_LIGHT_ENERGY_CANDELA);
     }
 
     /* A light of its node's shape "area" made an area light (AreaLight3D) in place of its point: its
@@ -143,19 +135,6 @@ namespace godot {
                 falloff.get(
                         LIGHT_ATTENUATION_KEY, ProjectSettings::get_singleton()->get_setting(
                                                        LIGHT_ATTENUATION_SETTING, DEFAULT_LIGHT_ATTENUATION)));
-        // read of the vehicles' candelas (_import_post_parse()); one falling off with the distance of its own
-        const double energy_candela =
-                MAX(static_cast<double>(ProjectSettings::get_singleton()->get_setting(
-                            LIGHT_ENERGY_CANDELA_SETTING, DEFAULT_LIGHT_ENERGY_CANDELA)),
-                    MIN_LIGHT_ENERGY_CANDELA);
-        light->set_param(
-                Light3D::PARAM_ENERGY, light->get_param(Light3D::PARAM_ENERGY) * energy_candela / candela_of(*light));
-        if (light->get_param(Light3D::PARAM_ATTENUATION) > 0.0F) {
-            light->set_param(
-                    Light3D::PARAM_VOLUMETRIC_FOG_ENERGY,
-                    ProjectSettings::get_singleton()->get_setting(
-                            LIGHT_VOLUMETRIC_FOG_ENERGY_SETTING, DEFAULT_LIGHT_VOLUMETRIC_FOG_ENERGY));
-        }
         if (falloff.has(LIGHT_ANGLE_ATTENUATION_KEY)) {
             light->set_param(Light3D::PARAM_SPOT_ATTENUATION, falloff[LIGHT_ANGLE_ATTENUATION_KEY]);
         }

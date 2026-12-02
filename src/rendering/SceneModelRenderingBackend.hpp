@@ -30,6 +30,17 @@ namespace godot {
         public:
             /// The name it is registered with in ModelRenderingServer (ModelData.rendering_backend)
             static constexpr const char *NAME = "scene";
+            /// A static instance's lights - a scenery's lamp, an asset's - as bright as their energy times
+            /// this, a street lamp of 1300 cd lighting the platform 10 m below, and lighting the volumetric
+            /// fog by this much, as libmaszyna's scenery lamps; a dynamic one's - a vehicle's - as its
+            /// model gives them
+            static constexpr const char *SCENERY_LIGHT_ENERGY_SETTING = "reloaded/scenery/lights/energy";
+            static constexpr double DEFAULT_SCENERY_LIGHT_ENERGY = 30.0;
+            static constexpr const char *SCENERY_LIGHT_VOLUMETRIC_FOG_ENERGY_SETTING =
+                    "reloaded/scenery/lights/volumetric_fog_energy";
+            static constexpr double DEFAULT_SCENERY_LIGHT_VOLUMETRIC_FOG_ENERGY = 4.0;
+
+            static void project_settings_register();
             /// The layers an instance is drawn on until it is given others: Godot's, the first
             static constexpr uint32_t DEFAULT_LAYER_MASK = 1;
 

@@ -15,9 +15,7 @@ namespace godot {
      * which the extension has none of. Registered with GLTFDocument as
      * the library starts, it works on every glTF read - imported into a project and its packs, or read at run time -
      * and back on every glTF written of a scene: a light's energy written as its intensity [cd] of the same setting,
-     * one LIGHT_DEFAULT_RANGE_SETTING far written of no range, as it was read. A light falling off with the
-     * distance (light_attenuation above 0) takes its candelas of LIGHT_FALLOFF_CANDELA_SETTING in place of
-     * LIGHT_ENERGY_CANDELA_SETTING - the vehicles' lamps, of none, as they were. */
+     * one LIGHT_DEFAULT_RANGE_SETTING far written of no range, as it was read. */
     class GltfLightUnits : public GLTFDocumentExtension {
             GDCLASS(GltfLightUnits, GLTFDocumentExtension)
 
@@ -26,17 +24,6 @@ namespace godot {
             /// of other models - and how far a light of no range reaches [m]
             static constexpr const char *LIGHT_ENERGY_CANDELA_SETTING = "reloaded/models/light_energy_candela";
             static constexpr double DEFAULT_LIGHT_ENERGY_CANDELA = 3000.0;
-            /// The candelas of energy 1 of a light falling off with the distance (its light_attenuation
-            /// above 0): its brightness at its source the inverse square of the distance brings down, a
-            /// street lamp of 1300 cd lighting the platform 10 m below
-            static constexpr const char *LIGHT_FALLOFF_CANDELA_SETTING = "reloaded/models/light_falloff_candela";
-            static constexpr double DEFAULT_LIGHT_FALLOFF_CANDELA = 100.0;
-            /// How much a light falling off with the distance - a street lamp's - lights the volumetric fog
-            /// (Light3D's PARAM_VOLUMETRIC_FOG_ENERGY): the glow about it in the mist, as libmaszyna's
-            /// scenery lamps; a light of none - a vehicle's lamp - as Godot reads it
-            static constexpr const char *LIGHT_VOLUMETRIC_FOG_ENERGY_SETTING =
-                    "reloaded/scenery/lights/volumetric_fog_energy";
-            static constexpr double DEFAULT_LIGHT_VOLUMETRIC_FOG_ENERGY = 4.0;
             static constexpr const char *LIGHT_DEFAULT_RANGE_SETTING = "reloaded/models/light_default_range";
             static constexpr double DEFAULT_LIGHT_RANGE = 60.0;
             /// A light's node's extras of its falloff: how it dims with the distance (Light3D's
@@ -62,8 +49,8 @@ namespace godot {
             static void _bind_methods() {}
 
         public:
-            /// The candelas of energy 1 of a light: of one falling off with the distance, of one of none - as
-            /// a light's intensity [cd] and its energy are told of each other wherever one is set
+            /// The candelas of energy 1 of a light (LIGHT_ENERGY_CANDELA_SETTING) - as a light's intensity [cd]
+            /// and its energy are told of each other wherever one is set
             static double candela_of(const Light3D &p_light);
             static void project_settings_register();
 

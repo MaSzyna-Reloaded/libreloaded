@@ -875,3 +875,37 @@ func test_a_light_of_a_group_is_lit_as_its_group() -> void:
     ModelRenderingServer.instance_set_channels(_instance, {"beacon.level": 1.0})
     assert_true((attached.find_child("Beacon", true, false) as Light3D).visible, "lit as its layer's channel is set")
     DirAccess.remove_absolute(ProjectSettings.globalize_path(LIGHT_GROUPS_MODEL))
+
+
+## A static instance's light (a scenery's lamp) of the scenery's brightness and fog, a dynamic one's (a
+## vehicle's lamp) of its model's own
+func test_a_scenery_s_lamp_is_of_the_scenery_s_brightness_and_a_vehicle_s_of_its_own() -> void:
+    var root:Node3D = Node3D.new()
+    var light:SpotLight3D = SpotLight3D.new()
+    light.name = "Lamp"
+    light.light_energy = 0.5
+    root.add_child(light)
+    light.owner = root
+    var scene:PackedScene = PackedScene.new()
+    scene.pack(root)
+    root.free()
+    assert_eq(ResourceSaver.save(scene, LIGHT_GROUPS_MODEL), OK)
+    var model:Resource = ModelRenderingServer.model_load(BACKEND, LIGHT_GROUPS_MODEL)
+    var energies:Dictionary = {}
+    for kind:int in [ModelRenderingServer.INSTANCE_KIND_STATIC, ModelRenderingServer.INSTANCE_KIND_DYNAMIC]:
+        var attached:Node3D = Node3D.new()
+        add_child_autofree(attached)
+        var instance:RID = ModelRenderingServer.instance_create(BACKEND, model, ModelRenderingServer.INSTANCER_NODES, kind)
+        ModelRenderingServer.instance_attach_object_instance_id(instance, attached.get_instance_id())
+        ModelRenderingServer.instance_build(instance)
+        energies[kind] = (attached.find_child("Lamp", true, false) as Light3D)
+        assert_not_null(energies[kind])
+        if energies[kind]:
+            energies[kind] = [(energies[kind] as Light3D).light_energy, (energies[kind] as Light3D).light_volumetric_fog_energy]
+        ModelRenderingServer.instance_free(instance)
+    var scenery:float = ProjectSettings.get_setting("reloaded/scenery/lights/energy")
+    assert_almost_eq(float(energies[ModelRenderingServer.INSTANCE_KIND_STATIC][0]), 0.5 * scenery, 0.001, "a scenery's lamp brighter")
+    assert_almost_eq(float(energies[ModelRenderingServer.INSTANCE_KIND_STATIC][1]),
+            float(ProjectSettings.get_setting("reloaded/scenery/lights/volumetric_fog_energy")), 0.001, "lighting the fog")
+    assert_almost_eq(float(energies[ModelRenderingServer.INSTANCE_KIND_DYNAMIC][0]), 0.5, 0.001, "a vehicle's lamp its own")
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(LIGHT_GROUPS_MODEL))
