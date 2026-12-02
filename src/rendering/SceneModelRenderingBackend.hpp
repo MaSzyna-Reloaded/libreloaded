@@ -114,10 +114,13 @@ namespace godot {
                     double limit_max = 0.0;
             };
 
-            /* A light dimmed by a channel's value, as its glTF extras' light_control says: its own
-             * energy times the value - off at 0 - the default for a channel of no value; and a lens
-             * of a light (extras' light_id naming the light's node, its semantic_id or the light_id
-             * the light has too), its emission of the same channel */
+            /* A light of the model, dimmed by a channel's value as its glTF extras' light_control says:
+             * its own energy times the value - off at 0 - the default for a channel of no value; one of
+             * a group of lights (its light_id, the model format's) and no channel of its own lit with
+             * its group - of the channel of the group's light or light layer, else while the light of
+             * the surroundings is below its threshold (its light_threshold, else its layer's); one of
+             * neither always lit. A lens of a light (extras' light_id naming the light's node, its
+             * semantic_id or the light_id the light has too) lit of the same channel */
             struct LightControl {
                     StringName part;
                     StringName source;
@@ -131,6 +134,12 @@ namespace godot {
                     float cos_outer = -1.0F;
                     /* Whether it has a glare (its extras' light_glare, true of none) */
                     bool glare = true;
+                    /* Its group (its light_id), and its threshold of the light of the surroundings,
+                     * lit by it while it has no channel */
+                    StringName group;
+                    double threshold = 0.0;
+                    bool has_threshold = false;
+                    bool of_ambient_light = false;
             };
             /* Which state of its light a lens's mesh is (the model format's light_state): drawn always,
              * dimmed by the light's level, or only while it is lit, or only while it is not */
@@ -252,6 +261,10 @@ namespace godot {
             HashMap<uint64_t, uint64_t> model_versions;
 
             static void _read_model(InstanceData &p_instance);
+            /* The lights of a group of no channel of their own given their group's: of its light of a
+             * channel, else of its layer's own light_control; of none lit by the light of the
+             * surroundings below their threshold, else their layer's (p_root the model's scene) */
+            static void _light_groups_resolve(Node *p_root, InstanceData &p_instance);
             void _model_follow(InstanceData &p_instance);
             void _on_model_changed(uint64_t p_model);
             static void _replace_materials(InstanceData &p_instance);
