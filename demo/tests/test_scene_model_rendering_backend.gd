@@ -909,3 +909,199 @@ func test_a_scenery_s_lamp_is_of_the_scenery_s_brightness_and_a_vehicle_s_of_its
             float(ProjectSettings.get_setting("reloaded/scenery/lights/volumetric_fog_energy")), 0.001, "lighting the fog")
     assert_almost_eq(float(energies[ModelRenderingServer.INSTANCE_KIND_DYNAMIC][0]), 0.5, 0.001, "a vehicle's lamp its own")
     DirAccess.remove_absolute(ProjectSettings.globalize_path(LIGHT_GROUPS_MODEL))
+
+
+## A model of a sound of a channel (the model format's sound_control): a bell played as `play` says
+const SOUND_MODEL:String = "user://scene_model_sound.scn"
+const SOUND_CHANNEL:String = "bell.level"
+## Where the instance of the bell stands
+const SOUND_PLACE:Transform3D = Transform3D(Basis.IDENTITY, Vector3(3.0, 0.0, -2.0))
+
+
+func _sound_instance(play:String, looped:bool, default_value:float = 0.0,
+        instancer:ModelRenderingServer.Instancer = ModelRenderingServer.INSTANCER_NODES, source:String = SOUND_CHANNEL,
+        layer:Dictionary = {}) -> SfxPlayer3D:
+    var sound:AudioStreamWAV = AudioStreamWAV.new()
+    sound.format = AudioStreamWAV.FORMAT_16_BITS
+    sound.mix_rate = 8000
+    var data:PackedByteArray = PackedByteArray()
+    # a tenth of a second
+    data.resize(1600)
+    sound.data = data
+    var root:Node3D = Node3D.new()
+    var bell:Node3D = Node3D.new()
+    bell.name = "Bell"
+    if play:
+        bell.set_meta(&"extras", {"sound_control": {"source": source, "default": default_value, "play": play}})
+    bell.set_meta(&"sounds", [{"stream": sound, "source": {"loop": looped}, "emitter": {"positional": {}}}])
+    root.add_child(bell)
+    bell.owner = root
+    # a light layer of `layer`'s extras beside it
+    if layer:
+        var leds:MeshInstance3D = MeshInstance3D.new()
+        leds.name = "Leds"
+        leds.mesh = BoxMesh.new()
+        leds.set_meta(&"extras", layer)
+        root.add_child(leds)
+        leds.owner = root
+    var scene:PackedScene = PackedScene.new()
+    scene.pack(root)
+    root.free()
+    assert_eq(ResourceSaver.save(scene, SOUND_MODEL), OK)
+    var attached:Node3D = Node3D.new()
+    add_child_autofree(attached)
+    _instance = ModelRenderingServer.instance_create(BACKEND, ModelRenderingServer.model_load(BACKEND, SOUND_MODEL),
+            instancer, ModelRenderingServer.INSTANCE_KIND_STATIC)
+    ModelRenderingServer.instance_attach_object_instance_id(_instance, attached.get_instance_id())
+    ModelRenderingServer.instance_set_transform(_instance, SOUND_PLACE)
+    ModelRenderingServer.instance_build(_instance)
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(SOUND_MODEL))
+    if instancer == ModelRenderingServer.INSTANCER_OPTIMIZED:
+        var holder:Node = get_tree().root.get_node_or_null(^"ModelSounds")
+        for found:Node in holder.get_children(true) if holder else []:
+            return found
+        return null
+    var bell_made:Node = attached.find_child("Bell", true, false)
+    for child:Node in bell_made.get_children(true) if bell_made else []:
+        if child is SfxPlayer3D:
+            return child
+    return null
+
+
+func _channel_set(value:float) -> void:
+    ModelRenderingServer.instance_set_channels(_instance, {SOUND_CHANNEL: value})
+    await wait_process_frames(3)
+
+
+## "nonzero" looped: played while its channel is not 0, on past its file's length, as loud as it;
+## stopped at 0
+func test_a_looped_sound_plays_while_its_channel_is_not_zero() -> void:
+    var player:SfxPlayer3D = _sound_instance("nonzero", true)
+    assert_not_null(player, "its gnd-sfx player")
+    assert_false(player.is_playing(&"sound"), "silent of its channel at 0")
+    await _channel_set(0.5)
+    await wait_seconds(0.35)
+    assert_true(player.is_playing(&"sound"), "on past its file's length, looped")
+    assert_almost_eq(player.get_parameter(&"level"), 0.5, 0.0001, "as loud as its channel")
+    await _channel_set(0.0)
+    assert_false(player.is_playing(&"sound"), "stopped at 0")
+
+
+## "nonzero" of no loop: started as its channel rises of 0 and played to its end, not stopped at 0
+func test_a_one_shot_sound_starts_as_its_channel_comes_on_and_plays_to_its_end() -> void:
+    var player:SfxPlayer3D = _sound_instance("nonzero", false)
+    await _channel_set(1.0)
+    assert_true(player.is_playing(&"sound"), "started")
+    await _channel_set(0.0)
+    assert_true(player.is_playing(&"sound"), "not stopped at 0")
+    await wait_seconds(0.3)
+    assert_false(player.is_playing(&"sound"), "to its end")
+
+
+## "zero": played while its channel is 0, fully, stopped above it
+func test_a_sound_plays_while_its_channel_is_zero() -> void:
+    var player:SfxPlayer3D = _sound_instance("zero", true)
+    await _channel_set(0.0)
+    assert_true(player.is_playing(&"sound"), "played at 0")
+    assert_almost_eq(player.get_parameter(&"level"), 1.0, 0.0001, "fully")
+    await _channel_set(0.4)
+    assert_false(player.is_playing(&"sound"), "stopped above 0")
+
+
+## "always" played whatever its channel, fully; "never" never
+func test_a_sound_always_or_never_played() -> void:
+    var always:SfxPlayer3D = _sound_instance("always", true)
+    await _channel_set(0.0)
+    assert_true(always.is_playing(&"sound"), "always played")
+    assert_almost_eq(always.get_parameter(&"level"), 1.0, 0.0001, "fully")
+    ModelRenderingServer.instance_free(_instance)
+    var never:SfxPlayer3D = _sound_instance("never", true, 1.0)
+    await _channel_set(1.0)
+    assert_false(never.is_playing(&"sound"), "never played")
+
+
+## A sound played once as its channel rises of 0, not again while it stays on, again at the next rise
+func test_a_sound_plays_once_as_its_channel_rises() -> void:
+    var player:SfxPlayer3D = _sound_instance("rising", false)
+    await _channel_set(1.0)
+    assert_true(player.is_playing(&"sound"), "played as it rose")
+    await wait_seconds(0.3)
+    assert_false(player.is_playing(&"sound"), "once, to its end")
+    await _channel_set(0.8)
+    assert_false(player.is_playing(&"sound"), "not again while on")
+    ModelRenderingServer.instance_set_channels(_instance, {SOUND_CHANNEL: 0.0})
+    await _channel_set(1.0)
+    assert_true(player.is_playing(&"sound"), "again at the next rise")
+
+
+## A sound played once as its channel falls to 0, as loud as it was
+func test_a_sound_plays_once_as_its_channel_falls() -> void:
+    var player:SfxPlayer3D = _sound_instance("falling", false)
+    await _channel_set(0.6)
+    assert_false(player.is_playing(&"sound"), "not as it rose")
+    await _channel_set(0.0)
+    assert_true(player.is_playing(&"sound"), "played as it fell")
+    assert_almost_eq(player.get_parameter(&"level"), 0.6, 0.0001, "as loud as it was")
+
+
+## A hidden instance's sounds silent
+func test_a_hidden_instance_s_sound_is_silent() -> void:
+    var player:SfxPlayer3D = _sound_instance("always", true)
+    await _channel_set(0.0)
+    assert_true(player.is_playing(&"sound"), "played")
+    ModelRenderingServer.instance_set_visible(_instance, false)
+    await wait_process_frames(3)
+    assert_false(player.is_playing(&"sound"), "silent hidden")
+
+
+## A sound of no channel made, never played by the model: its player's own to play
+func test_a_sound_of_no_channel_is_played_only_as_told() -> void:
+    var player:SfxPlayer3D = _sound_instance("", true)
+    assert_not_null(player, "its player made")
+    await _channel_set(1.0)
+    assert_false(player.is_playing(&"sound"), "not by a channel")
+    player.play(&"sound")
+    await _channel_set(0.0)
+    assert_true(player.is_playing(&"sound"), "played as told, not stopped by a channel")
+
+
+## A sound of an instance of no nodes (optimized) played as well, where its node stands
+func test_a_sound_of_an_instance_of_no_nodes_plays_where_its_node_stands() -> void:
+    var player:SfxPlayer3D = _sound_instance("nonzero", true, 0.0, ModelRenderingServer.INSTANCER_OPTIMIZED)
+    assert_not_null(player, "its gnd-sfx player")
+    assert_almost_eq(player.global_position, SOUND_PLACE.origin, Vector3.ONE * 0.001, "where the instance stands")
+    await _channel_set(1.0)
+    assert_true(player.is_playing(&"sound"), "played of its channel")
+    ModelRenderingServer.instance_free(_instance)
+    _instance = RID()
+    await wait_process_frames(2)
+    assert_false(is_instance_valid(player), "freed with the instance")
+
+
+## A sound of a light group's channel (light.<light_id>) played as the backend lights the group: on
+## rising as its layer comes on of the layer's own channel, a layer lit of the light of the
+## surroundings heard from the start
+func test_a_sound_plays_as_its_light_group_is_lit() -> void:
+    var player:SfxPlayer3D = _sound_instance("rising", false, 0.0, ModelRenderingServer.INSTANCER_NODES,
+            "light.leds", {"light_id": "leds", "light_control": {"source": "board.power", "default": 0.0}})
+    await wait_process_frames(3)
+    assert_false(player.is_playing(&"sound"), "silent while its group is out")
+    ModelRenderingServer.instance_set_channels(_instance, {"board.power": 1.0})
+    await wait_process_frames(3)
+    assert_true(player.is_playing(&"sound"), "started as its group comes on")
+    assert_eq(ModelRenderingServer.instance_get_own_channels(_instance), {"light.leds": 1.0}, "its group's told")
+    ModelRenderingServer.instance_free(_instance)
+    _instance = RID()
+
+    var dusk:SfxPlayer3D = _sound_instance("nonzero", true, 0.0, ModelRenderingServer.INSTANCER_NODES,
+            "light.leds", {"light_id": "leds", "light_threshold": 2.0})
+    await wait_process_frames(3)
+    assert_true(dusk.is_playing(&"sound"), "played while its group is lit of the light of the surroundings")
+    ModelRenderingServer.instance_free(_instance)
+    _instance = RID()
+
+    var day:SfxPlayer3D = _sound_instance("nonzero", true, 0.0, ModelRenderingServer.INSTANCER_NODES,
+            "light.leds", {"light_id": "leds", "light_threshold": -1.0})
+    await wait_process_frames(3)
+    assert_false(day.is_playing(&"sound"), "silent while it is out of the light of the surroundings")
+
