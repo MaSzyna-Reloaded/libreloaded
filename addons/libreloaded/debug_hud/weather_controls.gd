@@ -37,10 +37,10 @@ var _refresh_timer: Timer
 @onready var _time_value_label: Label = %TimeValueLabel
 @onready var _day_value_label: Label = %DayValueLabel
 @onready var _month_value_label: Label = %MonthValueLabel
-@onready var _year_value_label: Label = %YearValueLabel
 @onready var _day_slider: HSlider = %DaySlider
 @onready var _month_slider: HSlider = %MonthSlider
-@onready var _year_slider: HSlider = %YearSlider
+## The year, set seldom, of a number field: a slider of two centuries took the date's row
+@onready var _year_spin: SpinBox = %YearSpin
 @onready var _time_scale_value_label: Label = %TimeScaleValueLabel
 @onready var _wind_strength_slider: HSlider = %WindSlider
 @onready var _wind_direction_slider: HSlider = %WindDirectionSlider
@@ -77,7 +77,7 @@ func _ready() -> void:
     _on_simulation_speed_changed()
     _day_slider.value_changed.connect(_on_day_changed)
     _month_slider.value_changed.connect(_on_month_changed)
-    _year_slider.value_changed.connect(_on_year_changed)
+    _year_spin.value_changed.connect(_on_year_changed)
     _system_time_check_box.toggled.connect(_on_system_time_toggled)
     _refresh_timer = Timer.new()
     _refresh_timer.wait_time = CLOCK_REFRESH_INTERVAL
@@ -137,14 +137,13 @@ func _process_dirty() -> void:
     _time_scale_slider.editable = editable
     _day_slider.editable = editable
     _month_slider.editable = editable
-    _year_slider.editable = editable
+    _year_spin.editable = editable
     _refresh_clock()
     _day_slider.set_value_no_signal(_environment_node.day)
     _day_value_label.text = str(_environment_node.day)
     _month_slider.set_value_no_signal(_environment_node.month)
     _month_value_label.text = str(_environment_node.month)
-    _year_slider.set_value_no_signal(_environment_node.year)
-    _year_value_label.text = str(_environment_node.year)
+    _year_spin.set_value_no_signal(_environment_node.year)
     _wind_strength_slider.set_value_no_signal(_environment_node.wind_strength)
     _wind_value_label.text = _format_percent(_environment_node.wind_strength)
     _wind_direction_slider.set_value_no_signal(_environment_node.wind_direction)
