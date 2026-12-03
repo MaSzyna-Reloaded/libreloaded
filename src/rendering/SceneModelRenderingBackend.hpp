@@ -240,6 +240,8 @@ namespace godot {
                     StringName end;
                     Vector3 step;
                     int64_t count = 1;
+                    /// Its count follows the text of its display (repeat_fit)
+                    bool fit = false;
             };
             struct InstanceData {
                     Ref<PackedScene> model;
@@ -331,6 +333,9 @@ namespace godot {
                      * with them, by the material each is of (_replace_materials()) */
                     Dictionary replaceable_textures;
                     RIDMap<Ref<Material>> replaced_materials;
+                    /* The materials it draws in place of its model's own, by the model's
+                     * (instance_set_material_overrides()), over a slot's */
+                    RIDMap<Ref<Material>> material_overrides;
                     /* The materials its optimized render instances are drawn with, kept as long as
                      * they are: a render instance holds only a material's RID (_apply()) */
                     Vector<Ref<Material>> drawn_materials;
@@ -489,6 +494,9 @@ namespace godot {
             void instance_set_shader_parameter(
                     const RID &p_instance, const StringName &p_name, const Variant &p_value) override;
             void instance_set_repeat_count(const RID &p_instance, int64_t p_count) override;
+            TypedArray<Material> instance_get_materials(const RID &p_instance) const override;
+            Dictionary instance_get_repeat(const RID &p_instance) const override;
+            void instance_set_material_overrides(const RID &p_instance, const Dictionary &p_overrides) override;
             ModelRenderingServer::ClockRate instance_get_clock_rate(const RID &p_instance) const override;
             void instance_set_world_channels(const RID &p_instance, const Dictionary &p_channels) override;
             void instance_set_skins(const RID &p_instance, const PackedStringArray &p_skins) override;

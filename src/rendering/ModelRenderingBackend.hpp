@@ -21,6 +21,10 @@ namespace godot {
             GDCLASS(ModelRenderingBackend, Object)
 
         public:
+            static constexpr const char *REPEAT_COUNT = "count";
+            static constexpr const char *REPEAT_FIT = "fit";
+            static constexpr const char *REPEAT_MATERIALS = "materials";
+
             using Instancer = ModelRenderingServer::Instancer;
             using InstanceKind = ModelRenderingServer::InstanceKind;
 
@@ -112,6 +116,18 @@ namespace godot {
             /// How many times the model's part repeated is drawn in all
             /// (ModelRenderingServer.instance_set_repeat_count()); a backend of no such parts does nothing
             virtual void instance_set_repeat_count(const RID &p_instance, int64_t p_count);
+            /// The materials of the instance's model, each once; none of a backend that cannot tell
+            virtual TypedArray<Material> instance_get_materials(const RID &p_instance) const;
+            /// The instance's repeated part: the count it draws now (REPEAT_COUNT), whether its count
+            /// follows the text of its display (REPEAT_FIT, the model's repeat_fit), and the part's
+            /// materials, each with the step its copies go by in the frame of its mesh
+            /// (REPEAT_MATERIALS, {material: step}); each copy
+            /// is drawn with its number (INSTANCE_CUSTOM.r, the part's own 0). Empty of a backend of
+            /// no such parts
+            virtual Dictionary instance_get_repeat(const RID &p_instance) const;
+            /// The materials the instance draws in place of its model's own: {model's: drawn with}; a
+            /// backend that cannot does nothing
+            virtual void instance_set_material_overrides(const RID &p_instance, const Dictionary &p_overrides);
             /// How often the instance's model reads the world's clock (ModelRenderingServer.ClockRate):
             /// none, a channel of the minute or the hour, the second, or a clip looping by the
             /// simulation's time; a backend of no such channels reads none

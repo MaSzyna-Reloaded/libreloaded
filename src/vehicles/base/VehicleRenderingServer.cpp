@@ -1,4 +1,5 @@
 #include "game_data/GameDataServer.hpp"
+#include "rendering/DynamicTextureServer.hpp"
 #include "rendering/ModelRenderingServer.hpp"
 #include "resources/ResourceLazyLoader.hpp"
 #include "scenery/SceneryHUDMouseServer.hpp"
@@ -765,6 +766,10 @@ namespace godot {
             models->instance_set_scenario(instance, p_visual.placed ? p_visual.scenario : RID());
             models->instance_set_space(instance, p_visual.placed ? _space(p_visual) : RID());
             models->instance_set_transform(instance, p_visual.transform * appearance->get_model_transform());
+            // its displays show its train's run, of the vehicle (DynamicTextureServer)
+            if (DynamicTextureServer *textures = DynamicTextureServer::get_instance(); textures != nullptr) {
+                textures->instance_set_context(instance, p_vehicle);
+            }
             models->instance_build(instance);
             return instance;
         };

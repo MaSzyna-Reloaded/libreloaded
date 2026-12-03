@@ -81,4 +81,8 @@ namespace godot {
     Vector2i LuaTextureNode::get_drawing_size() const {
         return drawing_size;
     }
+
+    RID LuaTextureNode::get_drawing() const {
+        return drawing;
+    }
 } // namespace godot

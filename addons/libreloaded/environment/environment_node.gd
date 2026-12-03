@@ -5,6 +5,9 @@ class_name EnvironmentNode
 ## The glare a model's lit lamp is drawn with (ModelRenderingServer.glare_set_material())
 ## The glare the models' lit lamps are drawn with, loaded as the environment enters the tree
 const LIGHT_GLARE_SHADER_PATH:String = "res://addons/libreloaded/environment/light_glare.gdshader"
+## The shader the models' displays are drawn with (DynamicTextureServer.display_set_shader()), loaded
+## as the environment enters the tree
+const DISPLAY_SHADER_PATH:String = "res://addons/libreloaded/displays/display.gdshader"
 ## Group the player sets cabin_view on when switching between the cabin and the exterior view
 const GROUP: StringName = &"reloaded_environment"
 ## Render layer of the cab interior - with reloaded/cabin/improve_shadows_quality the cab is lit by a
@@ -228,6 +231,7 @@ func _enter_tree() -> void:
     var glare:ShaderMaterial = ShaderMaterial.new()
     glare.shader = load(LIGHT_GLARE_SHADER_PATH)
     ModelRenderingServer.glare_set_material(glare)
+    DynamicTextureServer.display_set_shader(load(DISPLAY_SHADER_PATH))
     # the time of day passes while the environment is there (SimulationServer's clock)
     if not Engine.is_editor_hint():
         SimulationServer.clock_hold()
@@ -238,6 +242,7 @@ func _enter_tree() -> void:
 
 func _exit_tree() -> void:
     ModelRenderingServer.glare_set_material(null)
+    DynamicTextureServer.display_set_shader(null)
     if not Engine.is_editor_hint():
         SimulationServer.clock_release()
     ProjectSettings.settings_changed.disconnect(_on_project_settings_changed)

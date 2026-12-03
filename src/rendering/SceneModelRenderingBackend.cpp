@@ -157,6 +157,8 @@ namespace godot {
         const char *const REPEAT_PITCH_KEY = "repeat_pitch";
         const char *const REPEAT_AXIS_KEY = "repeat_axis";
         const char *const REPEAT_COUNT_KEY = "repeat_count";
+        /* its count follows the text of the display it shows (DynamicTextureServer) */
+        const char *const REPEAT_FIT_KEY = "repeat_fit";
         const char *const DEFAULT_REPEAT_AXIS = "+X";
         constexpr int64_t DEFAULT_REPEAT_COUNT = 1;
         /* A repeat axis: its sign and its letter */
@@ -477,6 +479,7 @@ namespace godot {
                 p_instance.repeat.middle = path;
                 p_instance.repeat.step = direction * static_cast<real_t>(double(extras.get(REPEAT_PITCH_KEY, 0.0)));
                 p_instance.repeat.count = MAX(int64_t(extras.get(REPEAT_COUNT_KEY, DEFAULT_REPEAT_COUNT)), 1);
+                p_instance.repeat.fit = bool(extras.get(REPEAT_FIT_KEY, false));
             } else if (repeat == REPEAT_END) {
                 p_instance.repeat.end = path;
             }
@@ -951,7 +954,10 @@ namespace godot {
         }
         const Ref<Material> source = p_mesh.mesh->surface_get_material(p_surface);
         const Ref<Material> *replaced =
-                source.is_valid() ? p_instance.replaced_materials.getptr(source->get_rid()) : nullptr;
+                source.is_valid() ? p_instance.material_overrides.getptr(source->get_rid()) : nullptr;
+        if (replaced == nullptr && source.is_valid()) {
+            replaced = p_instance.replaced_materials.getptr(source->get_rid());
+        }
         Ref<Material> material = replaced != nullptr ? *replaced : Ref<Material>();
         if (energy < 0.0F && lens_level < 0.0F) {
             return material;
@@ -1558,14 +1564,17 @@ namespace godot {
                     continue;
                 }
                 const RID multimesh = rs->multimesh_create();
+                // each copy's number in its custom data (INSTANCE_CUSTOM.r), the part's own 0
                 rs->multimesh_allocate_data(
-                        multimesh, static_cast<int>(count - 1), RenderingServer::MULTIMESH_TRANSFORM_3D);
+                        multimesh, static_cast<int>(count - 1), RenderingServer::MULTIMESH_TRANSFORM_3D, false, true);
                 rs->multimesh_set_mesh(multimesh, mesh.mesh->get_rid());
                 const Transform3D placed = _get_path_transform(*instance, mesh.path_names, mesh.path_transforms);
                 for (int64_t copy = 1; copy < count; ++copy) {
                     rs->multimesh_instance_set_transform(
                             multimesh, static_cast<int>(copy - 1),
                             placed.translated(instance->repeat.step * static_cast<real_t>(copy)));
+                    rs->multimesh_instance_set_custom_data(
+                            multimesh, static_cast<int>(copy - 1), Color(static_cast<float>(copy), 0.0F, 0.0F, 0.0F));
                 }
                 const RID copies = rs->instance_create();
                 rs->instance_set_base(copies, multimesh);
@@ -1711,6 +1720,66 @@ namespace godot {
         instance->built = true;
         _apply(*instance);
         emit_signal(instance_built_signal, p_instance);
+    }
+
+    TypedArray<Material> SceneModelRenderingBackend::instance_get_materials(const RID &p_instance) const {
+        const InstanceData *instance = instances.getptr(p_instance);
+        ERR_FAIL_NULL_V(instance, {});
+        TypedArray<Material> materials;
+        for (const MeshPart &mesh: instance->meshes) {
+            for (int surface = 0; surface < mesh.mesh->get_surface_count(); ++surface) {
+                const Ref<Material> material = mesh.mesh->surface_get_material(surface);
+                if (material.is_valid() && !materials.has(material)) {
+                    materials.push_back(material);
+                }
+            }
+        }
+        return materials;
+    }
+
+    Dictionary SceneModelRenderingBackend::instance_get_repeat(const RID &p_instance) const {
+        const InstanceData *instance = instances.getptr(p_instance);
+        ERR_FAIL_NULL_V(instance, {});
+        Dictionary repeat;
+        Dictionary materials;
+        repeat[ModelRenderingBackend::REPEAT_COUNT] = _repeat_count(*instance);
+        repeat[ModelRenderingBackend::REPEAT_FIT] = instance->repeat.fit;
+        repeat[ModelRenderingBackend::REPEAT_MATERIALS] = materials;
+        if (instance->repeat.middle.is_empty()) {
+            return repeat;
+        }
+        for (const MeshPart &mesh: instance->meshes) {
+            if (!mesh.path_names.has(instance->repeat.middle)) {
+                continue;
+            }
+            // the way the copies go in the mesh's own frame
+            const Vector3 step = _get_path_transform(*instance, mesh.path_names, mesh.path_transforms)
+                                         .basis.inverse()
+                                         .xform(instance->repeat.step);
+            for (int surface = 0; surface < mesh.mesh->get_surface_count(); ++surface) {
+                const Ref<Material> material = mesh.mesh->surface_get_material(surface);
+                if (material.is_valid()) {
+                    materials[material] = step;
+                }
+            }
+        }
+        return repeat;
+    }
+
+    void
+    SceneModelRenderingBackend::instance_set_material_overrides(const RID &p_instance, const Dictionary &p_overrides) {
+        InstanceData *instance = instances.getptr(p_instance);
+        ERR_FAIL_NULL(instance);
+        instance->material_overrides.clear();
+        for (const Variant &key: p_overrides.keys()) {
+            const Ref<Material> material = key;
+            if (material.is_valid()) {
+                instance->material_overrides[material->get_rid()] = p_overrides[key];
+            }
+        }
+        if (instance->built) {
+            _apply(*instance);
+        }
     }
 
     void SceneModelRenderingBackend::instance_set_repeat_count(const RID &p_instance, const int64_t p_count) {

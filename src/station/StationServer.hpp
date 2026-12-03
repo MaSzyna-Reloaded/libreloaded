@@ -283,6 +283,8 @@ namespace godot {
             double run_get_offset(const RID &p_run) const;
             /// The run of the trainset, RID() for none
             RID run_find_by_trainset(const RID &p_trainset) const;
+            /// The runs there are
+            TypedArray<RID> run_list() const;
             /// On to the next entry, back to the one before - by whoever drives the train
             void run_next_entry(const RID &p_run);
             void run_previous_entry(const RID &p_run);

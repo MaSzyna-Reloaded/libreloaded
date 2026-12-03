@@ -94,6 +94,12 @@ namespace godot {
                 D_METHOD("instance_set_repeat_count", "instance", "count"),
                 &ModelRenderingBackend::instance_set_repeat_count);
         ClassDB::bind_method(
+                D_METHOD("instance_get_materials", "instance"), &ModelRenderingBackend::instance_get_materials);
+        ClassDB::bind_method(D_METHOD("instance_get_repeat", "instance"), &ModelRenderingBackend::instance_get_repeat);
+        ClassDB::bind_method(
+                D_METHOD("instance_set_material_overrides", "instance", "overrides"),
+                &ModelRenderingBackend::instance_set_material_overrides);
+        ClassDB::bind_method(
                 D_METHOD("instance_get_clock_rate", "instance"), &ModelRenderingBackend::instance_get_clock_rate);
         ClassDB::bind_method(
                 D_METHOD("instance_set_world_channels", "instance", "channels"),
@@ -140,6 +146,17 @@ namespace godot {
             const RID & /* p_instance */, const Dictionary & /* p_textures */) {}
 
     void ModelRenderingBackend::instance_set_repeat_count(const RID & /* p_instance */, const int64_t /* p_count */) {}
+
+    TypedArray<Material> ModelRenderingBackend::instance_get_materials(const RID & /* p_instance */) const {
+        return {};
+    }
+
+    Dictionary ModelRenderingBackend::instance_get_repeat(const RID & /* p_instance */) const {
+        return {};
+    }
+
+    void ModelRenderingBackend::instance_set_material_overrides(
+            const RID & /* p_instance */, const Dictionary & /* p_overrides */) {}
 
     ModelRenderingServer::ClockRate ModelRenderingBackend::instance_get_clock_rate(const RID & /* p_instance */) const {
         return ModelRenderingServer::CLOCK_RATE_NONE;

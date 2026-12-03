@@ -83,6 +83,7 @@ namespace godot {
             /// A built instance has been cleared by its backend, and is not built until it is built again
             static const char *instance_cleared_signal;
             static const char *instance_freed_signal;
+            static const char *instance_channels_changed_signal;
 
         private:
             static ModelRenderingServer *singleton;
@@ -281,6 +282,14 @@ namespace godot {
             /// The world's channels a model may read, the server tells them (its clock's): for an editor
             /// to offer them
             PackedStringArray world_get_channels() const;
+            /// The materials of the instance's model, each once
+            TypedArray<Material> instance_get_materials(const RID &p_instance) const;
+            /// The instance's repeated part: the count it draws now, the count its model gives (0 of
+            /// none) and the part's materials with the step its copies go by in their meshes' frames
+            /// (ModelRenderingBackend::instance_get_repeat())
+            Dictionary instance_get_repeat(const RID &p_instance) const;
+            /// The materials the instance draws in place of its model's own: {model's: drawn with}
+            void instance_set_material_overrides(const RID &p_instance, const Dictionary &p_overrides);
 
             /// The model has the light, by name
             bool instance_has_light(const RID &p_instance, const String &p_light) const;
