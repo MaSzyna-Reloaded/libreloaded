@@ -112,6 +112,13 @@ namespace godot {
             /// How many times the model's part repeated is drawn in all
             /// (ModelRenderingServer.instance_set_repeat_count()); a backend of no such parts does nothing
             virtual void instance_set_repeat_count(const RID &p_instance, int64_t p_count);
+            /// How often the instance's model reads the world's clock (ModelRenderingServer.ClockRate):
+            /// none, a channel of the minute or the hour, the second, or a clip looping by the
+            /// simulation's time; a backend of no such channels reads none
+            virtual ModelRenderingServer::ClockRate instance_get_clock_rate(const RID &p_instance) const;
+            /// The channels of the world (clock.*) the instance reads where its own give none
+            /// (ModelRenderingServer); a backend of no such channels does nothing
+            virtual void instance_set_world_channels(const RID &p_instance, const Dictionary &p_channels);
 
             /// The model has the light, by name
             virtual bool instance_has_light(const RID &p_instance, const String &p_light) const = 0;

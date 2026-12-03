@@ -29,6 +29,7 @@
 #include "register_types.h"
 #include "rendering/DrawingServer.hpp"
 #include "rendering/DrawingTexture.hpp"
+#include "rendering/GltfAnimationExtras.hpp"
 #include "rendering/GltfAudioEmitters.hpp"
 #include "rendering/GltfLevelsOfDetail.hpp"
 #include "rendering/GltfLightUnits.hpp"
@@ -215,6 +216,7 @@ Ref<OggVorbisFormatLoader> ogg_vorbis_format_loader;
 Ref<GltfLightUnits> gltf_light_units;
 Ref<GltfAudioEmitters> gltf_audio_emitters;
 Ref<GltfLevelsOfDetail> gltf_levels_of_detail;
+Ref<GltfAnimationExtras> gltf_animation_extras;
 
 void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
     UtilityFunctions::print("Initializing libreloaded module on level " + String::num(p_level) + "...");
@@ -248,6 +250,7 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         GDREGISTER_CLASS(GltfLightUnits);
         GDREGISTER_CLASS(GltfAudioEmitters);
         GDREGISTER_CLASS(GltfLevelsOfDetail);
+        GDREGISTER_CLASS(GltfAnimationExtras);
         GDREGISTER_CLASS(ReloadedMaterialServer);
         GDREGISTER_CLASS(ReloadedModel3D);
         GDREGISTER_CLASS(SmokeSource);
@@ -570,6 +573,9 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         // a glTF model's levels of detail, which Godot reads none of
         gltf_levels_of_detail.instantiate();
         GLTFDocument::register_gltf_document_extension(gltf_levels_of_detail);
+        // a glTF model's clips' extras - their playback - which Godot reads none of
+        gltf_animation_extras.instantiate();
+        GLTFDocument::register_gltf_document_extension(gltf_animation_extras);
     }
 }
 
@@ -580,6 +586,10 @@ void uninitialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         return;
     }
 
+    if (gltf_animation_extras.is_valid()) {
+        GLTFDocument::unregister_gltf_document_extension(gltf_animation_extras);
+        gltf_animation_extras.unref();
+    }
     if (gltf_levels_of_detail.is_valid()) {
         GLTFDocument::unregister_gltf_document_extension(gltf_levels_of_detail);
         gltf_levels_of_detail.unref();
