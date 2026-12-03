@@ -63,6 +63,13 @@
 				The bounds of every mesh of the model, in the model's space.
 			</description>
 		</method>
+		<method name="instance_get_clock_rate" qualifiers="const">
+			<return type="int" enum="ModelRenderingServer.ClockRate" />
+			<param index="0" name="instance" type="RID" />
+			<description>
+				How often the model of [param instance] reads the world's clock ([enum ModelRenderingServer.ClockRate]): of its channels named [code]clock.*[/code] and its clips looping by the simulation's time. The base reads none.
+			</description>
+		</method>
 		<method name="instance_get_interactive_parts" qualifiers="const">
 			<return type="Dictionary" />
 			<param index="0" name="instance" type="RID" />
@@ -313,6 +320,14 @@
 			<param index="1" name="visible" type="bool" />
 			<description>
 				Visibility of an [constant ModelRenderingServer.INSTANCER_OPTIMIZED] instance.
+			</description>
+		</method>
+		<method name="instance_set_world_channels">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="channels" type="Dictionary" />
+			<description>
+				The world's channels - its clock's, [code]clock.second[/code], [code]clock.minute[/code], [code]clock.hour12[/code], [code]clock.hour24[/code] - [param instance] reads where the channels its owner sets ([method instance_set_channels]) give none; [ModelRenderingServer] tells them as they change. The base does nothing.
 			</description>
 		</method>
 		<method name="material_preload">

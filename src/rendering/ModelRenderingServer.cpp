@@ -4,6 +4,8 @@
 #include "scenery/SceneryStreamingServer.hpp"
 #include "simulation/SimulationServer.hpp"
 #include "utils/ReloadedProjectSetting.hpp"
+#include "utils/Units.hpp"
+#include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/classes/scene_tree.hpp>
@@ -161,6 +163,10 @@ namespace godot {
         BIND_ENUM_CONSTANT(INSTANCER_EDITABLE_NODES);
         BIND_ENUM_CONSTANT(INSTANCE_KIND_STATIC);
         BIND_ENUM_CONSTANT(INSTANCE_KIND_DYNAMIC);
+        BIND_ENUM_CONSTANT(CLOCK_RATE_NONE);
+        BIND_ENUM_CONSTANT(CLOCK_RATE_MINUTE);
+        BIND_ENUM_CONSTANT(CLOCK_RATE_SECOND);
+        BIND_ENUM_CONSTANT(CLOCK_RATE_STEP);
 
         ADD_SIGNAL(MethodInfo(instance_freed_signal, PropertyInfo(Variant::RID, "instance")));
         ADD_SIGNAL(MethodInfo(instance_built_signal, PropertyInfo(Variant::RID, "instance")));
@@ -303,6 +309,7 @@ namespace godot {
     /// its model too, is gone (#69)
     void ModelRenderingServer::_on_instance_cleared(const RID &p_instance) {
         built_instances.erase(p_instance);
+        _clock_forget(p_instance);
         emit_signal(instance_cleared_signal, p_instance);
     }
 
@@ -315,6 +322,7 @@ namespace godot {
         instance_backends.erase(p_instance);
         built_instances.erase(p_instance);
         hidden_instances.erase(p_instance);
+        _clock_forget(p_instance);
         emit_signal(instance_freed_signal, p_instance);
     }
 
@@ -481,6 +489,125 @@ namespace godot {
         return backend->instance_get_own_channels(p_instance);
     }
 
+    Dictionary ModelRenderingServer::_clock_channels(const double p_hours) {
+        Dictionary channels;
+        channels[CLOCK_HOUR24_CHANNEL] = p_hours;
+        channels[CLOCK_HOUR12_CHANNEL] = Math::fmod(p_hours, HOURS_OF_A_DIAL);
+        channels[CLOCK_MINUTE_CHANNEL] = Math::fmod(
+                p_hours * static_cast<double>(Units::MINUTES_PER_HOUR), static_cast<double>(Units::MINUTES_PER_HOUR));
+        channels[CLOCK_SECOND_CHANNEL] = Math::fmod(
+                p_hours * static_cast<double>(Units::SECONDS_PER_HOUR), static_cast<double>(Units::SECONDS_PER_MINUTE));
+        return channels;
+    }
+
+    void ModelRenderingServer::_clock_read(const RID &p_instance) {
+        ModelRenderingBackend *backend = _get_instance_backend(p_instance);
+        const SimulationServer *simulation = SimulationServer::get_instance();
+        if (backend == nullptr || simulation == nullptr) {
+            return;
+        }
+        const ClockRate rate = backend->instance_get_clock_rate(p_instance);
+        {
+            MutexLock lock(clock_mutex);
+            for (HashSet<RID> &listeners: clock_listeners) {
+                listeners.erase(p_instance);
+            }
+            if (rate == CLOCK_RATE_NONE) {
+                return;
+            }
+            clock_listeners[rate].insert(p_instance);
+        }
+        backend->instance_set_world_channels(p_instance, _clock_channels(simulation->get_time_of_day()));
+        _clock_listening_update();
+    }
+
+    /// Of any thread: no longer listening - the clock left alone on the main thread once none is
+    void ModelRenderingServer::_clock_forget(const RID &p_instance) {
+        MutexLock lock(clock_mutex);
+        bool listened = false;
+        for (HashSet<RID> &listeners: clock_listeners) {
+            listened = listeners.erase(p_instance) || listened;
+        }
+        if (listened) {
+            callable_mp(this, &ModelRenderingServer::_clock_listening_update).call_deferred();
+        }
+    }
+
+    void ModelRenderingServer::_clock_listening_update() {
+        SimulationServer *simulation = SimulationServer::get_instance();
+        if (simulation == nullptr) {
+            return;
+        }
+        bool listened = false;
+        {
+            MutexLock lock(clock_mutex);
+            for (const HashSet<RID> &listeners: clock_listeners) {
+                listened = listened || !listeners.is_empty();
+            }
+        }
+        if (listened == clock_listening) {
+            return;
+        }
+        clock_listening = listened;
+        const Callable changed = callable_mp(this, &ModelRenderingServer::_on_time_of_day_changed);
+        const Callable advanced = callable_mp(this, &ModelRenderingServer::_on_simulation_advanced);
+        if (listened) {
+            simulation->connect(SimulationServer::time_of_day_changed_signal, changed);
+            simulation->connect(SimulationServer::simulation_advanced_signal, advanced);
+            return;
+        }
+        simulation->disconnect(SimulationServer::time_of_day_changed_signal, changed);
+        simulation->disconnect(SimulationServer::simulation_advanced_signal, advanced);
+    }
+
+    void ModelRenderingServer::_clock_tell(const ClockRate p_rate, const Dictionary &p_channels) {
+        HashSet<RID> listeners;
+        {
+            MutexLock lock(clock_mutex);
+            if (clock_listeners[p_rate].is_empty()) {
+                return;
+            }
+            listeners = clock_listeners[p_rate];
+        }
+        // the camera of the world drawn; none (an editor's view of its own) tells every listener
+        const SceneTree *tree = Object::cast_to<SceneTree>(Engine::get_singleton()->get_main_loop());
+        const Camera3D *camera = tree != nullptr ? tree->get_root()->get_camera_3d() : nullptr;
+        const Vector3 eye = camera != nullptr ? camera->get_global_position() : Vector3();
+        for (const RID &instance: listeners) {
+            ModelRenderingBackend *backend = _get_instance_backend(instance);
+            if (backend == nullptr || hidden_instances.has(instance) ||
+                (camera != nullptr &&
+                 backend->instance_get_transform(instance).origin.distance_to(eye) > CLOCK_DISTANCE)) {
+                continue;
+            }
+            backend->instance_set_world_channels(instance, p_channels);
+        }
+    }
+
+    /// The time set, or a minute passed: every listener told
+    void ModelRenderingServer::_on_time_of_day_changed() {
+        const SimulationServer *simulation = SimulationServer::get_instance();
+        const double hours = simulation->get_time_of_day();
+        clock_second = static_cast<int64_t>(Math::floor(hours * static_cast<double>(Units::SECONDS_PER_HOUR)));
+        const Dictionary channels = _clock_channels(hours);
+        for (const ClockRate rate: {CLOCK_RATE_MINUTE, CLOCK_RATE_SECOND, CLOCK_RATE_STEP}) {
+            _clock_tell(rate, channels);
+        }
+    }
+
+    /// A step of the simulation: its listeners told, those of the second as one passes
+    void ModelRenderingServer::_on_simulation_advanced(const double /* p_seconds */) {
+        const SimulationServer *simulation = SimulationServer::get_instance();
+        const double hours = simulation->get_time_of_day();
+        const Dictionary channels = _clock_channels(hours);
+        const int64_t second = static_cast<int64_t>(Math::floor(hours * static_cast<double>(Units::SECONDS_PER_HOUR)));
+        if (second != clock_second) {
+            clock_second = second;
+            _clock_tell(CLOCK_RATE_SECOND, channels);
+        }
+        _clock_tell(CLOCK_RATE_STEP, channels);
+    }
+
     void ModelRenderingServer::_motions_read(const RID &p_instance) {
         ModelRenderingBackend *backend = _get_instance_backend(p_instance);
         if (backend == nullptr) {
@@ -556,6 +683,7 @@ namespace godot {
         }
         for (const RID &instance: stale) {
             _motions_read(instance);
+            _clock_read(instance);
         }
         double seconds = 0.0;
         if (Engine::get_singleton()->is_editor_hint()) {

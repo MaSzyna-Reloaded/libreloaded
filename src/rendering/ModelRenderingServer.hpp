@@ -48,6 +48,27 @@ namespace godot {
                 INSTANCE_KIND_DYNAMIC,
             };
 
+            /// How often an instance's model reads the world's clock: never, as a minute passes (its
+            /// clock.minute, clock.hour12, clock.hour24), as a second passes (clock.second), or every
+            /// step of the simulation (a clip looping by its time)
+            enum ClockRate {
+                CLOCK_RATE_NONE,
+                CLOCK_RATE_MINUTE,
+                CLOCK_RATE_SECOND,
+                CLOCK_RATE_STEP,
+            };
+            /// The world's channels of its clock, of the simulation's time of day, each with its part of
+            /// the next unit: the second of the minute, the minute of the hour, the hour of 12 and of 24
+            static constexpr const char *CLOCK_SECOND_CHANNEL = "clock.second";
+            static constexpr const char *CLOCK_MINUTE_CHANNEL = "clock.minute";
+            static constexpr const char *CLOCK_HOUR12_CHANNEL = "clock.hour12";
+            static constexpr const char *CLOCK_HOUR24_CHANNEL = "clock.hour24";
+            /// The hours a clock's dial goes round in (clock.hour12)
+            static constexpr double HOURS_OF_A_DIAL = 12.0;
+            /// How far from the camera an instance is told of the clock as it goes [m]: one beyond it,
+            /// or hidden, is told at the next minute or second it is near
+            static constexpr double CLOCK_DISTANCE = 300.0;
+
             /// The backend a model of no backend named is the one of, by its name
             static constexpr const char *BACKEND_SETTING = "reloaded/models/backend";
             /// The physics layers a model's collision shapes are on, by their role (the model format's
@@ -109,6 +130,24 @@ namespace godot {
              * a scenery's are built on the streaming's workers */
             HashSet<RID> motions_stale;
             Mutex motions_mutex;
+            /* The instances reading the world's clock, by how often (ClockRate, CLOCK_RATE_MINUTE on):
+             * told of it as their unit passes - only those near the camera and shown; the second the
+             * clock was told of last */
+            HashSet<RID> clock_listeners[CLOCK_RATE_STEP + 1];
+            Mutex clock_mutex;
+            bool clock_listening = false;
+            int64_t clock_second = -1;
+            /// The world's clock channels of the time of day `p_hours`
+            static Dictionary _clock_channels(double p_hours);
+            /// The instance listening to the clock as often as its model reads it, told of it at once
+            void _clock_read(const RID &p_instance);
+            void _clock_forget(const RID &p_instance);
+            /// The simulation's clock followed while an instance listens to it, else not
+            void _clock_listening_update();
+            /// The listeners of `p_rate` near the camera and shown told of the clock
+            void _clock_tell(ClockRate p_rate, const Dictionary &p_channels);
+            void _on_time_of_day_changed();
+            void _on_simulation_advanced(double p_seconds);
             /// Whether the parts are moved every frame, and the simulation's time of the last one
             bool animating = false;
             double animation_time = 0.0;
@@ -289,3 +328,4 @@ namespace godot {
 
 VARIANT_ENUM_CAST(ModelRenderingServer::Instancer)
 VARIANT_ENUM_CAST(ModelRenderingServer::InstanceKind)
+VARIANT_ENUM_CAST(ModelRenderingServer::ClockRate)
