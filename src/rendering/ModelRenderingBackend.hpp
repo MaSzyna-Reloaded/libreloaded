@@ -24,6 +24,7 @@ namespace godot {
             static constexpr const char *REPEAT_COUNT = "count";
             static constexpr const char *REPEAT_FIT = "fit";
             static constexpr const char *REPEAT_MATERIALS = "materials";
+            static constexpr const char *REPEAT_STEP = "step";
 
             using Instancer = ModelRenderingServer::Instancer;
             using InstanceKind = ModelRenderingServer::InstanceKind;
@@ -119,8 +120,9 @@ namespace godot {
             /// The materials of the instance's model, each once; none of a backend that cannot tell
             virtual TypedArray<Material> instance_get_materials(const RID &p_instance) const;
             /// The instance's repeated part: the count it draws now (REPEAT_COUNT), whether its count
-            /// follows the text of its display (REPEAT_FIT, the model's repeat_fit), and the part's
-            /// materials, each with the step its copies go by in the frame of its mesh
+            /// follows the text of its display (REPEAT_FIT, the model's repeat_fit), the step its copies
+            /// go by in the model's frame (REPEAT_STEP, none of a model of no repeated part), and the
+            /// part's materials, each with that step in the frame of its mesh
             /// (REPEAT_MATERIALS, {material: step}); each copy
             /// is drawn with its number (INSTANCE_CUSTOM.r, the part's own 0). Empty of a backend of
             /// no such parts

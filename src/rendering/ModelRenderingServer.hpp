@@ -284,9 +284,9 @@ namespace godot {
             PackedStringArray world_get_channels() const;
             /// The materials of the instance's model, each once
             TypedArray<Material> instance_get_materials(const RID &p_instance) const;
-            /// The instance's repeated part: the count it draws now, the count its model gives (0 of
-            /// none) and the part's materials with the step its copies go by in their meshes' frames
-            /// (ModelRenderingBackend::instance_get_repeat())
+            /// The instance's repeated part: the count it draws now, whether its count follows its
+            /// display's text, the step its copies go by in the model's frame and the part's materials
+            /// with that step in their meshes' frames (ModelRenderingBackend::instance_get_repeat())
             Dictionary instance_get_repeat(const RID &p_instance) const;
             /// The materials the instance draws in place of its model's own: {model's: drawn with}
             void instance_set_material_overrides(const RID &p_instance, const Dictionary &p_overrides);

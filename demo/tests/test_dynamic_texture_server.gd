@@ -175,6 +175,7 @@ func test_a_name_board_is_as_long_as_its_name() -> void:
     assert_eq(material.get_shader_parameter(&"step_direction"), Vector3.RIGHT,
             "the way the copies go, a face's slice in the order its texture runs")
     assert_eq(ModelRenderingServer.instance_get_repeat(long)["count"], count, "drawn as many times")
+    assert_eq(ModelRenderingServer.instance_get_repeat(long)["step"], Vector3.RIGHT, "a step of 1 m along x")
 
 
 ## A board's middle repeated along x, a step of 1 m, its face a name board

@@ -1748,6 +1748,7 @@ namespace godot {
         if (instance->repeat.middle.is_empty()) {
             return repeat;
         }
+        repeat[ModelRenderingBackend::REPEAT_STEP] = instance->repeat.step;
         for (const MeshPart &mesh: instance->meshes) {
             if (!mesh.path_names.has(instance->repeat.middle)) {
                 continue;

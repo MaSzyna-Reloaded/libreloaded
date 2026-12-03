@@ -141,7 +141,7 @@
 			<return type="Dictionary" />
 			<param index="0" name="instance" type="RID" />
 			<description>
-				[param instance]'s repeated part: the count it draws now, whether its count follows its display's text and the part's materials with the step its copies go by ([method ModelRenderingBackend.instance_get_repeat]).
+				[param instance]'s repeated part: the count it draws now, whether its count follows its display's text, the step its copies go by in the model's frame and the part's materials with that step in their meshes' frames ([method ModelRenderingBackend.instance_get_repeat]).
 			</description>
 		</method>
 		<method name="instance_get_transform" qualifiers="const">
