@@ -146,6 +146,15 @@ namespace godot {
              * translation_control says: turned about its own axis, or shifted along it, by the value
              * times the scale plus the offset [rad or m], within the limits where it has them; the
              * default for a channel of no value */
+            /* A node shown or hidden by a channel (the model format's visibility_control): shown while
+             * the channel equals the value given, else while the channel is true; as the model has it
+             * till the channel has a value */
+            struct VisibilityControl {
+                    StringName part;
+                    StringName source;
+                    bool has_equals = false;
+                    Variant equals;
+            };
             struct PartControl {
                     StringName part;
                     StringName source;
@@ -260,6 +269,10 @@ namespace godot {
                      * their poses of them (_pose_channels()), in place of part_poses' */
                     Dictionary channels;
                     Vector<PartControl> part_controls;
+                    /* Its nodes shown or hidden by channels (_read_model()), and whether each is shown of
+                     * its channel's value (_pose_channels()) - none of a channel of no value yet */
+                    Vector<VisibilityControl> visibility_controls;
+                    HashMap<StringName, bool> channel_visible;
                     /* Its clips played by channels (_read_model()), posing their parts (_pose_channels()) */
                     Vector<ClipControl> clip_controls;
                     /* How often its model reads the world's clock (_read_model()), and the world's channels
