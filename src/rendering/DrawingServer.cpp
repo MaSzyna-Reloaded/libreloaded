@@ -11,6 +11,9 @@ namespace godot {
         ClassDB::bind_method(D_METHOD("drawing_create", "size", "transparent"), &DrawingServer::drawing_create);
         ClassDB::bind_method(D_METHOD("drawing_get_size", "drawing"), &DrawingServer::drawing_get_size);
         ClassDB::bind_method(
+                D_METHOD("drawing_set_needed_width", "drawing", "width"), &DrawingServer::drawing_set_needed_width);
+        ClassDB::bind_method(D_METHOD("drawing_get_needed_width", "drawing"), &DrawingServer::drawing_get_needed_width);
+        ClassDB::bind_method(
                 D_METHOD("drawing_set_material", "drawing", "material", "output_size"),
                 &DrawingServer::drawing_set_material);
         ClassDB::bind_method(D_METHOD("drawing_set_flip_y", "drawing", "flip_y"), &DrawingServer::drawing_set_flip_y);
@@ -121,6 +124,18 @@ namespace godot {
         const Drawing *drawing = drawings.getptr(p_drawing);
         ERR_FAIL_NULL_V(drawing, Vector2i());
         return drawing->size;
+    }
+
+    void DrawingServer::drawing_set_needed_width(const RID &p_drawing, const int32_t p_width) {
+        Drawing *drawing = drawings.getptr(p_drawing);
+        ERR_FAIL_NULL(drawing);
+        drawing->needed_width = p_width;
+    }
+
+    int32_t DrawingServer::drawing_get_needed_width(const RID &p_drawing) const {
+        const Drawing *drawing = drawings.getptr(p_drawing);
+        ERR_FAIL_NULL_V(drawing, 0);
+        return drawing->needed_width;
     }
 
     /// The picture is the output's child viewport, so it is drawn first in a frame both are drawn in

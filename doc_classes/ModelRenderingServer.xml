@@ -108,6 +108,13 @@
 				The parts of the instance's model a player operates, as its data gives them - the glTF extras [code]interaction[/code] [code]{caption, states, operation, target}[/code] of a node - by the part's [code]semantic_id[/code], else its path: [code]{part: {caption, states, source, operation, target}}[/code], [code]source[/code] the channel of the part's [code]rotation_control[/code] or [code]translation_control[/code]. [code]operation[/code] and [code]target[/code] are names its vehicle defines; a vehicle's part is operated by [method VehicleServer.interactive_part_operate]. Empty of a backend of no such parts.
 			</description>
 		</method>
+		<method name="instance_get_materials" qualifiers="const">
+			<return type="Material[]" />
+			<param index="0" name="instance" type="RID" />
+			<description>
+				The materials of [param instance]'s model, each once (its backend's [method ModelRenderingBackend.instance_get_materials]).
+			</description>
+		</method>
 		<method name="instance_get_own_channels" qualifiers="const">
 			<return type="Dictionary" />
 			<param index="0" name="instance" type="RID" />
@@ -128,6 +135,13 @@
 			<param index="1" name="part" type="String" />
 			<description>
 				The part's transform in the model, through every parent, without any pose.
+			</description>
+		</method>
+		<method name="instance_get_repeat" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="instance" type="RID" />
+			<description>
+				[param instance]'s repeated part: the count it draws now, whether its count follows its display's text and the part's materials with the step its copies go by ([method ModelRenderingBackend.instance_get_repeat]).
 			</description>
 		</method>
 		<method name="instance_get_transform" qualifiers="const">
@@ -249,6 +263,14 @@
 			<param index="1" name="material" type="Material" />
 			<description>
 				Draws [param material] over every part of the instance (an outline, a tint); [code]null[/code] for none. Kept while the instance is streamed out and in again.
+			</description>
+		</method>
+		<method name="instance_set_material_overrides">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="overrides" type="Dictionary" />
+			<description>
+				The materials [param instance] draws in place of its model's own: [code]{model's: drawn with}[/code] - a display's, of [DynamicTextureServer].
 			</description>
 		</method>
 		<method name="instance_set_node_transform">
@@ -437,6 +459,13 @@
 			<param index="0" name="instance" type="RID" />
 			<description>
 				[param instance] was built - its model, and so its lights, are known from now on.
+			</description>
+		</signal>
+		<signal name="instance_channels_changed">
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="channels" type="Dictionary" />
+			<description>
+				[param instance]'s channels set ([method instance_set_channels]) - for [DynamicTextureServer] to show its displays of their [code]display.&lt;input&gt;[/code] channels.
 			</description>
 		</signal>
 		<signal name="instance_cleared">

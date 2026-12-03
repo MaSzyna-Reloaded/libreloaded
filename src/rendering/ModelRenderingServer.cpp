@@ -19,6 +19,7 @@ namespace godot {
     const char *ModelRenderingServer::instance_built_signal = "instance_built";
     const char *ModelRenderingServer::instance_cleared_signal = "instance_cleared";
     const char *ModelRenderingServer::instance_freed_signal = "instance_freed";
+    const char *ModelRenderingServer::instance_channels_changed_signal = "instance_channels_changed";
     ModelRenderingServer *ModelRenderingServer::singleton = nullptr;
 
     void ModelRenderingServer::project_settings_register() {
@@ -121,6 +122,12 @@ namespace godot {
                 &ModelRenderingServer::instance_set_repeat_count);
         ClassDB::bind_method(D_METHOD("world_get_channels"), &ModelRenderingServer::world_get_channels);
         ClassDB::bind_method(
+                D_METHOD("instance_get_materials", "instance"), &ModelRenderingServer::instance_get_materials);
+        ClassDB::bind_method(D_METHOD("instance_get_repeat", "instance"), &ModelRenderingServer::instance_get_repeat);
+        ClassDB::bind_method(
+                D_METHOD("instance_set_material_overrides", "instance", "overrides"),
+                &ModelRenderingServer::instance_set_material_overrides);
+        ClassDB::bind_method(
                 D_METHOD("instance_has_light", "instance", "light"), &ModelRenderingServer::instance_has_light);
         ClassDB::bind_method(
                 D_METHOD("instance_set_lights_state", "instance", "lights_state"),
@@ -170,6 +177,9 @@ namespace godot {
         BIND_ENUM_CONSTANT(CLOCK_RATE_STEP);
 
         ADD_SIGNAL(MethodInfo(instance_freed_signal, PropertyInfo(Variant::RID, "instance")));
+        ADD_SIGNAL(MethodInfo(
+                instance_channels_changed_signal, PropertyInfo(Variant::RID, "instance"),
+                PropertyInfo(Variant::DICTIONARY, "channels")));
         ADD_SIGNAL(MethodInfo(instance_built_signal, PropertyInfo(Variant::RID, "instance")));
         ADD_SIGNAL(MethodInfo(instance_cleared_signal, PropertyInfo(Variant::RID, "instance")));
     }
@@ -467,6 +477,7 @@ namespace godot {
         motion.channels = p_channels.duplicate();
         motion.moving = !motion.parts.is_empty();
         backend->instance_set_channels(p_instance, p_channels);
+        emit_signal(instance_channels_changed_signal, p_instance, p_channels);
         if (motion.moving) {
             _set_animating(true);
         }
@@ -783,6 +794,24 @@ namespace godot {
         ModelRenderingBackend *backend = _get_instance_backend(p_instance);
         ERR_FAIL_NULL(backend);
         backend->instance_set_replaceable_textures(p_instance, p_textures);
+    }
+
+    TypedArray<Material> ModelRenderingServer::instance_get_materials(const RID &p_instance) const {
+        const ModelRenderingBackend *backend = _get_instance_backend(p_instance);
+        ERR_FAIL_NULL_V(backend, {});
+        return backend->instance_get_materials(p_instance);
+    }
+
+    Dictionary ModelRenderingServer::instance_get_repeat(const RID &p_instance) const {
+        const ModelRenderingBackend *backend = _get_instance_backend(p_instance);
+        ERR_FAIL_NULL_V(backend, {});
+        return backend->instance_get_repeat(p_instance);
+    }
+
+    void ModelRenderingServer::instance_set_material_overrides(const RID &p_instance, const Dictionary &p_overrides) {
+        ModelRenderingBackend *backend = _get_instance_backend(p_instance);
+        ERR_FAIL_NULL(backend);
+        backend->instance_set_material_overrides(p_instance, p_overrides);
     }
 
     PackedStringArray ModelRenderingServer::world_get_channels() const {

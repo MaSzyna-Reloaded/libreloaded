@@ -101,6 +101,15 @@ namespace godot {
         return 2;
     }
 
+    /// needed_width(drawing, width) - the width its picture needs at its height, measured by the
+    /// script, for whoever sizes the drawing (a board as long as its text)
+    static int draw_needed_width(lua_State *p_state) {
+        drawings(p_state)->drawing_set_needed_width(
+                LuaHandle::check(p_state, 1, ScriptHandleKind::DRAWING),
+                static_cast<int32_t>(luaL_checkinteger(p_state, 2)));
+        return 0;
+    }
+
     /// clear(drawing, colour) - everything drawn goes, it is filled with the colour
     static int draw_clear(lua_State *p_state) {
         drawings(p_state)->drawing_clear(
@@ -356,6 +365,7 @@ namespace godot {
     const luaL_Reg LuaModules::DRAW[] = {
             {"create", draw_create},
             {"size", draw_size},
+            {"needed_width", draw_needed_width},
             {"clear", draw_clear},
             {"rect", draw_rect},
             {"rect_outline", draw_rect_outline},
