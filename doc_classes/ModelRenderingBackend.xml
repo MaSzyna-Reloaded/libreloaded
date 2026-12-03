@@ -110,7 +110,7 @@
 			<return type="Dictionary" />
 			<param index="0" name="instance" type="RID" />
 			<description>
-				[param instance]'s repeated part: the count it draws now ([code]"count"[/code]), whether its count follows its display's text ([code]"fit"[/code], the model's [code]repeat_fit[/code]) and the part's materials, each with the step its copies go by in its mesh's frame ([code]"materials"[/code], [code]{material: step}[/code]). Each copy is drawn with its number in [code]INSTANCE_CUSTOM.r[/code], the part's own 0. The base returns an empty Dictionary.
+				[param instance]'s repeated part: the count it draws now ([code]"count"[/code]), whether its count follows its display's text ([code]"fit"[/code], the model's [code]repeat_fit[/code]), the step its copies go by in the model's frame ([code]"step"[/code], a [Vector3]; none of a model of no repeated part) and the part's materials, each with the step its copies go by in its mesh's frame ([code]"materials"[/code], [code]{material: step}[/code]). Each copy is drawn with its number in [code]INSTANCE_CUSTOM.r[/code], the part's own 0. The base returns an empty Dictionary.
 			</description>
 		</method>
 		<method name="instance_get_transform" qualifiers="const">
