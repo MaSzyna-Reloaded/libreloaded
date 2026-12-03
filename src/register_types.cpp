@@ -28,6 +28,7 @@
 #include "register_types.h"
 #include "rendering/DrawingServer.hpp"
 #include "rendering/DrawingTexture.hpp"
+#include "rendering/DynamicTextureServer.hpp"
 #include "rendering/GltfAnimationExtras.hpp"
 #include "rendering/GltfAudioEmitters.hpp"
 #include "rendering/GltfLevelsOfDetail.hpp"
@@ -83,6 +84,7 @@
 #include "simulation/SimulationRuntime.hpp"
 #include "simulation/SimulationServer.hpp"
 #include "station/StationServer.hpp"
+#include "station/VehicleDisplays.hpp"
 #include "tracks/SpatialIndex.hpp"
 #include "tracks/TrackCurve.hpp"
 #include "tracks/TrackData.hpp"
@@ -211,6 +213,7 @@ RadioServer *radio_server_singleton = nullptr;
 PlayerCameraServer *player_camera_server_singleton = nullptr;
 HUDServer *hud_server_singleton = nullptr;
 DrawingServer *drawing_server_singleton = nullptr;
+DynamicTextureServer *dynamic_texture_server_singleton = nullptr;
 Ref<OggVorbisFormatLoader> ogg_vorbis_format_loader;
 Ref<GltfLightUnits> gltf_light_units;
 Ref<GltfAudioEmitters> gltf_audio_emitters;
@@ -317,6 +320,7 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         GDREGISTER_ABSTRACT_CLASS(PlayerCameraServer);
         GDREGISTER_ABSTRACT_CLASS(HUDServer);
         GDREGISTER_ABSTRACT_CLASS(DrawingServer);
+        GDREGISTER_ABSTRACT_CLASS(DynamicTextureServer);
         GDREGISTER_CLASS(DrawingTexture);
         GDREGISTER_CLASS(LuaNode);
         GDREGISTER_CLASS(LuaTextureNode);
@@ -556,6 +560,10 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         // before ScenarioScriptServer, whose contexts free what their scripts drew
         drawing_server_singleton = memnew(DrawingServer);
         Engine::get_singleton()->register_singleton("DrawingServer", drawing_server_singleton); // 21a
+        // the models' displays, drawn by DrawingServer; the vehicles' of their trains' runs
+        dynamic_texture_server_singleton = memnew(DynamicTextureServer);
+        Engine::get_singleton()->register_singleton("DynamicTextureServer", dynamic_texture_server_singleton); // 21b
+        VehicleDisplays::displays_register();
         // last: the constructor follows what the servers above report to the scripts
         scenario_script_server_singleton = memnew(ScenarioScriptServer);
         Engine::get_singleton()->register_singleton("ScenarioScriptServer", scenario_script_server_singleton); // 22
@@ -613,6 +621,14 @@ void uninitialize_libreloaded_module(const ModuleInitializationLevel p_level) {
     if (scenario_script_server_singleton != nullptr) {
         memdelete(scenario_script_server_singleton);
         scenario_script_server_singleton = nullptr;
+    }
+
+    if (Engine::get_singleton()->has_singleton("DynamicTextureServer")) {
+        Engine::get_singleton()->unregister_singleton("DynamicTextureServer"); // 21b
+    }
+    if (dynamic_texture_server_singleton != nullptr) {
+        memdelete(dynamic_texture_server_singleton);
+        dynamic_texture_server_singleton = nullptr;
     }
 
     if (Engine::get_singleton()->has_singleton("DrawingServer")) {

@@ -77,6 +77,13 @@
 				What [method ModelRenderingServer.instance_get_interactive_parts] asks of the backend: the parts of the instance's model a player operates, [code]{part: {caption, states, source, default, operation, target}}[/code]. The base gives none.
 			</description>
 		</method>
+		<method name="instance_get_materials" qualifiers="const">
+			<return type="Material[]" />
+			<param index="0" name="instance" type="RID" />
+			<description>
+				The materials of [param instance]'s model, each once. The base returns none.
+			</description>
+		</method>
 		<method name="instance_get_own_channels" qualifiers="const">
 			<return type="Dictionary" />
 			<param index="0" name="instance" type="RID" />
@@ -97,6 +104,13 @@
 			<param index="1" name="part" type="String" />
 			<description>
 				The part's transform in the model, through every parent, without any pose.
+			</description>
+		</method>
+		<method name="instance_get_repeat" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="instance" type="RID" />
+			<description>
+				[param instance]'s repeated part: the count it draws now ([code]"count"[/code]), whether its count follows its display's text ([code]"fit"[/code], the model's [code]repeat_fit[/code]) and the part's materials, each with the step its copies go by in its mesh's frame ([code]"materials"[/code], [code]{material: step}[/code]). Each copy is drawn with its number in [code]INSTANCE_CUSTOM.r[/code], the part's own 0. The base returns an empty Dictionary.
 			</description>
 		</method>
 		<method name="instance_get_transform" qualifiers="const">
@@ -199,6 +213,14 @@
 			<param index="1" name="material" type="Material" />
 			<description>
 				Draws [param material] over every part of the instance (an outline, a tint); [code]null[/code] for none. Kept while the instance is streamed out and in again.
+			</description>
+		</method>
+		<method name="instance_set_material_overrides">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="overrides" type="Dictionary" />
+			<description>
+				The materials [param instance] draws in place of its model's own: [code]{model's: drawn with}[/code], over a slot's ([method instance_set_replaceable_textures]). The base does nothing.
 			</description>
 		</method>
 		<method name="instance_set_node_transform">

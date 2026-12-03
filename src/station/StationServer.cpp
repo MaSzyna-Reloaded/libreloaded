@@ -23,6 +23,7 @@ namespace godot {
         ClassDB::bind_method(D_METHOD("station_get_name", "station"), &StationServer::station_get_name);
         ClassDB::bind_method(D_METHOD("station_find_by_name", "name"), &StationServer::station_find_by_name);
         ClassDB::bind_method(D_METHOD("station_list"), &StationServer::station_list);
+        ClassDB::bind_method(D_METHOD("run_list"), &StationServer::run_list);
         ClassDB::bind_method(D_METHOD("station_set_type", "station", "type"), &StationServer::station_set_type);
         ClassDB::bind_method(D_METHOD("station_get_type", "station"), &StationServer::station_get_type);
 
@@ -251,6 +252,14 @@ namespace godot {
     RID StationServer::station_find_by_name(const String &p_name) const {
         const RID *station = stations_by_name.getptr(p_name);
         return station != nullptr ? *station : RID();
+    }
+
+    TypedArray<RID> StationServer::run_list() const {
+        TypedArray<RID> result;
+        for (const KeyValue<RID, Run> &entry: runs) {
+            result.push_back(entry.key);
+        }
+        return result;
     }
 
     TypedArray<RID> StationServer::station_list() const {
