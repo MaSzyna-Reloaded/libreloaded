@@ -426,7 +426,8 @@ static func build_track(track_data:TrackData, world_3d:World3D) -> Dictionary:
 
 ## A model of a scenery registered with ModelRenderingServer under [param model_name] - its
 ## ModelData.model, or what its provider makes of it - and drawn in [param world_3d], its lights as
-## the data gives them (ModelData.lights_state, lights_colors)
+## the data gives them (ModelData.lights_state, lights_colors), its repeated part's copies and its
+## channels too (ModelData.repeat_count, channels)
 static func build_model(model_data:ModelData, model_name:String, world_3d:World3D) -> RID:
     var model_rid:RID = ModelRenderingServer.instance_register(
         model_data.rendering_backend,
@@ -441,6 +442,10 @@ static func build_model(model_data:ModelData, model_name:String, world_3d:World3
         ModelRenderingServer.instance_set_lights_state(model_rid, model_data.lights_state)
     if model_rid.is_valid() and model_data.lights_colors:
         ModelRenderingServer.instance_set_lights_colors(model_rid, model_data.lights_colors)
+    if model_rid.is_valid() and model_data.repeat_count > 0:
+        ModelRenderingServer.instance_set_repeat_count(model_rid, model_data.repeat_count)
+    if model_rid.is_valid() and model_data.channels:
+        ModelRenderingServer.instance_set_channels(model_rid, model_data.channels)
     return model_rid
 
 

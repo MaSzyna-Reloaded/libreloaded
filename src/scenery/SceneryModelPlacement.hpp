@@ -22,6 +22,8 @@ namespace godot {
             float range_max = 0.0F;
             Dictionary lights_state;
             Dictionary lights_colors;
+            int64_t repeat_count = 0;
+            Dictionary channels;
 
         protected:
             static void _bind_methods();
@@ -50,5 +52,11 @@ namespace godot {
             Dictionary get_lights_state() const;
             void set_lights_colors(const Dictionary &p_value);
             Dictionary get_lights_colors() const;
+            /// How many copies of its repeated part it draws, 0 for the model's own, and its channels' values
+            /// (ModelData.repeat_count, channels)
+            void set_repeat_count(int64_t p_value);
+            int64_t get_repeat_count() const;
+            void set_channels(const Dictionary &p_value);
+            Dictionary get_channels() const;
     };
 } // namespace godot
