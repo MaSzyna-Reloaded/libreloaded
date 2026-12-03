@@ -673,6 +673,54 @@ func test_a_part_the_model_hides_stays_hidden_till_shown() -> void:
     assert_true(lit.visible, "drawn once shown")
 
 
+## A model of nodes shown by channels (visibility_control), saved where the backend loads it of
+const VISIBILITY_MODEL:String = "user://scene_model_visibility.scn"
+
+
+## A node shown or hidden by its channel (the model format's visibility_control): of a logical
+## channel, or while its channel equals the value given; as the model has it till its channel has a
+## value; a light under a node hidden so hidden with it
+func test_a_node_is_shown_or_hidden_by_its_channel() -> void:
+    var root:Node3D = Node3D.new()
+    var lamps:Node3D = Node3D.new()
+    lamps.name = "Lamps"
+    lamps.set_meta(&"extras", {"visibility_control": {"source": "lit"}})
+    root.add_child(lamps)
+    lamps.owner = root
+    var light:OmniLight3D = OmniLight3D.new()
+    light.name = "Lamp"
+    lamps.add_child(light)
+    light.owner = root
+    var snow:MeshInstance3D = MeshInstance3D.new()
+    snow.name = "Snow"
+    snow.mesh = BoxMesh.new()
+    snow.visible = false
+    snow.set_meta(&"extras", {"visibility_control": {"source": "season", "equals": "winter"}})
+    root.add_child(snow)
+    snow.owner = root
+    var scene:PackedScene = PackedScene.new()
+    scene.pack(root)
+    root.free()
+    assert_eq(ResourceSaver.save(scene, VISIBILITY_MODEL), OK)
+    var attached:Node3D = Node3D.new()
+    add_child_autofree(attached)
+    _instance = ModelRenderingServer.instance_create(BACKEND, ModelRenderingServer.model_load(BACKEND, VISIBILITY_MODEL),
+            ModelRenderingServer.INSTANCER_NODES, ModelRenderingServer.INSTANCE_KIND_STATIC)
+    ModelRenderingServer.instance_attach_object_instance_id(_instance, attached.get_instance_id())
+    ModelRenderingServer.instance_build(_instance)
+    var drawn_lamp:Light3D = attached.find_child("Lamp", true, false) as Light3D
+    var drawn_snow:Node3D = attached.find_child("Snow", true, false) as Node3D
+
+    assert_true(drawn_lamp.visible, "as the model has it, of no value")
+    assert_false(drawn_snow.visible, "hidden as the model hides it")
+    ModelRenderingServer.instance_set_channels(_instance, {"lit": false, "season": "winter"})
+    assert_false(drawn_lamp.visible, "hidden with its node of a channel false")
+    assert_true(drawn_snow.visible, "shown while its channel equals the value given")
+    ModelRenderingServer.instance_set_channels(_instance, {"lit": true, "season": "summer"})
+    assert_true(drawn_lamp.visible, "shown of a channel true")
+    assert_false(drawn_snow.visible, "hidden of another value")
+
+
 ## A model of a hull and a hood above its front, the hood a part the player operates
 ## (vehicle.part.hood): picked and outlined alone, by its semantic_id
 const PARTS_MODEL:String = "res://tests/fixtures/scene_model_parts.tscn"

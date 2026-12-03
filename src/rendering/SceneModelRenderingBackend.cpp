@@ -108,6 +108,10 @@ namespace godot {
         /* The keys of a node's extras turning it, or shifting it, by a channel, and the keys of what
          * they give (the model format's procedural motion) */
         const char *const ROTATION_CONTROL_KEY = "rotation_control";
+        /* A node shown by a channel (the model format's visibility_control): its source, and the value
+         * it is shown at, of none while the channel is true */
+        const char *const VISIBILITY_CONTROL_KEY = "visibility_control";
+        const char *const VISIBILITY_EQUALS_KEY = "equals";
         const char *const TRANSLATION_CONTROL_KEY = "translation_control";
         const char *const CONTROL_SOURCE_KEY = "source";
         const char *const CONTROL_AXIS_KEY = "axis";
@@ -267,6 +271,8 @@ namespace godot {
         p_instance.part_local_transforms.clear();
         p_instance.part_model_transforms.clear();
         p_instance.part_model_hidden.clear();
+        p_instance.visibility_controls.clear();
+        p_instance.channel_visible.clear();
         p_instance.part_paths.clear();
         p_instance.interactive_parts.clear();
         p_instance.repeat = RepeatControl();
@@ -503,6 +509,21 @@ namespace godot {
                 control.part = path;
                 control_source = control.source;
                 p_instance.part_controls.push_back(control);
+            }
+            // a node shown or hidden by a channel (the model format's visibility_control)
+            const Variant visibility_data = extras.get(VISIBILITY_CONTROL_KEY, Variant());
+            if (visibility_data.get_type() == Variant::DICTIONARY) {
+                const Dictionary visibility = visibility_data;
+                const String source = visibility.get(CONTROL_SOURCE_KEY, String());
+                if (!source.is_empty()) {
+                    p_instance.visibility_controls.push_back(
+                            VisibilityControl{
+                                    path,
+                                    source,
+                                    visibility.has(VISIBILITY_EQUALS_KEY),
+                                    visibility.get(VISIBILITY_EQUALS_KEY, Variant()),
+                            });
+                }
             }
             // a part a player operates: by its semantic_id, as the model format addresses it, else its
             // path; its channel its control's
@@ -754,6 +775,20 @@ namespace godot {
         }
         p_instance.light_levels = light_levels;
         p_instance.lens_levels = lens_levels;
+        // each node a channel shows or hides of its value, as the model has it till it has one
+        HashMap<StringName, bool> channel_visible;
+        for (const VisibilityControl &control: p_instance.visibility_controls) {
+            const Variant value = _channel_value(p_instance, control.source, Variant());
+            if (value.get_type() != Variant::NIL) {
+                channel_visible[control.part] = control.has_equals ? value == control.equals : bool(value);
+            }
+        }
+        lit_changed = lit_changed || channel_visible.size() != p_instance.channel_visible.size();
+        for (const KeyValue<StringName, bool> &shown: channel_visible) {
+            const bool *was = p_instance.channel_visible.getptr(shown.key);
+            lit_changed = lit_changed || was == nullptr || *was != shown.value;
+        }
+        p_instance.channel_visible = channel_visible;
         // each group's level: the most lit of its lights and lenses
         p_instance.group_levels.clear();
         const auto group_level_set = [&p_instance](const StringName &p_group, float p_level) {
@@ -904,15 +939,17 @@ namespace godot {
         return true;
     }
 
-    /// Whether a part is drawn: as instance_set_part_visible() tells, else as the model has it -
-    /// the format's visible of its KHR_node_visibility applies until a channel changes it - and a
-    /// lens of a state of its light (light_state) only while its light is in that state
+    /// Whether a part is drawn: as instance_set_part_visible() tells, else as its channel shows it
+    /// (visibility_control), else as the model has it - the format's visible of its KHR_node_visibility
+    /// applies until a channel changes it - and a lens of a state of its light (light_state) only while
+    /// its light is in that state
     bool SceneModelRenderingBackend::_is_part_visible(const InstanceData &p_instance, const StringName &p_part) {
         const bool *visible = p_instance.part_visible.getptr(p_part);
         if (visible != nullptr) {
             return *visible;
         }
-        if (p_instance.part_model_hidden.has(p_part)) {
+        const bool *shown = p_instance.channel_visible.getptr(p_part);
+        if (shown != nullptr ? !*shown : p_instance.part_model_hidden.has(p_part)) {
             return false;
         }
         const LightState *state = p_instance.lens_states.getptr(p_part);
@@ -1278,7 +1315,8 @@ namespace godot {
                                                                       SCENERY_LIGHT_VOLUMETRIC_FOG_ENERGY_SETTING,
                                                                       DEFAULT_SCENERY_LIGHT_VOLUMETRIC_FOG_ENERGY));
             }
-            light->set_visible(_is_part_visible(p_instance, control.part) && *level > 0.0F);
+            // hidden with a node above it as well (KHR_node_visibility's hidden subtree)
+            light->set_visible(_is_path_visible(p_instance, control.path_names) && *level > 0.0F);
         }
         // the glares of the lamps lit, at their levels
         for (int index = 0; index < p_instance.glare_nodes.size(); ++index) {
