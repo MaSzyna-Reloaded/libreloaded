@@ -18,6 +18,9 @@
 		</method>
 	</methods>
 	<members>
+		<member name="channels" type="Dictionary" setter="set_channels" getter="get_channels" default="{}">
+			Its channels' values, by name: [code]{channel: value}[/code] ([method ModelRenderingServer.instance_set_channels]) - the station its name board names among them ([code]display.station[/code]).
+		</member>
 		<member name="lights_colors" type="Dictionary" setter="set_lights_colors" getter="get_lights_colors" default="{}">
 			Its lights' colours, by name: [code]{light: Color}[/code] ([method ModelRenderingServer.instance_set_lights_colors]).
 		</member>
@@ -41,6 +44,9 @@
 		</member>
 		<member name="rendering_backend" type="StringName" setter="set_rendering_backend" getter="get_rendering_backend" default="&amp;&quot;&quot;">
 			The name of the model renderer's backend the model is the one of ([ModelRenderingServer]); empty for the default one.
+		</member>
+		<member name="repeat_count" type="int" setter="set_repeat_count" getter="get_repeat_count" default="0">
+			How many copies of its repeated part it draws ([method ModelRenderingServer.instance_set_repeat_count]); [code]0[/code] - as many as the model gives.
 		</member>
 		<member name="rotation" type="Vector3" setter="set_rotation" getter="get_rotation" default="Vector3(0, 0, 0)">
 			Euler angles (radians), same order as [member Node3D.rotation].
