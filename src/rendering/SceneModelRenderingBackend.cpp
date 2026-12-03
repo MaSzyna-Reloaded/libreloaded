@@ -1,3 +1,4 @@
+#include "rendering/GltfAnimationExtras.hpp"
 #include "rendering/GltfAudioEmitters.hpp"
 #include "rendering/SceneModelRenderingBackend.hpp"
 #include "rendering/SmokeServer.hpp"
@@ -5,6 +6,7 @@
 #include "signalling/SignallingServer.hpp"
 #include "simulation/SimulationServer.hpp"
 #include "utils/ReloadedProjectSetting.hpp"
+#include <godot_cpp/classes/animation_player.hpp>
 
 #include <godot_cpp/classes/base_material3d.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
@@ -141,6 +143,14 @@ namespace godot {
         /* The keys of a node's extras repeating it (the model format's repeat): its part - the start,
          * the middle repeated, the end after it - the middle's step [m] along its axis, and the count
          * the model draws of none set (instance_set_repeat_count()) */
+        /* A clip's playback by a channel (4.9): its mode, of a position or a loop, its input range and
+         * its speed of a loop; a channel of the world's clock by its name's start */
+        const char *const PLAYBACK_KEY = "playback";
+        const char *const PLAYBACK_MODE_KEY = "mode";
+        const char *const PLAYBACK_LOOP = "loop";
+        const char *const PLAYBACK_INPUT_KEY = "input";
+        const char *const PLAYBACK_SPEED_KEY = "speed";
+        const char *const CLOCK_CHANNEL_PREFIX = "clock.";
         const char *const REPEAT_KEY = "repeat";
         const char *const REPEAT_MIDDLE = "middle";
         const char *const REPEAT_END = "end";
@@ -258,6 +268,8 @@ namespace godot {
         p_instance.part_paths.clear();
         p_instance.interactive_parts.clear();
         p_instance.repeat = RepeatControl();
+        p_instance.clip_controls.clear();
+        p_instance.clock_rate = ModelRenderingServer::CLOCK_RATE_NONE;
         if (p_instance.model.is_null()) {
             return;
         }
@@ -267,6 +279,7 @@ namespace godot {
             _read_node(root->get_child(index), Vector<StringName>(), Vector<Transform3D>(), p_instance);
         }
         _light_groups_resolve(root, p_instance);
+        _read_clips(root, p_instance);
         // a lens takes the channel of the light it names, read by now (_read_node() keeps the name) - a
         // part of a channel of its own (its light_control) that channel, a light of the model or none
         Vector<LensControl> lenses;
@@ -711,7 +724,7 @@ namespace godot {
         const double ambient_light = SimulationServer::get_instance()->get_light_level();
         for (const LightControl &control: p_instance.light_controls) {
             float level = static_cast<float>(
-                    MAX(0.0, static_cast<double>(p_instance.channels.get(control.source, control.default_value))));
+                    MAX(0.0, static_cast<double>(_channel_value(p_instance, control.source, control.default_value))));
             if (control.of_ambient_light) {
                 level = ambient_light < control.threshold ? 1.0F : 0.0F;
             }
@@ -720,7 +733,7 @@ namespace godot {
         HashMap<StringName, float> lens_levels;
         for (const LensControl &control: p_instance.lens_controls) {
             float level = static_cast<float>(
-                    MAX(0.0, static_cast<double>(p_instance.channels.get(control.source, control.default_value))));
+                    MAX(0.0, static_cast<double>(_channel_value(p_instance, control.source, control.default_value))));
             if (control.of_ambient_light) {
                 level = ambient_light < control.threshold ? 1.0F : 0.0F;
             }
@@ -758,8 +771,9 @@ namespace godot {
         for (const PartControl &control: p_instance.part_controls) {
             // where it stands on its way to its channel's value (ModelRenderingServer), else the value
             const double *level = p_instance.part_levels.getptr(control.part);
-            const double value =
-                    level != nullptr ? *level : double(p_instance.channels.get(control.source, control.default_value));
+            const double value = level != nullptr
+                                         ? *level
+                                         : double(_channel_value(p_instance, control.source, control.default_value));
             double amount = (value * control.scale) + control.offset;
             if (control.limited) {
                 amount = Math::clamp(amount, control.limit_min, control.limit_max);
@@ -768,6 +782,54 @@ namespace godot {
                     control.translation
                             ? Transform3D(Basis(), control.axis * static_cast<real_t>(amount))
                             : Transform3D(Basis(control.axis, static_cast<real_t>(Math::fmod(amount, Math::TAU))));
+        }
+        // each clip's parts where its time puts them: of the channel's value within its input, or looping
+        // while the channel is true by the simulation's time - each part's transform in place of its own
+        for (const ClipControl &clip: p_instance.clip_controls) {
+            const double value = _channel_value(p_instance, clip.source, clip.default_value);
+            const double span = clip.time_to - clip.time_from;
+            double time = clip.time_from;
+            if (clip.loop) {
+                const SimulationServer *simulation = SimulationServer::get_instance();
+                if (value != 0.0 && span > 0.0 && simulation != nullptr) {
+                    time += Math::fmod(simulation->simulation_get_time() * clip.speed, span);
+                }
+            } else if (clip.input_to > clip.input_from) {
+                const double input = Math::clamp(value, clip.input_from, clip.input_to);
+                time += span * (input - clip.input_from) / (clip.input_to - clip.input_from);
+            }
+            HashMap<StringName, Transform3D> sampled;
+            for (const ClipTrack &track: clip.tracks) {
+                const Transform3D *own = p_instance.part_local_transforms.getptr(track.part);
+                if (own == nullptr) {
+                    continue;
+                }
+                Transform3D *pose = sampled.getptr(track.part);
+                if (pose == nullptr) {
+                    pose = &sampled.insert(track.part, *own)->value;
+                }
+                const Vector3 scale = pose->basis.get_scale();
+                const Quaternion rotation = pose->basis.get_rotation_quaternion();
+                switch (track.type) {
+                    case Animation::TYPE_POSITION_3D:
+                        pose->origin = clip.animation->position_track_interpolate(track.track, time);
+                        break;
+                    case Animation::TYPE_ROTATION_3D:
+                        pose->basis = Basis(clip.animation->rotation_track_interpolate(track.track, time))
+                                              .scaled_local(scale);
+                        break;
+                    case Animation::TYPE_SCALE_3D:
+                        pose->basis = Basis(rotation).scaled_local(
+                                clip.animation->scale_track_interpolate(track.track, time));
+                        break;
+                    default:
+                        break;
+                }
+            }
+            for (const KeyValue<StringName, Transform3D> &part: sampled) {
+                p_instance.channel_poses[part.key] =
+                        p_instance.part_local_transforms[part.key].affine_inverse() * part.value;
+            }
         }
         return lit_changed;
     }
@@ -784,7 +846,7 @@ namespace godot {
         if (group_level != nullptr) {
             return static_cast<double>(*group_level);
         }
-        return static_cast<double>(p_instance.channels.get(p_channel, p_default));
+        return static_cast<double>(_channel_value(p_instance, p_channel, p_default));
     }
 
     /// A part's pose on top of its own transform: its channel's, the one writer of a part its data
@@ -1661,6 +1723,115 @@ namespace godot {
         // its copies made anew of the count, its end moved after them
         if (instance->built) {
             instance_build(p_instance);
+        }
+    }
+
+    Variant SceneModelRenderingBackend::_channel_value(
+            const InstanceData &p_instance, const StringName &p_channel, const Variant &p_default) {
+        if (p_instance.channels.has(p_channel)) {
+            return p_instance.channels[p_channel];
+        }
+        return p_instance.world_channels.get(p_channel, p_default);
+    }
+
+    void SceneModelRenderingBackend::_read_clips(Node *p_root, InstanceData &p_instance) {
+        const TypedArray<Node> players = p_root->find_children("*", "AnimationPlayer", true, false);
+        for (int index = 0; index < players.size(); ++index) {
+            const AnimationPlayer *player = Object::cast_to<AnimationPlayer>(players[index]);
+            const Node *moved = player->get_node_or_null(player->get_root_node());
+            if (moved == nullptr) {
+                continue;
+            }
+            for (const String &name: player->get_animation_list()) {
+                const Ref<Animation> animation = player->get_animation(name);
+                const Variant extras = animation.is_valid() && animation->has_meta(GltfAnimationExtras::EXTRAS_META)
+                                               ? animation->get_meta(GltfAnimationExtras::EXTRAS_META)
+                                               : Variant();
+                const Variant playback = extras.get_type() == Variant::DICTIONARY
+                                                 ? Dictionary(extras).get(PLAYBACK_KEY, Variant())
+                                                 : Variant();
+                if (playback.get_type() != Variant::DICTIONARY) {
+                    continue;
+                }
+                const Dictionary data = playback;
+                ClipControl clip;
+                clip.animation = animation;
+                clip.loop = String(data.get(PLAYBACK_MODE_KEY, String())) == PLAYBACK_LOOP;
+                clip.source = String(data.get(CONTROL_SOURCE_KEY, String()));
+                const Array input = data.get(PLAYBACK_INPUT_KEY, Array());
+                const Array time = data.get(CONTROL_TIME_KEY, Array());
+                clip.input_from = input.size() == 2 ? double(input[0]) : 0.0;
+                clip.input_to = input.size() == 2 ? double(input[1]) : 1.0;
+                clip.time_from = time.size() == 2 ? double(time[0]) : 0.0;
+                clip.time_to = time.size() == 2 ? double(time[1]) : animation->get_length();
+                clip.default_value = data.get(CONTROL_DEFAULT_KEY, 0.0);
+                clip.speed = data.get(PLAYBACK_SPEED_KEY, 1.0);
+                for (int32_t track = 0; track < animation->get_track_count(); ++track) {
+                    const Animation::TrackType type = animation->track_get_type(track);
+                    if (type != Animation::TYPE_POSITION_3D && type != Animation::TYPE_ROTATION_3D &&
+                        type != Animation::TYPE_SCALE_3D) {
+                        continue;
+                    }
+                    const NodePath path = animation->track_get_path(track);
+                    Node *part = moved->get_node_or_null(NodePath(path.get_concatenated_names()));
+                    if (part != nullptr) {
+                        clip.tracks.push_back(
+                                ClipTrack{
+                                        StringName(String(p_root->get_path_to(part))),
+                                        track,
+                                        type,
+                                });
+                    }
+                }
+                p_instance.clip_controls.push_back(clip);
+            }
+        }
+        // how often the model reads the clock: a clip looping every step, else its channels' unit
+        Vector<StringName> sources;
+        for (const PartControl &control: p_instance.part_controls) {
+            sources.push_back(control.source);
+        }
+        for (const LightControl &control: p_instance.light_controls) {
+            sources.push_back(control.source);
+        }
+        for (const ClipControl &clip: p_instance.clip_controls) {
+            sources.push_back(clip.source);
+            if (clip.loop) {
+                p_instance.clock_rate = ModelRenderingServer::CLOCK_RATE_STEP;
+            }
+        }
+        for (const StringName &source: sources) {
+            if (p_instance.clock_rate == ModelRenderingServer::CLOCK_RATE_STEP) {
+                break;
+            }
+            if (source == StringName(ModelRenderingServer::CLOCK_SECOND_CHANNEL)) {
+                p_instance.clock_rate = ModelRenderingServer::CLOCK_RATE_SECOND;
+            } else if (
+                    String(source).begins_with(CLOCK_CHANNEL_PREFIX) &&
+                    p_instance.clock_rate == ModelRenderingServer::CLOCK_RATE_NONE) {
+                p_instance.clock_rate = ModelRenderingServer::CLOCK_RATE_MINUTE;
+            }
+        }
+    }
+
+    ModelRenderingServer::ClockRate SceneModelRenderingBackend::instance_get_clock_rate(const RID &p_instance) const {
+        const InstanceData *instance = instances.getptr(p_instance);
+        ERR_FAIL_NULL_V(instance, ModelRenderingServer::CLOCK_RATE_NONE);
+        return instance->clock_rate;
+    }
+
+    void SceneModelRenderingBackend::instance_set_world_channels(const RID &p_instance, const Dictionary &p_channels) {
+        InstanceData *instance = instances.getptr(p_instance);
+        ERR_FAIL_NULL(instance);
+        instance->world_channels = p_channels;
+        if (!instance->built) {
+            return;
+        }
+        if (_pose_channels(*instance)) {
+            _apply(*instance);
+            _probes_capture(*instance);
+        } else {
+            _apply_poses(*instance);
         }
     }
 

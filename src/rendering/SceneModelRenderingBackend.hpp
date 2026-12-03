@@ -1,7 +1,9 @@
 #pragma once
+
 #include "rendering/ModelRenderingBackend.hpp"
 #include "rendering/SmokeSource.hpp"
 #include "utils/RIDHash.hpp"
+#include <godot_cpp/classes/animation.hpp>
 
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/classes/node3d.hpp>
@@ -193,6 +195,27 @@ namespace godot {
             /* Which state of its light a lens's mesh is (the model format's light_state): drawn always,
              * dimmed by the light's level, or only while it is lit, or only while it is not */
             enum LightState { LIGHT_STATE_ANY, LIGHT_STATE_ON, LIGHT_STATE_OFF };
+            /* A transform track of a clip: the part it moves, by its path, and its track */
+            struct ClipTrack {
+                    StringName part;
+                    int32_t track = 0;
+                    Animation::TrackType type = Animation::TYPE_POSITION_3D;
+            };
+            /* A clip played by a channel (the model format's playback, 4.9): of a position - the channel's
+             * value within `input` is the clip's time within `time` - or looping while the channel is
+             * true, `speed` times the simulation's time; the parts it moves of its transform tracks */
+            struct ClipControl {
+                    Ref<Animation> animation;
+                    bool loop = false;
+                    StringName source;
+                    double input_from = 0.0;
+                    double input_to = 1.0;
+                    double time_from = 0.0;
+                    double time_to = 0.0;
+                    double default_value = 0.0;
+                    double speed = 1.0;
+                    Vector<ClipTrack> tracks;
+            };
             /* A lens dimmed by a channel - its own light_control's, or its light's - or, of none, lit while
              * the light of the surroundings is below its threshold (the model format's light_threshold) if
              * it or its group says so (light_ambient), else lit always */
@@ -235,6 +258,12 @@ namespace godot {
                      * their poses of them (_pose_channels()), in place of part_poses' */
                     Dictionary channels;
                     Vector<PartControl> part_controls;
+                    /* Its clips played by channels (_read_model()), posing their parts (_pose_channels()) */
+                    Vector<ClipControl> clip_controls;
+                    /* How often its model reads the world's clock (_read_model()), and the world's channels
+                     * it reads where its own give none (instance_set_world_channels()) */
+                    ModelRenderingServer::ClockRate clock_rate = ModelRenderingServer::CLOCK_RATE_NONE;
+                    Dictionary world_channels;
                     /* instance_set_part_rotation_control(): the rotation_control of a part, by its name as
                      * set, in place of its model's - kept across rebuilds */
                     Dictionary rotation_overrides;
@@ -375,6 +404,11 @@ namespace godot {
             static void _probes_capture(const InstanceData &p_instance);
             static Transform3D _get_part_pose(const InstanceData &p_instance, const StringName &p_part);
             static double _get_channel(const InstanceData &p_instance, const StringName &p_channel, double p_default);
+            /// A channel's value as its owner sets it, else as the world does, else `p_default`
+            static Variant
+            _channel_value(const InstanceData &p_instance, const StringName &p_channel, const Variant &p_default);
+            /// The clips of the model's players played by channels, and how often the model reads the clock
+            static void _read_clips(Node *p_root, InstanceData &p_instance);
             static Transform3D _get_path_transform(
                     const InstanceData &p_instance, const Vector<StringName> &p_names,
                     const Vector<Transform3D> &p_transforms);
@@ -455,6 +489,8 @@ namespace godot {
             void instance_set_shader_parameter(
                     const RID &p_instance, const StringName &p_name, const Variant &p_value) override;
             void instance_set_repeat_count(const RID &p_instance, int64_t p_count) override;
+            ModelRenderingServer::ClockRate instance_get_clock_rate(const RID &p_instance) const override;
+            void instance_set_world_channels(const RID &p_instance, const Dictionary &p_channels) override;
             void instance_set_skins(const RID &p_instance, const PackedStringArray &p_skins) override;
             void instance_set_replaceable_textures(const RID &p_instance, const Dictionary &p_textures) override;
             Dictionary instance_intersect_segment(

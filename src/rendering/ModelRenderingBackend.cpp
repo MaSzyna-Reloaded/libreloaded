@@ -94,6 +94,11 @@ namespace godot {
                 D_METHOD("instance_set_repeat_count", "instance", "count"),
                 &ModelRenderingBackend::instance_set_repeat_count);
         ClassDB::bind_method(
+                D_METHOD("instance_get_clock_rate", "instance"), &ModelRenderingBackend::instance_get_clock_rate);
+        ClassDB::bind_method(
+                D_METHOD("instance_set_world_channels", "instance", "channels"),
+                &ModelRenderingBackend::instance_set_world_channels);
+        ClassDB::bind_method(
                 D_METHOD("instance_has_light", "instance", "light"), &ModelRenderingBackend::instance_has_light);
         ClassDB::bind_method(
                 D_METHOD("instance_set_lights_state", "instance", "lights_state"),
@@ -135,6 +140,13 @@ namespace godot {
             const RID & /* p_instance */, const Dictionary & /* p_textures */) {}
 
     void ModelRenderingBackend::instance_set_repeat_count(const RID & /* p_instance */, const int64_t /* p_count */) {}
+
+    ModelRenderingServer::ClockRate ModelRenderingBackend::instance_get_clock_rate(const RID & /* p_instance */) const {
+        return ModelRenderingServer::CLOCK_RATE_NONE;
+    }
+
+    void ModelRenderingBackend::instance_set_world_channels(
+            const RID & /* p_instance */, const Dictionary & /* p_channels */) {}
 
     Dictionary ModelRenderingBackend::instance_part_intersect_segment(
             const RID & /* p_instance */, const StringName & /* p_part */, const Vector3 & /* p_from */,
