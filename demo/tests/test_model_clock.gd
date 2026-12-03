@@ -99,3 +99,8 @@ func test_a_clock_s_hand_turns_with_the_time_of_day() -> void:
     var turned:Quaternion = Quaternion(Vector3.FORWARD, HOUR_TURN * minutes / MINUTES)
     assert_true(hand.quaternion.is_equal_approx(turned) or hand.quaternion.is_equal_approx(-turned),
             "a quarter round at a quarter past: %s" % hand.quaternion)
+
+
+func test_the_world_s_channels_are_listed_for_editors() -> void:
+    assert_eq(ModelRenderingServer.world_get_channels(),
+            PackedStringArray(["clock.second", "clock.minute", "clock.hour12", "clock.hour24"]), "the clock's")

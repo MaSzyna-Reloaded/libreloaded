@@ -425,6 +425,12 @@
 				The instance the [SignallingServer] signal head is attached to ([method instance_attach_signal_head]), asked of every backend; an empty [RID] when no model draws it.
 			</description>
 		</method>
+		<method name="world_get_channels" qualifiers="const">
+			<return type="PackedStringArray" />
+			<description>
+				The world's channels a model may read, which the server tells the instances reading them: [code]clock.second[/code], [code]clock.minute[/code], [code]clock.hour12[/code], [code]clock.hour24[/code] - for an editor to offer them.
+			</description>
+		</method>
 	</methods>
 	<signals>
 		<signal name="instance_built">

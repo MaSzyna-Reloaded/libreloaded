@@ -119,6 +119,7 @@ namespace godot {
         ClassDB::bind_method(
                 D_METHOD("instance_set_repeat_count", "instance", "count"),
                 &ModelRenderingServer::instance_set_repeat_count);
+        ClassDB::bind_method(D_METHOD("world_get_channels"), &ModelRenderingServer::world_get_channels);
         ClassDB::bind_method(
                 D_METHOD("instance_has_light", "instance", "light"), &ModelRenderingServer::instance_has_light);
         ClassDB::bind_method(
@@ -782,6 +783,10 @@ namespace godot {
         ModelRenderingBackend *backend = _get_instance_backend(p_instance);
         ERR_FAIL_NULL(backend);
         backend->instance_set_replaceable_textures(p_instance, p_textures);
+    }
+
+    PackedStringArray ModelRenderingServer::world_get_channels() const {
+        return {CLOCK_SECOND_CHANNEL, CLOCK_MINUTE_CHANNEL, CLOCK_HOUR12_CHANNEL, CLOCK_HOUR24_CHANNEL};
     }
 
     void ModelRenderingServer::instance_set_repeat_count(const RID &p_instance, const int64_t p_count) {
