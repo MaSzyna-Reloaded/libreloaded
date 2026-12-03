@@ -201,7 +201,7 @@ namespace godot {
         singleton = nullptr;
     }
 
-    /// A placement's model, its lights as the placement gives them
+    /// A placement's model, its lights, its repeated part's copies and its channels as the placement gives them
     RID ModelRenderingServer::_adopt_model(const Ref<SceneryModelPlacement> &p_placement, const RID &p_scenario) {
         ERR_FAIL_COND_V(p_placement.is_null(), RID());
         const RID instance = instance_register(
@@ -212,6 +212,12 @@ namespace godot {
         }
         if (instance.is_valid() && !p_placement->get_lights_colors().is_empty()) {
             instance_set_lights_colors(instance, p_placement->get_lights_colors());
+        }
+        if (instance.is_valid() && p_placement->get_repeat_count() > 0) {
+            instance_set_repeat_count(instance, p_placement->get_repeat_count());
+        }
+        if (instance.is_valid() && !p_placement->get_channels().is_empty()) {
+            instance_set_channels(instance, p_placement->get_channels());
         }
         return instance;
     }
