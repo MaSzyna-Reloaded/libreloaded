@@ -278,6 +278,9 @@ namespace godot {
             /// in all, its end after the last copy (the model format's repeat); 0 as many as the model
             /// gives (its repeat_count)
             void instance_set_repeat_count(const RID &p_instance, int64_t p_count);
+            /// The world's channels a model may read, the server tells them (its clock's): for an editor
+            /// to offer them
+            PackedStringArray world_get_channels() const;
 
             /// The model has the light, by name
             bool instance_has_light(const RID &p_instance, const String &p_light) const;
