@@ -341,6 +341,12 @@ namespace godot {
             /* The electro-pneumatic brake applied or released (SwitchEPBrake(), Mover.cpp:4153); true
              * when it changed */
             virtual bool ep_brake(bool p_applied) = 0;
+            /* The electro-pneumatic brake's continuous intensity: -1 releasing, 0 neither, 1
+             * applying (SetEPS(), EPCalc(), Mover.cpp:4219-4223). Unlike ep_brake(), a vehicle
+             * commands its own, so a coupled one that never occupies a cab is driven the same way
+             * its own driver's does - never only through the Mover's own coupler propagation,
+             * which a driver at the end of a consist already has no coupler to send it through */
+            virtual void ep_brake_intensity_set(double p_intensity) = 0;
             virtual void brake_level_charging(bool p_active) = 0;
             virtual void alarm_chain(bool p_pulled) = 0;
             /* One of the vehicle's universal brake buttons (UBB1..3 in the FIZ), 0-based */
