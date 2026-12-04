@@ -211,6 +211,12 @@ namespace godot {
             /* The kind of cabin whose cab is switched on (CabActive), NONE with none - C++ only:
              * RailVehicleServer reads it to choose between the drivers of one vehicle */
             virtual RailVehicleCabinKind::Kind get_active_cabin_kind() const = 0;
+            /* Another vehicle's active cab, taken directly: a coupled vehicle with no cab of its
+             * own needs the active cab's sign to work its own master controller, and the Mover's
+             * own coupler propagation of a cab's activation does not always reach it - driving
+             * from the rear cab of a unit leaves every other vehicle without it. The sign
+             * RailVehicleMasterController::get_cabin() already returns: +1 front, -1 rear, 0 none */
+            virtual void cab_active_set(int p_cab_active) = 0;
             /* Its driver went over to another vehicle: the cab switched off, the brake handle at its
              * neutral, the controllers at zero (TTrain::MoveToVehicle(), Train.cpp:10950-10954) -
              * command cabin_leave, sent by RailVehicleServer::person_change_cabin() */

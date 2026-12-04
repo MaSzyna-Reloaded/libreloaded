@@ -81,6 +81,7 @@ namespace godot {
         ClassDB::bind_method(D_METHOD("get_rail_component", "type"), &RailVehicleController::get_rail_component);
         ClassDB::bind_method(D_METHOD("find_rail_components", "type"), &RailVehicleController::find_rail_components);
         ClassDB::bind_method(D_METHOD("cab_activation", "enabled"), &RailVehicleController::cab_activation);
+        ClassDB::bind_method(D_METHOD("cab_active_set", "cab_active"), &RailVehicleController::cab_active_set);
         ClassDB::bind_method(D_METHOD("compartment_lights", "enabled"), &RailVehicleController::compartment_lights);
         ClassDB::bind_method(
                 D_METHOD("compartment_lights_switch_off", "enabled"),
@@ -259,6 +260,7 @@ namespace godot {
         register_command("ground_relay_reset", callable_mp(this, &RailVehicleController::ground_relay_reset));
         register_command("antislip", callable_mp(this, &RailVehicleController::antislip));
         register_command("cab_activation", callable_mp(this, &RailVehicleController::cab_activation));
+        register_command("cab_active_set", callable_mp(this, &RailVehicleController::cab_active_set));
         register_command("compartment_lights", callable_mp(this, &RailVehicleController::compartment_lights));
         register_command(
                 "compartment_lights_switch_off",
@@ -287,6 +289,7 @@ namespace godot {
         unregister_command("ground_relay_reset");
         unregister_command("antislip");
         unregister_command("cab_activation");
+        unregister_command("cab_active_set");
         unregister_command("compartment_lights");
         unregister_command("compartment_lights_switch_off");
         unregister_command("cab_activation_auto");
