@@ -167,8 +167,6 @@ namespace godot {
         ClassDB::bind_method(
                 D_METHOD("brake_operation_mode_decrease"), &RailVehicleBrake::brake_operation_mode_decrease);
         ClassDB::bind_method(D_METHOD("ep_brake", "applied"), &RailVehicleBrake::ep_brake);
-        ClassDB::bind_method(
-                D_METHOD("ep_brake_intensity_set", "intensity"), &RailVehicleBrake::ep_brake_intensity_set);
         ClassDB::bind_method(D_METHOD("brake_level_charging", "active"), &RailVehicleBrake::brake_level_charging);
         ClassDB::bind_method(D_METHOD("alarm_chain", "pulled"), &RailVehicleBrake::alarm_chain);
         ClassDB::bind_method(
@@ -230,7 +228,6 @@ namespace godot {
         register_command(
                 "brake_operation_mode_decrease", callable_mp(this, &RailVehicleBrake::brake_operation_mode_decrease));
         register_command("ep_brake", callable_mp(this, &RailVehicleBrake::ep_brake));
-        register_command("ep_brake_intensity_set", callable_mp(this, &RailVehicleBrake::ep_brake_intensity_set));
         register_command("brake_level_charging", callable_mp(this, &RailVehicleBrake::brake_level_charging));
         register_command("alarm_chain", callable_mp(this, &RailVehicleBrake::alarm_chain));
         register_command("universal_brake_button", callable_mp(this, &RailVehicleBrake::universal_brake_button));
@@ -253,7 +250,6 @@ namespace godot {
         unregister_command("brake_operation_mode_increase");
         unregister_command("brake_operation_mode_decrease");
         unregister_command("ep_brake");
-        unregister_command("ep_brake_intensity_set");
         unregister_command("brake_level_charging");
         unregister_command("alarm_chain");
         unregister_command("universal_brake_button");
