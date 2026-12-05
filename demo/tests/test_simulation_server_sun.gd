@@ -2,7 +2,9 @@ extends ReloadedGutTest
 
 ## SimulationServer.sun_get_direction() - where the sun stands at the environment's place, date and
 ## clock: east in the morning, south at noon of the northern hemisphere, west in the evening and
-## below the horizon at night; +X east, -Z north (as the sky backends draw it).
+## below the horizon at night; +X east, -Z north (as the sky backends draw it). And sun_get_time() -
+## the clock of the sun's times of day there: the sun on the horizon at its rising and its setting,
+## highest at its noon, the dusk after the sunset.
 
 ## Katowice, a summer day, on the time zone's meridian so the clock is the solar time
 const LATITUDE:float = 50.271
@@ -59,3 +61,24 @@ func test_the_noon_sun_stands_highest_in_the_south() -> void:
 
 func test_the_sun_is_below_the_horizon_at_midnight() -> void:
     assert_lt(_sun_at(MIDNIGHT).y, 0.0)
+
+
+func test_the_sun_s_times_of_day_fall_where_it_stands_so() -> void:
+    var sunrise:float = SimulationServer.sun_get_time(SimulationServer.SUN_TIME_SUNRISE)
+    var noon:float = SimulationServer.sun_get_time(SimulationServer.SUN_TIME_NOON)
+    var sunset:float = SimulationServer.sun_get_time(SimulationServer.SUN_TIME_SUNSET)
+    var evening:float = SimulationServer.sun_get_time(SimulationServer.SUN_TIME_EVENING)
+
+    assert_almost_eq(noon, NOON, 0.01, "the noon on the time zone's meridian at 12")
+    assert_true(sunrise > 2.0 and sunrise < 5.0, "a summer sunrise early: %f" % sunrise)
+    assert_almost_eq(noon - sunrise, sunset - noon, 0.01, "the noon halfway between")
+    assert_gt(evening, sunset, "the dusk after the sunset")
+    assert_almost_eq(SimulationServer.sun_get_time(SimulationServer.SUN_TIME_MORNING), (sunrise + noon) / 2.0, 0.01,
+            "the morning halfway to the noon")
+    assert_almost_eq(SimulationServer.sun_get_time(SimulationServer.SUN_TIME_NIGHT), MIDNIGHT, 0.01, "the solar midnight")
+    for each:Array in [[sunrise, "risen"], [sunset, "set"]]:
+        SimulationServer.time_of_day = each[0]
+        assert_almost_eq(SimulationServer.sun_get_direction().y, 0.0, 0.01, "on the horizon as it has %s" % each[1])
+    SimulationServer.latitude = 80.0
+    assert_eq(SimulationServer.sun_get_time(SimulationServer.SUN_TIME_SUNSET), -1.0, "none of a polar day")
+
