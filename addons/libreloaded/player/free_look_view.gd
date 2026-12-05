@@ -9,13 +9,16 @@ class_name FreeLookView
 ## the free flight outside (Player). It is no camera - the player's camera looks through it
 ## while it is the view shown, the only one then processed.
 
-## The wheel changed the field of view: the camera looking through this view takes it
+## The zoom changed the field of view: the camera looking through this view takes it
 signal fov_changed(fov:float)
 
 enum AccelMode {NORMAL, MEDIUM, FAST}
 
 ## The field of view of the camera looking through this view [degrees]
 @export var fov:float = 45.0
+## The field of view held while camera_zoom_hold is down, back to what it was when let go
+## [degrees]; 0 - no held zoom
+@export var hold_zoom_fov:float = 0.0
 @export var sensitivity:float = 0.25
 @export var key_forward = KEY_UP
 @export var key_backward = KEY_DOWN
@@ -41,6 +44,10 @@ enum AccelMode {NORMAL, MEDIUM, FAST}
 @export var bound_max = Vector3.ZERO
 @export var bound_enabled:bool = false
 
+## The field of view's change per camera_zoom_in/out, and its range [degrees]
+const FOV_STEP: float = 1.0
+const FOV_MIN: float = 1.0
+const FOV_MAX: float = 100.0
 const MOUSE_SMOOTHING: float = 24.0
 const MOVEMENT_SMOOTHING: float = 20.0
 
@@ -56,6 +63,9 @@ var _looking: bool = false
 var _glide_velocity: Vector3 = Vector3.ZERO
 # The keys have steered the camera since the hand-over: the glide only fades out
 var _glide_steered: bool = false
+# camera_zoom_hold holds hold_zoom_fov; the field of view before it, restored when it is let go
+var _zoom_held: bool = false
+var _fov_before_zoom_hold: float = 0.0
 
 # Keyboard state
 var _w: float = 0.0
@@ -78,6 +88,30 @@ func _input(event):
 
     var hovered_control := get_viewport().gui_get_hovered_control()
 
+    # the zoom, consumed: a cab control bound to the same input never also takes it
+    # (Player._unhandled_input()). A control under the cursor takes it first; a held zoom is let go
+    # wherever the cursor is
+    var zoomed:bool = true
+    if _zoom_held and event.is_action_released(&"camera_zoom_hold", true):
+        _zoom_held = false
+        fov = _fov_before_zoom_hold
+    elif hovered_control:
+        zoomed = false
+    elif hold_zoom_fov > 0.0 and event.is_action_pressed(&"camera_zoom_hold", false, true):
+        _zoom_held = true
+        _fov_before_zoom_hold = fov
+        fov = hold_zoom_fov
+    elif event.is_action_pressed(&"camera_zoom_in", false, true):
+        fov = clampf(fov - FOV_STEP, FOV_MIN, FOV_MAX)
+    elif event.is_action_pressed(&"camera_zoom_out", false, true):
+        fov = clampf(fov + FOV_STEP, FOV_MIN, FOV_MAX)
+    else:
+        zoomed = false
+    if zoomed:
+        fov_changed.emit(fov)
+        get_viewport().set_input_as_handled()
+        return
+
     # Receives mouse button input
     if event is InputEventMouseButton:
         match event.button_index:
@@ -87,17 +121,6 @@ func _input(event):
                     return
                 _looking = event.pressed
                 Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED if event.pressed else Input.MOUSE_MODE_VISIBLE)
-            MOUSE_BUTTON_WHEEL_UP:
-                if hovered_control:
-                    return
-                #velocity_multiplier = clamp(velocity_multiplier * 1.1, 0.2, 20)
-                fov = clamp(fov - 1, 1, 100)
-                fov_changed.emit(fov)
-            MOUSE_BUTTON_WHEEL_DOWN:
-                if hovered_control:
-                    return
-                fov = clamp(fov + 1, 1, 100)
-                fov_changed.emit(fov)
 
     # Receives key input
     if event is InputEventKey:
