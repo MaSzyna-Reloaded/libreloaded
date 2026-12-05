@@ -2,7 +2,7 @@ extends ReloadedGutTest
 
 ## FollowView, the external views of a vehicle, around a car (a trainset of its own): the left/right
 ## arrows and PageUp/PageDown move the view in the screen plane without turning it, the up/down
-## arrows zoom it as the mouse wheel does, the mouse orbits it only the way the mouse goes and up to
+## arrows zoom it as camera_zoom_in/out do, the mouse orbits it only the way the mouse goes and up to
 ## the vertical, never upside down; like a camera operator following the player's direction the
 ## view leaves a shot the arrows took past its frame be without the mouse and while the mouse turns
 ## it away from the vehicle or it faces away, keeps a shot moved aside through a small orbit, and
@@ -111,11 +111,13 @@ func _forward() -> Vector3:
     return -_view.global_transform.basis.z
 
 
+## camera_zoom_in/out: Ctrl and the wheel
 func _wheel(p_button:MouseButton, p_steps:int) -> void:
     for _step:int in p_steps:
         var event:InputEventMouseButton = InputEventMouseButton.new()
         event.button_index = p_button
         event.pressed = true
+        event.ctrl_pressed = true
         Input.parse_input_event(event)
         await wait_idle_frames(1)
 

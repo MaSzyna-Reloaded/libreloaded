@@ -11,8 +11,8 @@ class_name FollowView
 ## center, moved only by the arrows, the zoom and the mouse going up or down, straight, standing
 ## where they set it until the view is chosen anew. The view flies to the selected view like a drone
 ## and looks at what it shows. The arrows move the view along the screen's axes - left/right across,
-## up/down ahead and back the way it looks, PageUp/PageDown up and down - the mouse wheel brings it
-## closer or farther, dragging with the right mouse button orbits it around the point it looks at,
+## up/down ahead and back the way it looks, PageUp/PageDown up and down - camera_zoom_in/out bring
+## it closer or farther, dragging with the right mouse button orbits it around the point it looks at,
 ## up to straight over or under it, never upside down. Like a camera operator following the player's
 ## direction, the view keeps the shot so set, going with the vehicle as it drives. While no vehicle
 ## of the trainset is within the middle FRAME_SHARE of the screen and the mouse turns the view
@@ -25,7 +25,7 @@ class_name FollowView
 ## processed.
 
 
-## Distance scale per mouse wheel step towards the vehicle
+## Distance scale per camera_zoom_in step towards the vehicle
 const ZOOM_STEP:float = 0.9
 ## How fast the up/down arrows change the distance - e-fold per second, with Shift held - and as
 ## fast the left/right arrows and PageUp/PageDown move the view, the distance a second
@@ -219,14 +219,16 @@ func _input(event:InputEvent) -> void:
         offsets.orbit.y = clampf(offsets.orbit.y, _view_elevation - ELEVATION_LIMIT, _view_elevation + ELEVATION_LIMIT)
 
 
-# the wheel is left to a HUD under the cursor first (the vehicle card scrolls with it)
+# the zoom is left to a HUD under the cursor first (the vehicle card scrolls with the wheel), and
+# consumed: a cab control bound to the same input never also takes it (Player._unhandled_input())
 func _unhandled_input(event:InputEvent) -> void:
-    if not event is InputEventMouseButton or not event.pressed:
-        return
-    if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+    if event.is_action_pressed(&"camera_zoom_in", false, true):
         _zoom_by(ZOOM_STEP)
-    elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+    elif event.is_action_pressed(&"camera_zoom_out", false, true):
         _zoom_by(1.0 / ZOOM_STEP)
+    else:
+        return
+    get_viewport().set_input_as_handled()
 
 
 func _process(delta:float) -> void:
