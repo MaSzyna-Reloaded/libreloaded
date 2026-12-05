@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicTextureServer" inherits="Object" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The textures models' displays show, drawn as the game runs.
+	</brief_description>
+	<description>
+		A model's material of a [code]display[/code] (the model format's 4.17) shows a texture drawn here: what it shows is a type - named inputs, and a resolver filling them of the context the instance is placed in ([method instance_set_context]), registered by the owner of that data - and how it is drawn is a style - a Lua script of [LuaTextureNode] drawing the inputs, its variables ([code]export_var()[/code]), registered by the application. A display names its type and its style each as a name or an array of names, the most particular first, and is drawn of the first of each registered ([method type_find], [method style_find]); of none its material's own texture stays. An instance's text channels [code]display.&lt;input&gt;[/code] override the inputs. A texture is drawn once for the same type, style, inputs and size and shared by every instance showing them - the wagons of one train show one.
+		The core registers the vehicles' [code]vehicle.head_display[/code] and [code]vehicle.side_display[/code] of their trains' runs ([code]number[/code], [code]name[/code], [code]from[/code], [code]to[/code], [code]via[/code], and the side display's [code]wagon[/code]), shown anew as a run moves on, a platform's [code]station.platform_display[/code] of the next departures from its station, and a station's [code]station.name_board[/code] of its [code]station[/code] name - the context's - with a style of its own, [code]name_board[/code] - of the context a placed model is handed, [code]{station, platform, track}[/code]: the first's [code]time[/code], [code]number[/code], [code]to[/code], [code]via[/code] and [code]delay[/code], the [code]next[/code] ones a line each.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="display_set_shader">
+			<return type="void" />
+			<param index="0" name="shader" type="Shader" />
+			<description>
+				The shader the models' displays are drawn with - the world's, handed by [EnvironmentNode] - its uniforms the display's drawing, its model material's look and the copies it spans; [code]null[/code] draws none. Once handed, the server follows [ModelRenderingServer]'s instances: each built one's display materials (the model format's [code]display[/code], 4.17) drawn of a texture of their type and style, its inputs of the instance's context ([method instance_set_context]) and its channels [code]display.&lt;input&gt;[/code] over them, in place of the model's material ([method ModelRenderingServer.instance_set_material_overrides]). A display of the model's repeated part spans its copies, each copy's slice picked by the shader of the copy's number; a part of [code]repeat_fit[/code] is drawn as many times as the text needs ([method texture_get_needed_width]).
+			</description>
+		</method>
+		<method name="instance_set_context">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="context" type="Variant" />
+			<description>
+				What the model [param instance] is shown in, handed by its owner - a vehicle's RID, as [VehicleRenderingServer] hands its models, or a placed model's [code]{station, platform, track}[/code] - its displays' type inputs filled of it.
+			</description>
+		</method>
+		<method name="style_find" qualifiers="const">
+			<return type="StringName" />
+			<param index="0" name="names" type="PackedStringArray" />
+			<param index="1" name="type" type="StringName" />
+			<description>
+				The first of [param names] registered as a style drawing [param type] ([method style_register]); empty of none. A style of another type is never taken for it: a vendor's style of a type not registered is passed over as the display falls back to a general type.
+			</description>
+		</method>
+		<method name="style_get_list" qualifiers="const">
+			<return type="PackedStringArray" />
+			<description>
+				The styles registered, sorted.
+			</description>
+		</method>
+		<method name="style_get_types" qualifiers="const">
+			<return type="PackedStringArray" />
+			<param index="0" name="style" type="StringName" />
+			<description>
+				The types whose inputs [param style] draws; none of a style not registered.
+			</description>
+		</method>
+		<method name="style_register">
+			<return type="void" />
+			<param index="0" name="style" type="StringName" />
+			<param index="1" name="script_path" type="String" />
+			<param index="2" name="types" type="PackedStringArray" />
+			<description>
+				A style of drawing named [param style]: the Lua script of [param script_path] drawing a display's inputs - its variables - into the drawing it is handed; its fonts and images beside it. It draws the inputs of [param types] alone. A script drawing a text that may outgrow its drawing tells the width it needs ([code]reloaded.draw.needed_width()[/code], [method texture_get_needed_width]).
+			</description>
+		</method>
+		<method name="style_unregister">
+			<return type="void" />
+			<param index="0" name="style" type="StringName" />
+			<description>
+				The style of [param style] no longer drawn.
+			</description>
+		</method>
+		<method name="texture_acquire">
+			<return type="Texture2D" />
+			<param index="0" name="type" type="StringName" />
+			<param index="1" name="style" type="StringName" />
+			<param index="2" name="inputs" type="Dictionary" />
+			<param index="3" name="size" type="Vector2i" />
+			<description>
+				The texture of [param inputs] drawn in [param style] at [param size] [lb]px[rb] ([code]256×64[/code] of none), drawn once and shared by every caller of the same; [code]null[/code] of a style not registered. Each texture acquired is released ([method texture_release]) as it is no longer shown.
+			</description>
+		</method>
+		<method name="texture_get_needed_width" qualifiers="const">
+			<return type="int" />
+			<param index="0" name="texture" type="Texture2D" />
+			<description>
+				The width [param texture]'s picture needs at its height [lb]px[rb], as its style measured what it draws ([method DrawingServer.drawing_get_needed_width]); 0 of none told. A model's display across the copies of its repeated middle part has as many copies as this width needs.
+			</description>
+		</method>
+		<method name="texture_release">
+			<return type="void" />
+			<param index="0" name="texture" type="Texture2D" />
+			<description>
+				A use of [param texture] given back; the texture and its drawing freed with its last.
+			</description>
+		</method>
+		<method name="type_find" qualifiers="const">
+			<return type="StringName" />
+			<param index="0" name="names" type="PackedStringArray" />
+			<description>
+				The first of [param names] registered as a type; empty of none. A display names its type and the more general ones after it, as a class list does: [code]["maker.board", "station.platform_display"][/code] is drawn as the first while it is registered, as the second otherwise.
+			</description>
+		</method>
+		<method name="type_get_inputs" qualifiers="const">
+			<return type="PackedStringArray" />
+			<param index="0" name="type" type="StringName" />
+			<description>
+				The inputs of [param type], by their names; none of a type not registered.
+			</description>
+		</method>
+		<method name="type_get_list" qualifiers="const">
+			<return type="PackedStringArray" />
+			<description>
+				The types registered, sorted - for an editor to offer them.
+			</description>
+		</method>
+		<method name="type_refresh">
+			<return type="void" />
+			<param index="0" name="type" type="StringName" />
+			<description>
+				The data of [param type] changed: its instances are shown anew ([signal type_changed]).
+			</description>
+		</method>
+		<method name="type_register">
+			<return type="void" />
+			<param index="0" name="type" type="StringName" />
+			<param index="1" name="inputs" type="PackedStringArray" />
+			<param index="2" name="resolver" type="Callable" />
+			<description>
+				A display's type [param type]: its inputs by name, and [param resolver] filling them of an instance's context - [code]resolver(context) -&gt; Dictionary[/code], by the inputs' names.
+			</description>
+		</method>
+		<method name="type_resolve" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="type" type="StringName" />
+			<param index="1" name="context" type="Variant" />
+			<param index="2" name="overrides" type="Dictionary" />
+			<description>
+				The inputs of [param type] for [param context], those of [param overrides] over them; each a String, empty of none.
+			</description>
+		</method>
+		<method name="type_unregister">
+			<return type="void" />
+			<param index="0" name="type" type="StringName" />
+			<description>
+				The type of [param type] no longer shown.
+			</description>
+		</method>
+	</methods>
+	<signals>
+		<signal name="type_changed">
+			<param index="0" name="type" type="StringName" />
+			<description>
+				The data of [param type] changed: the instances of its displays are drawn anew.
+			</description>
+		</signal>
+	</signals>
+</class>

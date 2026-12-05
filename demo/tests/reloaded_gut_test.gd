@@ -4,9 +4,6 @@ class_name ReloadedGutTest
 ## What every test of the core may use: the simulation stepped tick by tick and waited on, a track to
 ## stand on, a driver's implementation. A plugin's tests extend it with what its own things need.
 
-## ResourceCache's switch: simulation_runtime_hook.gd turns it off, so a test never reads what a
-## previous run compiled; a test of the cache itself turns it on for its duration
-const CACHE_ENABLED_SETTING:String = "reloaded/cache/enabled"
 ## Standard gauge of build_track() [m]
 const BUILT_TRACK_GAUGE:float = 1.435
 ## Real seconds a scenery fixture may take to load: parsing and building is the machine's work, not

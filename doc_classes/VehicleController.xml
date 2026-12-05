@@ -158,6 +158,14 @@
 				Registers a command this vehicle answers to. A command registered twice is an error.
 			</description>
 		</method>
+		<method name="register_interactive_part_operation">
+			<return type="void" />
+			<param index="0" name="operation" type="StringName" />
+			<param index="1" name="callable" type="Callable" />
+			<description>
+				Registers a handler of an [param operation] of the vehicle's interactive parts ([method VehicleServer.interactive_part_operate]) - a generic one ([code]toggle[/code], [code]open[/code], [code]close[/code], [code]request_open[/code], ...) or its own. [param callable] is called with the id of the part it acts on and the id of the part operated, and answers whether it did it: the handlers of an operation are asked the one registered last first, till one does.
+			</description>
+		</method>
 		<method name="remove_component">
 			<return type="void" />
 			<param index="0" name="component" type="VehicleComponent" />
@@ -186,6 +194,14 @@
 			<param index="0" name="command" type="StringName" />
 			<description>
 				Removes a command of this vehicle.
+			</description>
+		</method>
+		<method name="unregister_interactive_part_operation">
+			<return type="void" />
+			<param index="0" name="operation" type="StringName" />
+			<param index="1" name="callable" type="Callable" />
+			<description>
+				Takes back the handler [param callable] of [param operation] ([method register_interactive_part_operation]).
 			</description>
 		</method>
 		<method name="update_state" experimental="true">

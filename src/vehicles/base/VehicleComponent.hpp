@@ -73,6 +73,11 @@ namespace godot {
 
             void register_command(const String &p_command, const Callable &p_callback);
             void unregister_command(const String &p_command);
+            /* An operation of the vehicle's interactive parts this component does to the parts it
+             * governs (the model format's interaction operation), registered with its commands:
+             * p_callback(target, part) answers whether it did it (VehicleController) */
+            void register_interactive_part_operation(const StringName &p_operation, const Callable &p_callback);
+            void unregister_interactive_part_operation(const StringName &p_operation, const Callable &p_callback);
             Variant
             send_command(const String &p_command, const Variant &p_p1 = Variant(), const Variant &p_p2 = Variant());
             void log(GameLog::LogLevel p_level, const String &p_line);

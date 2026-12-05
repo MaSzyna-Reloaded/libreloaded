@@ -6,6 +6,7 @@
 #include "vehicles/rail/RailVehicleController.hpp"
 #include "vehicles/rail/RailVehicleDoors.hpp"
 #include "vehicles/rail/RailVehicleEnginePowerSource.hpp"
+#include "vehicles/rail/RailVehicleLighting.hpp"
 #include "vehicles/rail/RailVehicleLoad.hpp"
 #include "vehicles/rail/RailVehicleRadio.hpp"
 #include "vehicles/rail/RailVehicleWheels.hpp"
@@ -466,6 +467,18 @@ namespace godot {
             /// Registers its project settings with their defaults and hints as the library starts
             /// (initialize_libreloaded_module(), ReloadedProjectSetting)
             static void project_settings_register();
+
+            /* The channels of the model format the vehicles' lights shine on
+             * (VehicleServer.light_channel_set_level()): a lamp's by its end and its kind
+             * (headlight.front.left.level), the passengers' compartments' (interior.level) and the
+             * cab light of a cab at an end (cab.front.level) - none for a cab of no end */
+            StringName
+            lamp_get_channel(RailVehicleLighting::LightEnd p_end, RailVehicleLighting::LightType p_type) const;
+            StringName interior_light_get_channel() const;
+            StringName cab_light_get_channel(RailVehicleCabinKind::Kind p_cabin_kind) const;
+            /* The channel of the model format an engine's exhaust emits on
+             * (VehicleServer.emitter_channel_set_level()): engine.exhaust.<n>.output */
+            StringName exhaust_get_channel(int p_exhaust) const;
 
         protected:
             static void _bind_methods();

@@ -76,6 +76,15 @@ func vehicle_free(vehicle_rid:RID) -> void:
         provider.vehicle_free(vehicle_rid)
 
 
+## The vehicle's sounds built anew by its provider of what it is described by now, the vehicle and its
+## simulation left as they are (VehicleCatalogProvider.vehicle_sounds_rebuild()); nothing of one the
+## catalogue did not make
+func vehicle_sounds_rebuild(vehicle_rid:RID) -> void:
+    var provider:VehicleCatalogProvider = _get_provider(_vehicle_providers.get(vehicle_rid, &""))
+    if provider:
+        provider.vehicle_sounds_rebuild(vehicle_rid)
+
+
 ## What the vehicle was created from; null for one the catalogue did not make
 func vehicle_get_data(vehicle_rid:RID) -> VehicleData:
     var provider:VehicleCatalogProvider = _get_provider(_vehicle_providers.get(vehicle_rid, &""))
@@ -115,6 +124,16 @@ func livery_list(vehicle:VehicleInfo) -> Array[VehicleLivery]:
         if livery:
             liveries.append(livery)
     return liveries
+
+
+## The formations [param vehicle] runs in, as its provider lists them (VehicleCatalogProvider.
+## formation_list()); none when the provider is not there
+func formation_list(vehicle:VehicleInfo) -> Array[VehicleFormation]:
+    var provider:VehicleCatalogProvider = _get_provider(vehicle.vehicle_provider)
+    if provider:
+        return provider.formation_list(vehicle)
+    var none:Array[VehicleFormation] = []
+    return none
 
 
 ## The livery [param livery_name] of [param vehicle]; null when it has none of that name

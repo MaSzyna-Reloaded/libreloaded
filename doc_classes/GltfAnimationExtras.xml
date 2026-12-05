@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="GltfAnimationExtras" inherits="GLTFDocumentExtension" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		A glTF model's clips' extras, which Godot reads none of.
+	</brief_description>
+	<description>
+		Registered with [GLTFDocument] as the library starts: each clip's [code]animation.extras[/code] kept on its [Animation] as its metadata [code]"extras"[/code], as Godot keeps a node's and a material's - its [code]semantic_id[/code] and its [code]playback[/code] by a channel, of a position or a loop, which a model backend plays the clip by.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

@@ -22,6 +22,8 @@ namespace godot {
                 ModelData, Variant::OBJECT, signal_head_kind, PROPERTY_HINT_RESOURCE_TYPE, "SignalHeadKind");
         BIND_PROPERTY(ModelData, Variant::DICTIONARY, lights_state);
         BIND_PROPERTY(ModelData, Variant::DICTIONARY, lights_colors);
+        BIND_PROPERTY(ModelData, Variant::INT, repeat_count);
+        BIND_PROPERTY(ModelData, Variant::DICTIONARY, channels);
         ClassDB::bind_method(D_METHOD("translated", "offset"), &ModelData::translated);
     }
 

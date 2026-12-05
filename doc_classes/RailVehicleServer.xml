@@ -18,6 +18,13 @@
 				Where the bogie sits: at the vehicle's axle on that side - the front bogie at the front axle. A vehicle stands on two axles, [code]fAxleDist[/code] apart (the larger of the pivot and the axle spacing, 0.2 m from zero and from the vehicle's length, DynObj.cpp:2499-2502); both stand at the centre while the spacings are unknown.
 			</description>
 		</method>
+		<method name="cab_light_get_channel" qualifiers="const">
+			<return type="StringName" />
+			<param index="0" name="cabin_kind" type="int" enum="RailVehicleCabinKind.Kind" />
+			<description>
+				The channel of the model format the cab light of a cab of [param cabin_kind] shines on: [code]cab.front.level[/code] of [constant RailVehicleCabinKind.RAIL_VEHICLE_CABIN_FRONT], [code]cab.rear.level[/code] of [constant RailVehicleCabinKind.RAIL_VEHICLE_CABIN_REAR], an empty name of a cab of no end ([method VehicleServer.light_channel_set_level]).
+			</description>
+		</method>
 		<method name="cabin_get_kind" qualifiers="const">
 			<return type="int" enum="RailVehicleCabinKind.Kind" />
 			<param index="0" name="cabin" type="RID" />
@@ -122,6 +129,27 @@
 			<param index="1" name="end" type="int" enum="RailVehicleController.CouplerEnd" />
 			<description>
 				Whether an end of [param vehicle] couples as an automatic coupler, its adapter's or its own.
+			</description>
+		</method>
+		<method name="exhaust_get_channel" qualifiers="const">
+			<return type="StringName" />
+			<param index="0" name="exhaust" type="int" />
+			<description>
+				The channel of the model format the engine's exhaust [param exhaust] emits on: [code]engine.exhaust.&lt;n&gt;.output[/code] ([method VehicleServer.emitter_channel_set_level]).
+			</description>
+		</method>
+		<method name="interior_light_get_channel" qualifiers="const">
+			<return type="StringName" />
+			<description>
+				The channel of the model format the passengers' compartments' lights shine on: [code]interior.level[/code] ([method VehicleServer.light_channel_set_level]).
+			</description>
+		</method>
+		<method name="lamp_get_channel" qualifiers="const">
+			<return type="StringName" />
+			<param index="0" name="end" type="int" enum="RailVehicleLighting.LightEnd" />
+			<param index="1" name="type" type="int" enum="RailVehicleLighting.LightType" />
+			<description>
+				The channel of the model format the lamp of [param end] and [param type] shines on: [constant RailVehicleLighting.LIGHT_END_FRONT] and [constant RailVehicleLighting.LIGHT_TYPE_HEADLIGHT_LEFT] - [code]headlight.front.left.level[/code] ([method VehicleServer.light_channel_set_level]).
 			</description>
 		</method>
 		<method name="load_add">
