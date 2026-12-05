@@ -9,13 +9,17 @@ class_name FreeLookView
 ## the free flight outside (Player). It is no camera - the player's camera looks through it
 ## while it is the view shown, the only one then processed.
 
-## The wheel changed the field of view: the camera looking through this view takes it
+## The zoom changed the field of view: the camera looking through this view takes it
 signal fov_changed(fov:float)
 
 enum AccelMode {NORMAL, MEDIUM, FAST}
 
-## The field of view of the camera looking through this view [degrees]
+## The field of view of the camera looking through this view [degrees]; a zoom eases it to where
+## it goes
 @export var fov:float = 45.0
+## The field of view held while camera_zoom_hold is down, back to what it was when let go
+## [degrees]; 0 - no held zoom
+@export var hold_zoom_fov:float = 0.0
 @export var sensitivity:float = 0.25
 @export var key_forward = KEY_UP
 @export var key_backward = KEY_DOWN
@@ -41,6 +45,15 @@ enum AccelMode {NORMAL, MEDIUM, FAST}
 @export var bound_max = Vector3.ZERO
 @export var bound_enabled:bool = false
 
+## The field of view's change per camera_zoom_in/out, and its range [degrees]
+const FOV_STEP: float = 1.0
+const FOV_MIN: float = 1.0
+const FOV_MAX: float = 100.0
+## How fast the field of view eases to where a zoom takes it, as the look and the motion do
+const FOV_SMOOTHING: float = 15.0
+## Closer than this to where the zoom goes, the field of view is there and is eased no more
+## [degrees]
+const FOV_SETTLED: float = 0.01
 const MOUSE_SMOOTHING: float = 24.0
 const MOVEMENT_SMOOTHING: float = 20.0
 
@@ -56,6 +69,12 @@ var _looking: bool = false
 var _glide_velocity: Vector3 = Vector3.ZERO
 # The keys have steered the camera since the hand-over: the glide only fades out
 var _glide_steered: bool = false
+# camera_zoom_hold holds hold_zoom_fov; the field of view before it, restored when it is let go
+var _zoom_held: bool = false
+var _fov_before_zoom_hold: float = 0.0
+# Where the zoom takes the field of view, eased to while _zooming [degrees]
+var _target_fov: float = 0.0
+var _zooming: bool = false
 
 # Keyboard state
 var _w: float = 0.0
@@ -78,6 +97,30 @@ func _input(event):
 
     var hovered_control := get_viewport().gui_get_hovered_control()
 
+    # the zoom, consumed: a cab control bound to the same input never also takes it
+    # (Player._unhandled_input()). A control under the cursor takes it first; a held zoom is let go
+    # wherever the cursor is. While the right button looks around, the zoom's button needs none of
+    # its modifiers (is_zoom_button())
+    var zoomed:bool = true
+    if _zoom_held and event.is_action_released(&"camera_zoom_hold", true):
+        _zoom_held = false
+        _zoom_to(_fov_before_zoom_hold)
+    elif hovered_control:
+        zoomed = false
+    elif hold_zoom_fov > 0.0 and event.is_action_pressed(&"camera_zoom_hold", false, true):
+        _zoom_held = true
+        _fov_before_zoom_hold = _zoomed_fov()
+        _zoom_to(hold_zoom_fov)
+    elif is_zoom_button(event, &"camera_zoom_in", _looking):
+        _zoom_to(clampf(_zoomed_fov() - FOV_STEP, FOV_MIN, FOV_MAX))
+    elif is_zoom_button(event, &"camera_zoom_out", _looking):
+        _zoom_to(clampf(_zoomed_fov() + FOV_STEP, FOV_MIN, FOV_MAX))
+    else:
+        zoomed = false
+    if zoomed:
+        get_viewport().set_input_as_handled()
+        return
+
     # Receives mouse button input
     if event is InputEventMouseButton:
         match event.button_index:
@@ -87,17 +130,6 @@ func _input(event):
                     return
                 _looking = event.pressed
                 Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED if event.pressed else Input.MOUSE_MODE_VISIBLE)
-            MOUSE_BUTTON_WHEEL_UP:
-                if hovered_control:
-                    return
-                #velocity_multiplier = clamp(velocity_multiplier * 1.1, 0.2, 20)
-                fov = clamp(fov - 1, 1, 100)
-                fov_changed.emit(fov)
-            MOUSE_BUTTON_WHEEL_DOWN:
-                if hovered_control:
-                    return
-                fov = clamp(fov + 1, 1, 100)
-                fov_changed.emit(fov)
 
     # Receives key input
     if event is InputEventKey:
@@ -125,9 +157,25 @@ func _input(event):
     if _looking and event is InputEventMouseMotion:
         _pending_mouse_delta += event.relative
 
+## Whether `p_event` presses `p_action` - matched exactly, or, `p_looking` (the right button held
+## to look around), by its mouse button alone, its modifiers aside: the button held tells the zoom
+## from the same button's other binding (the wheel alone - a game's main controller)
+static func is_zoom_button(p_event:InputEvent, p_action:StringName, p_looking:bool) -> bool:
+    if p_event.is_action_pressed(p_action, false, true):
+        return true
+    var button:InputEventMouseButton = p_event as InputEventMouseButton
+    if not p_looking or not button or not button.pressed:
+        return false
+    for bound:InputEvent in InputMap.action_get_events(p_action):
+        if bound is InputEventMouseButton and bound.button_index == button.button_index:
+            return true
+    return false
+
+
 ## The view stands still where it is put next: the look, the keys' and a glide's motion left over
-## from before do not carry it on
+## from before do not carry it on, nor a zoom easing the field of view
 func stop_motion() -> void:
+    _zooming = false
     _looking = false
     _pending_mouse_delta = Vector2.ZERO
     _mouse_look_velocity = Vector2.ZERO
@@ -147,6 +195,28 @@ func _process(delta: float) -> void:
     _update_acceleration_mode()
     _update_movement(delta)
     _update_mouselook(delta)
+    _update_zoom(delta)
+
+
+# Where the field of view is going: the zoom's target while it eases, else the field of view
+func _zoomed_fov() -> float:
+    return _target_fov if _zooming else fov
+
+
+func _zoom_to(p_fov: float) -> void:
+    _target_fov = p_fov
+    _zooming = true
+
+
+# Eases the field of view to where the zoom takes it, and stops once it is there
+func _update_zoom(delta: float) -> void:
+    if not _zooming:
+        return
+    fov = lerpf(fov, _target_fov, _get_smoothing_weight(FOV_SMOOTHING, delta))
+    if absf(_target_fov - fov) < FOV_SETTLED:
+        fov = _target_fov
+        _zooming = false
+    fov_changed.emit(fov)
 
 # Updates camera movement
 func _update_movement(delta: float) -> void:
