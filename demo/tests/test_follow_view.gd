@@ -2,7 +2,7 @@ extends ReloadedGutTest
 
 ## FollowView, the external views of a vehicle, around a car (a trainset of its own): the left/right
 ## arrows and PageUp/PageDown move the view in the screen plane without turning it, the up/down
-## arrows zoom it as the mouse wheel does, the mouse orbits it only the way the mouse goes and up to
+## arrows zoom it as camera_zoom_in/out do, the mouse orbits it only the way the mouse goes and up to
 ## the vertical, never upside down; like a camera operator following the player's direction the
 ## view leaves a shot the arrows took past its frame be without the mouse and while the mouse turns
 ## it away from the vehicle or it faces away, keeps a shot moved aside through a small orbit, and
@@ -111,11 +111,14 @@ func _forward() -> Vector3:
     return -_view.global_transform.basis.z
 
 
-func _wheel(p_button:MouseButton, p_steps:int) -> void:
+## camera_zoom_in/out: Ctrl and the wheel
+## The wheel turned `p_steps` notches - with Ctrl held (the zoom's action), or alone
+func _wheel(p_button:MouseButton, p_steps:int, p_ctrl:bool = true) -> void:
     for _step:int in p_steps:
         var event:InputEventMouseButton = InputEventMouseButton.new()
         event.button_index = p_button
         event.pressed = true
+        event.ctrl_pressed = p_ctrl
         Input.parse_input_event(event)
         await wait_idle_frames(1)
 
@@ -231,6 +234,23 @@ func test_a_view_moved_aside_comes_on_ahead_as_long_as_the_up_arrow_is_held() ->
     up.pressed = false
     Input.parse_input_event(up)
     assert_gt(went, TOLERANCE, "past the closest the zoom goes, it still comes on ahead")
+
+
+func test_orbiting_the_wheel_zooms_with_no_modifier() -> void:
+    await _follow(PlayerCameraServer.CAMERA_FOLLOW_VIEW_TRAINSET_FRONT)
+    var distance:float = _distance()
+    await _wheel(MOUSE_BUTTON_WHEEL_UP, ZOOM_STEPS, false)
+    await wait_idle_frames(SETTLE_FRAMES)
+    assert_almost_eq(_distance(), distance, TOLERANCE, "the wheel alone is left to another binding")
+    if not await _grab_mouse():
+        pending("the display server cannot capture the mouse")
+        return
+
+    await _wheel(MOUSE_BUTTON_WHEEL_UP, ZOOM_STEPS, false)
+    _release_mouse()
+    await wait_idle_frames(SETTLE_FRAMES)
+
+    assert_lt(_distance(), distance, "the right button held, the wheel up brings it closer")
 
 
 func test_the_orbit_turns_the_view_only_the_way_the_mouse_goes() -> void:
