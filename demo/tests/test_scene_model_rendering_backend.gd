@@ -880,6 +880,40 @@ func test_a_lens_of_no_channel_is_lit_below_its_light_threshold() -> void:
     DirAccess.remove_absolute(ProjectSettings.globalize_path(AMBIENT_LENS_MODEL))
 
 
+## A model of a wall and its windows' light layer, saved where the backend loads it of
+const WINDOWS_MODEL:String = "user://scene_model_windows.scn"
+
+
+## A static instance's light layer - shown, hidden and dimmed by its light as the simulation runs -
+## takes the global illumination without being baked into SDFGI (GI_MODE_DYNAMIC), not to light the
+## model round it after it has gone out; the rest of the model baked
+func test_a_static_instance_s_light_layer_is_not_baked_into_the_global_illumination() -> void:
+    var root:Node3D = Node3D.new()
+    for part:Array in [["Wall", {}], ["Windows", {"light_id": "windows", "light_ambient": true, "light_state": "on"}]]:
+        var mesh:MeshInstance3D = MeshInstance3D.new()
+        mesh.name = part[0]
+        mesh.mesh = BoxMesh.new()
+        mesh.set_meta(&"extras", part[1])
+        root.add_child(mesh)
+        mesh.owner = root
+    var scene:PackedScene = PackedScene.new()
+    scene.pack(root)
+    root.free()
+    assert_eq(ResourceSaver.save(scene, WINDOWS_MODEL), OK)
+    var attached:Node3D = Node3D.new()
+    add_child_autofree(attached)
+    _instance = ModelRenderingServer.instance_create(BACKEND, ModelRenderingServer.model_load(BACKEND, WINDOWS_MODEL),
+            ModelRenderingServer.INSTANCER_NODES, ModelRenderingServer.INSTANCE_KIND_STATIC)
+    ModelRenderingServer.instance_attach_object_instance_id(_instance, attached.get_instance_id())
+    ModelRenderingServer.instance_build(_instance)
+
+    assert_eq((attached.find_child("Windows", true, false) as GeometryInstance3D).gi_mode,
+            GeometryInstance3D.GI_MODE_DYNAMIC, "the light layer not baked")
+    assert_eq((attached.find_child("Wall", true, false) as GeometryInstance3D).gi_mode,
+            GeometryInstance3D.GI_MODE_STATIC, "the wall baked")
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(WINDOWS_MODEL))
+
+
 ## A model of lights of groups (the model format's light_id on a light's node), saved where the
 ## backend loads it of
 const LIGHT_GROUPS_MODEL:String = "user://scene_model_light_groups.scn"
