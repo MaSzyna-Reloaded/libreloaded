@@ -960,6 +960,15 @@ namespace godot {
         return (level != nullptr && *level > 0.0F) == (*state == LIGHT_STATE_ON);
     }
 
+    bool SceneModelRenderingBackend::_is_lens(const InstanceData &p_instance, const MeshPart &p_mesh) {
+        for (const LensControl &lens: p_instance.lens_controls) {
+            if (p_mesh.path_names.has(lens.part)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /// What a surface of the mesh is drawn with instead of its own material: the override of the
     /// deepest part above it that has one, else its material - its own, or the one of the replaceable
     /// textures of its slot - lit, while a self-illumination is set on a part above it or on the
@@ -1522,7 +1531,9 @@ namespace godot {
     /// collision objects. Either: a kinematic PhysicsServer3D body a collision shape, in the space set.
     /// A dynamic instance moves: baked into SDFGI's distance field where a cascade found it, it would
     /// shade itself black after it has moved on - it takes the GI without making it
-    /// (GeometryInstance3D::GI_MODE_DYNAMIC)
+    /// (GeometryInstance3D::GI_MODE_DYNAMIC). So do a static instance's light layers (its lenses): shown,
+    /// hidden and dimmed by their lights as the simulation runs, baked as a cascade found them they
+    /// would light the model round them long after they went out
     void SceneModelRenderingBackend::instance_build(const RID &p_instance) {
         InstanceData *instance = instances.getptr(p_instance);
         ERR_FAIL_NULL(instance);
@@ -1542,7 +1553,7 @@ namespace godot {
             for (const MeshPart &mesh: instance->meshes) {
                 const RID render_instance = rs->instance_create();
                 rs->instance_set_base(render_instance, mesh.mesh->get_rid());
-                if (dynamic) {
+                if (dynamic || _is_lens(*instance, mesh)) {
                     rs->instance_geometry_set_flag(
                             render_instance, RenderingServer::INSTANCE_FLAG_USE_BAKED_LIGHT, false);
                     rs->instance_geometry_set_flag(
@@ -1575,11 +1586,22 @@ namespace godot {
             ERR_FAIL_NULL_MSG(attached, "A scene model built as nodes is built under its attached Node3D");
             Node3D *root = Object::cast_to<Node3D>(instance->model->instantiate());
             ERR_FAIL_NULL_MSG(root, "A scene model's root is a Node3D");
-            if (dynamic) {
-                const TypedArray<Node> geometries = root->find_children("*", "GeometryInstance3D", true, false);
+            Vector<Node *> unbaked = {root};
+            if (!dynamic) {
+                unbaked.clear();
+                for (const LensControl &lens: instance->lens_controls) {
+                    if (Node *node = root->get_node_or_null(NodePath(String(lens.part))); node != nullptr) {
+                        unbaked.push_back(node);
+                    }
+                }
+            }
+            for (Node *node: unbaked) {
+                TypedArray<Node> geometries = node->find_children("*", "GeometryInstance3D", true, false);
+                geometries.push_back(node);
                 for (int i = 0; i < geometries.size(); i++) {
-                    Object::cast_to<GeometryInstance3D>(geometries[i])
-                            ->set_gi_mode(GeometryInstance3D::GI_MODE_DYNAMIC);
+                    if (auto *geometry = Object::cast_to<GeometryInstance3D>(geometries[i]); geometry != nullptr) {
+                        geometry->set_gi_mode(GeometryInstance3D::GI_MODE_DYNAMIC);
+                    }
                 }
             }
             // its collision shapes are the instance's bodies below, not the scene's own

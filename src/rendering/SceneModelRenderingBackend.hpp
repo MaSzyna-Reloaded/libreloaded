@@ -444,6 +444,9 @@ namespace godot {
                     const InstanceData &p_instance, const StringName &p_part_path, const Vector3 &p_from,
                     const Vector3 &p_to) const;
             static bool _is_part_visible(const InstanceData &p_instance, const StringName &p_part);
+            /* Whether a mesh is of a light layer (a lens): shown, hidden and dimmed by its light as the
+             * simulation runs */
+            static bool _is_lens(const InstanceData &p_instance, const MeshPart &p_mesh);
             Ref<Material>
             _get_surface_material(const InstanceData &p_instance, const MeshPart &p_mesh, int p_surface) const;
             void _apply(InstanceData &p_instance) const;
