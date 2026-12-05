@@ -33,6 +33,19 @@ namespace godot {
                 SEASON_AUTUMN,
             };
 
+            /* A time of day of the sun's (sun_get_time()): its rising, halfway to noon, the solar
+             * noon, halfway to its setting, its setting, the dusk the lights go on at (the light
+             * level's night altitude), the solar midnight */
+            enum SunTime {
+                SUN_TIME_SUNRISE,
+                SUN_TIME_MORNING,
+                SUN_TIME_NOON,
+                SUN_TIME_AFTERNOON,
+                SUN_TIME_SUNSET,
+                SUN_TIME_EVENING,
+                SUN_TIME_NIGHT,
+            };
+
         private:
             static SimulationServer *singleton;
 
@@ -111,6 +124,12 @@ namespace godot {
             void _update_season();
             /// The day of the year of the date, 1 on the 1st of January
             int _get_day_of_year() const;
+            /* The sun's declination that day [rad], and the clock of its solar noon there [h] */
+            double _get_declination() const;
+            double _get_noon_time() const;
+            /* The clock the sun crosses `p_altitude` [deg] at, rising or setting; -1 of a day it never
+             * does */
+            double _get_crossing_time(double p_altitude, bool p_rising) const;
 
             /// The speed's change time follows its setting
             void _on_project_settings_changed();
@@ -219,6 +238,11 @@ namespace godot {
             /// Towards the sun at the environment's place, date and clock, a unit vector - +X east,
             /// -Z north, +Y up; below the horizon at night
             Vector3 sun_get_direction() const;
+            /// The clock [h, 0-24] a time of day of the sun's falls at, at the environment's place and
+            /// date (SunTime); -1 of a rising, a setting or a dusk of a day the sun never crosses the
+            /// horizon or the dusk's altitude - the morning and the afternoon then a quarter of the day
+            /// off the noon
+            double sun_get_time(SunTime p_time) const;
             /// Degrees Celsius
             void set_air_temperature(double p_temperature);
             double get_air_temperature() const;
@@ -275,3 +299,4 @@ namespace godot {
 
 VARIANT_ENUM_CAST(SimulationServer::Weather);
 VARIANT_ENUM_CAST(SimulationServer::Season);
+VARIANT_ENUM_CAST(SimulationServer::SunTime);
