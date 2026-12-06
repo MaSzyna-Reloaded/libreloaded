@@ -293,7 +293,8 @@ namespace godot {
 
             /// The model has the light, by name
             bool instance_has_light(const RID &p_instance, const String &p_light) const;
-            /// The model's lights on or off, by name: {light: bool}
+            /// The model's lights on or off, by name: {light: bool} - of a scene's model by a light's group
+            /// (its light_id) or its node's path, over its mode
             void instance_set_lights_state(const RID &p_instance, const Dictionary &p_lights_state);
             /// The model's lights dimmed, by name: {light: bool}, by p_multiplier
             void
