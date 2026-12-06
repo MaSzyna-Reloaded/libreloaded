@@ -61,12 +61,15 @@ namespace godot {
 
     void SceneModelRenderingBackend::_on_light_level_changed(double /*p_light_level*/) {
         for (KeyValue<RID, InstanceData> &item: instances) {
+            // of a light lit by the light of the surroundings - of its mode, or of one a placing may give
             bool of_ambient_light = false;
             for (const LensControl &control: item.value.lens_controls) {
-                of_ambient_light = of_ambient_light || control.of_ambient_light;
+                of_ambient_light = of_ambient_light || control.timing.mode == LIGHT_MODE_DAYLIGHT ||
+                                   control.timing.mode == LIGHT_MODE_HOURS || !control.group.is_empty();
             }
             for (const LightControl &control: item.value.light_controls) {
-                of_ambient_light = of_ambient_light || control.of_ambient_light;
+                of_ambient_light = of_ambient_light || control.timing.mode == LIGHT_MODE_DAYLIGHT ||
+                                   control.timing.mode == LIGHT_MODE_HOURS || !control.group.is_empty();
             }
             if (of_ambient_light && _pose_channels(item.value)) {
                 _apply(item.value);
@@ -143,7 +146,18 @@ namespace godot {
         const char *const LIGHT_STATE_UNLIT = "off";
         /* The keys of a light's or a lens's extras saying it is lit by the light of the surroundings, and
          * the light below which it is then, and the model format's value of none */
-        const char *const LIGHT_AMBIENT_KEY = "light_ambient";
+        /* A light's mode (the model format's light_mode, 4.6), its modes' names and parameters, and the
+         * channel a placing changes a group's mode by */
+        const char *const LIGHT_MODE_KEY = "light_mode";
+        const char *const LIGHT_MODE_MANUAL_NAME = "manual";
+        const char *const LIGHT_MODE_DAYLIGHT_NAME = "daylight";
+        const char *const LIGHT_MODE_HOURS_NAME = "hours";
+        const char *const LIGHT_MODE_BLINK_NAME = "blink";
+        const char *const LIGHT_HOURS_KEY = "light_hours";
+        const char *const LIGHT_BLINK_KEY = "light_blink";
+        const char *const BLINK_PERIOD_KEY = "period";
+        const char *const BLINK_RATIO_KEY = "ratio";
+        const char *const LIGHT_MODE_CHANNEL_PREFIX = "light_mode.";
         /* The keys of a node's extras repeating it (the model format's repeat): its part - the start,
          * the middle repeated, the end after it - the middle's step [m] along its axis, and the count
          * the model draws of none set (instance_set_repeat_count()) */
@@ -168,7 +182,6 @@ namespace godot {
         /* A repeat axis: its sign and its letter */
         constexpr int AXIS_TEXT_LENGTH = 2;
         const char *const LIGHT_THRESHOLD_KEY = "light_threshold";
-        constexpr double DEFAULT_LIGHT_THRESHOLD = 0.325;
         /* The glare shader's instance uniforms: its lamp's colour, the cosine of its spot's edge and
          * its level (light_glare.gdshader) */
         const char *const GLARE_COLOR_PARAMETER = "light_color";
@@ -302,8 +315,12 @@ namespace godot {
                 const Dictionary control = own_control;
                 lenses.push_back(
                         LensControl{
-                                lens.part, String(control.get(CONTROL_SOURCE_KEY, String())),
-                                control.get(CONTROL_DEFAULT_KEY, 0.0), lens.state});
+                                lens.part,
+                                String(control.get(CONTROL_SOURCE_KEY, String())),
+                                control.get(CONTROL_DEFAULT_KEY, 0.0),
+                                lens.state,
+                                lens.timing,
+                        });
                 if (lens.state != LIGHT_STATE_ANY) {
                     p_instance.lens_states[lens.part] = lens.state;
                 }
@@ -323,25 +340,18 @@ namespace godot {
                 const StringName semantic_id = String(extras.get(SEMANTIC_ID_KEY, String()));
                 const StringName light_id = String(extras.get(LIGHT_ID_KEY, String()));
                 if (lens.source == light_node->get_name() || lens.source == semantic_id || lens.source == light_id) {
-                    lenses.push_back(LensControl{lens.part, light.source, light.default_value, lens.state});
+                    lenses.push_back(
+                            LensControl{lens.part, light.source, light.default_value, lens.state, light.timing});
                     if (lens.state != LIGHT_STATE_ANY) {
                         p_instance.lens_states[lens.part] = lens.state;
                     }
                     of_light = true;
                 }
             }
-            // a lens of no channel lit by the light of the surroundings below its threshold, as it or its
-            // group says (_light_groups_resolve()), else lit always
+            // a lens of no channel lit in its mode, or its group's (_light_groups_resolve()); of the manual
+            // one always
             if (!of_light) {
-                lenses.push_back(
-                        LensControl{
-                                lens.part,
-                                StringName(),
-                                lens.of_ambient_light ? 0.0 : 1.0,
-                                lens.state,
-                                lens.threshold,
-                                lens.of_ambient_light,
-                        });
+                lenses.push_back(LensControl{lens.part, StringName(), 1.0, lens.state, lens.timing});
                 if (lens.state != LIGHT_STATE_ANY) {
                     p_instance.lens_states[lens.part] = lens.state;
                 }
@@ -553,9 +563,7 @@ namespace godot {
                         extras.get(LIGHT_GLARE_KEY, true),
                 };
                 light_control.group = String(extras.get(LIGHT_ID_KEY, String()));
-                light_control.of_ambient_light = source.is_empty() && bool(extras.get(LIGHT_AMBIENT_KEY, false));
-                light_control.has_threshold = light_control.of_ambient_light && extras.has(LIGHT_THRESHOLD_KEY);
-                light_control.threshold = extras.get(LIGHT_THRESHOLD_KEY, DEFAULT_LIGHT_THRESHOLD);
+                light_control.timing = _timing_of(extras);
                 p_instance.light_controls.push_back(light_control);
             }
             // a reflection probe (the format's reflection_probe), its box about the node
@@ -619,8 +627,7 @@ namespace godot {
                                 light_id,
                                 0.0,
                                 lens_state,
-                                extras.get(LIGHT_THRESHOLD_KEY, DEFAULT_LIGHT_THRESHOLD),
-                                bool(extras.get(LIGHT_AMBIENT_KEY, false)),
+                                _timing_of(extras),
                         });
             }
         }
@@ -664,29 +671,105 @@ namespace godot {
         }
     }
 
+    SceneModelRenderingBackend::LightTiming SceneModelRenderingBackend::_timing_of(const Dictionary &p_extras) {
+        LightTiming timing;
+        timing.declared = p_extras.has(LIGHT_MODE_KEY);
+        timing.mode = _mode_of(p_extras.get(LIGHT_MODE_KEY, Variant()), LIGHT_MODE_MANUAL);
+        timing.threshold = p_extras.get(LIGHT_THRESHOLD_KEY, DEFAULT_LIGHT_THRESHOLD);
+        const Array hours = p_extras.get(LIGHT_HOURS_KEY, Array());
+        if (hours.size() == RANGE_VALUES) {
+            timing.hours_from = hours[0];
+            timing.hours_to = hours[1];
+        }
+        const Dictionary blink = p_extras.get(LIGHT_BLINK_KEY, Dictionary());
+        timing.blink_period = MAX(double(blink.get(BLINK_PERIOD_KEY, DEFAULT_BLINK_PERIOD)), CMP_EPSILON);
+        timing.blink_ratio = CLAMP(double(blink.get(BLINK_RATIO_KEY, DEFAULT_BLINK_RATIO)), 0.0, 1.0);
+        return timing;
+    }
+
+    SceneModelRenderingBackend::LightMode
+    SceneModelRenderingBackend::_mode_of(const Variant &p_name, const LightMode p_default) {
+        const String name = p_name.get_type() == Variant::STRING || p_name.get_type() == Variant::STRING_NAME
+                                    ? String(p_name)
+                                    : String();
+        if (name == LIGHT_MODE_MANUAL_NAME) {
+            return LIGHT_MODE_MANUAL;
+        }
+        if (name == LIGHT_MODE_DAYLIGHT_NAME) {
+            return LIGHT_MODE_DAYLIGHT;
+        }
+        if (name == LIGHT_MODE_HOURS_NAME) {
+            return LIGHT_MODE_HOURS;
+        }
+        if (name == LIGHT_MODE_BLINK_NAME) {
+            return LIGHT_MODE_BLINK;
+        }
+        return p_default;
+    }
+
+    float SceneModelRenderingBackend::_timed_level(
+            const InstanceData &p_instance, const LightTiming &p_timing, const StringName &p_group,
+            const float p_manual) {
+        const LightMode mode =
+                p_group.is_empty()
+                        ? p_timing.mode
+                        : _mode_of(
+                                  _channel_value(
+                                          p_instance, String(LIGHT_MODE_CHANNEL_PREFIX) + String(p_group), Variant()),
+                                  p_timing.mode);
+        const SimulationServer *simulation = SimulationServer::get_instance();
+        const bool dark = simulation->get_light_level() < p_timing.threshold;
+        switch (mode) {
+            case LIGHT_MODE_DAYLIGHT:
+                return dark ? 1.0F : 0.0F;
+            case LIGHT_MODE_HOURS: {
+                // within its hours, past midnight too of a range ending before it starts
+                const double hour = simulation->get_time_of_day();
+                const bool within = p_timing.hours_from <= p_timing.hours_to
+                                            ? hour >= p_timing.hours_from && hour < p_timing.hours_to
+                                            : hour >= p_timing.hours_from || hour < p_timing.hours_to;
+                return dark && within ? 1.0F : 0.0F;
+            }
+            case LIGHT_MODE_BLINK:
+                return Math::fmod(simulation->simulation_get_time(), p_timing.blink_period) <
+                                       p_timing.blink_period * p_timing.blink_ratio
+                               ? 1.0F
+                               : 0.0F;
+            case LIGHT_MODE_MANUAL:
+                break;
+        }
+        return p_manual;
+    }
+
+    float SceneModelRenderingBackend::_forced_level(
+            const InstanceData &p_instance, const StringName &p_group, const StringName &p_part, const float p_level) {
+        const Variant by_part = p_instance.lights_state.get(String(p_part), Variant());
+        const Variant by_group =
+                p_group.is_empty() ? Variant() : p_instance.lights_state.get(String(p_group), Variant());
+        const Variant forced = by_part.get_type() == Variant::BOOL ? by_part : by_group;
+        if (forced.get_type() != Variant::BOOL) {
+            return p_level;
+        }
+        return bool(forced) ? 1.0F : 0.0F;
+    }
+
     void SceneModelRenderingBackend::_light_groups_resolve(Node *p_root, InstanceData &p_instance) {
         struct GroupChannel {
                 StringName source;
                 double default_value = 0.0;
         };
         HashMap<StringName, GroupChannel> channels;
-        // the groups lit by the light of the surroundings, as a light or a lens of theirs says
-        // (light_ambient), and the threshold one of them gives
-        HashSet<StringName> ambient;
-        HashMap<StringName, double> thresholds;
+        // each group's mode, as a light or a lens of it gives it first (light_mode)
+        HashMap<StringName, LightTiming> timings;
         for (const LightControl &light: p_instance.light_controls) {
             if (!light.group.is_empty() && !light.source.is_empty() && !channels.has(light.group)) {
                 channels[light.group] = GroupChannel{light.source, light.default_value};
             }
-            if (!light.group.is_empty() && light.of_ambient_light) {
-                ambient.insert(light.group);
-                if (light.has_threshold && !thresholds.has(light.group)) {
-                    thresholds[light.group] = light.threshold;
-                }
+            if (!light.group.is_empty() && light.timing.declared && !timings.has(light.group)) {
+                timings[light.group] = light.timing;
             }
         }
         // a layer's light_id is its lens's name of its light until the lenses are resolved (_read_model())
-        HashSet<StringName> lens_thresholds;
         for (const LensControl &lens: p_instance.lens_controls) {
             const Node *node = p_root->get_node_or_null(NodePath(String(lens.part)));
             const Dictionary own = node != nullptr && node->has_meta(EXTRAS_META)
@@ -699,43 +782,28 @@ namespace godot {
             if (!source.is_empty() && !channels.has(lens.source)) {
                 channels[lens.source] = GroupChannel{source, Dictionary(own_control).get(CONTROL_DEFAULT_KEY, 0.0)};
             }
-            if (lens.of_ambient_light) {
-                ambient.insert(lens.source);
-                if (own.has(LIGHT_THRESHOLD_KEY)) {
-                    lens_thresholds.insert(lens.part);
-                    if (!thresholds.has(lens.source)) {
-                        thresholds[lens.source] = lens.threshold;
-                    }
-                }
+            if (lens.timing.declared && !timings.has(lens.source)) {
+                timings[lens.source] = lens.timing;
             }
         }
-        // a light of a group and no channel of its own: of the group's channel, else lit by the light of
-        // the surroundings if the group is, below its own threshold or the group's
+        // a light of a group and no channel of its own: of the group's channel, in its mode of none of its own
         for (LightControl &light: p_instance.light_controls) {
-            if (!light.source.is_empty() || light.group.is_empty()) {
+            if (light.group.is_empty()) {
                 continue;
             }
-            if (const GroupChannel *channel = channels.getptr(light.group); channel != nullptr) {
+            if (const GroupChannel *channel = channels.getptr(light.group);
+                light.source.is_empty() && channel != nullptr) {
                 light.source = channel->source;
                 light.default_value = channel->default_value;
-                light.of_ambient_light = false;
-                continue;
             }
-            light.of_ambient_light = ambient.has(light.group);
-            if (const double *threshold = thresholds.getptr(light.group);
-                light.of_ambient_light && !light.has_threshold && threshold != nullptr) {
-                light.threshold = *threshold;
+            if (const LightTiming *timing = timings.getptr(light.group); !light.timing.declared && timing != nullptr) {
+                light.timing = *timing;
             }
         }
-        // a lens of a group of no channel lit by the light of the surroundings if the group is
+        // a lens of its group's mode of none of its own
         for (LensControl &lens: p_instance.lens_controls) {
-            if (channels.has(lens.source) || !ambient.has(lens.source)) {
-                continue;
-            }
-            lens.of_ambient_light = true;
-            if (const double *threshold = thresholds.getptr(lens.source);
-                !lens_thresholds.has(lens.part) && threshold != nullptr) {
-                lens.threshold = *threshold;
+            if (const LightTiming *timing = timings.getptr(lens.source); !lens.timing.declared && timing != nullptr) {
+                lens.timing = *timing;
             }
         }
     }
@@ -745,23 +813,20 @@ namespace godot {
     /// levels; whether a light's or a lens's level changed
     bool SceneModelRenderingBackend::_pose_channels(InstanceData &p_instance) {
         HashMap<StringName, float> light_levels;
-        const double ambient_light = SimulationServer::get_instance()->get_light_level();
         for (const LightControl &control: p_instance.light_controls) {
-            float level = static_cast<float>(
+            const auto level = static_cast<float>(
                     MAX(0.0, static_cast<double>(_channel_value(p_instance, control.source, control.default_value))));
-            if (control.of_ambient_light) {
-                level = ambient_light < control.threshold ? 1.0F : 0.0F;
-            }
-            light_levels[control.part] = level;
+            light_levels[control.part] = _forced_level(
+                    p_instance, control.group, control.part,
+                    _timed_level(p_instance, control.timing, control.group, level));
         }
         HashMap<StringName, float> lens_levels;
         for (const LensControl &control: p_instance.lens_controls) {
-            float level = static_cast<float>(
+            const auto level = static_cast<float>(
                     MAX(0.0, static_cast<double>(_channel_value(p_instance, control.source, control.default_value))));
-            if (control.of_ambient_light) {
-                level = ambient_light < control.threshold ? 1.0F : 0.0F;
-            }
-            lens_levels[control.part] = level;
+            lens_levels[control.part] = _forced_level(
+                    p_instance, control.group, control.part,
+                    _timed_level(p_instance, control.timing, control.group, level));
         }
         bool lit_changed = light_levels.size() != p_instance.light_levels.size() ||
                            lens_levels.size() != p_instance.lens_levels.size();
@@ -1930,6 +1995,21 @@ namespace godot {
                 p_instance.clock_rate = ModelRenderingServer::CLOCK_RATE_STEP;
             }
         }
+        // a light blinking every step, one of hours every minute
+        Vector<LightMode> modes;
+        for (const LightControl &control: p_instance.light_controls) {
+            modes.push_back(control.timing.mode);
+        }
+        for (const LensControl &control: p_instance.lens_controls) {
+            modes.push_back(control.timing.mode);
+        }
+        for (const LightMode mode: modes) {
+            if (mode == LIGHT_MODE_BLINK) {
+                p_instance.clock_rate = ModelRenderingServer::CLOCK_RATE_STEP;
+            } else if (mode == LIGHT_MODE_HOURS && p_instance.clock_rate == ModelRenderingServer::CLOCK_RATE_NONE) {
+                p_instance.clock_rate = ModelRenderingServer::CLOCK_RATE_MINUTE;
+            }
+        }
         for (const StringName &source: sources) {
             if (p_instance.clock_rate == ModelRenderingServer::CLOCK_RATE_STEP) {
                 break;
@@ -2283,8 +2363,18 @@ namespace godot {
         return false;
     }
 
-    void SceneModelRenderingBackend::instance_set_lights_state(
-            const RID & /* p_instance */, const Dictionary & /* p_lights_state */) {}
+    /// A light forced on or off by its group or its node's path, over its mode: drawn so at once, as of
+    /// a channel set
+    void
+    SceneModelRenderingBackend::instance_set_lights_state(const RID &p_instance, const Dictionary &p_lights_state) {
+        InstanceData *instance = instances.getptr(p_instance);
+        ERR_FAIL_NULL(instance);
+        instance->lights_state = p_lights_state.duplicate();
+        if (_pose_channels(*instance)) {
+            _apply(*instance);
+            _probes_capture(*instance);
+        }
+    }
 
     void SceneModelRenderingBackend::instance_set_lights_dimmed(
             const RID & /* p_instance */, const Dictionary & /* p_lights_dimmed */, const float /* p_multiplier */) {}
