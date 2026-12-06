@@ -81,6 +81,21 @@
 				The person over to another cabin, of the same vehicle or another one (a gangway), in the role it has. [constant ERR_UNAVAILABLE] for a driver going where one already drives.
 			</description>
 		</method>
+		<method name="component_create" qualifiers="const">
+			<return type="VehicleComponent" />
+			<param index="0" name="implementation" type="StringName" />
+			<param index="1" name="name" type="StringName" />
+			<description>
+				A component the implementation registered as [param implementation] makes by [param name] - a name of [method component_list] - with its defaults; [code]null[/code] for no such implementation or component.
+			</description>
+		</method>
+		<method name="component_list" qualifiers="const">
+			<return type="VehicleComponentInfo[]" />
+			<param index="0" name="implementation" type="StringName" />
+			<description>
+				The components the implementation registered as [param implementation] can make, each once; none for no such implementation.
+			</description>
+		</method>
 		<method name="controller_configure">
 			<return type="void" />
 			<param index="0" name="controller" type="RID" />
@@ -100,6 +115,22 @@
 			<param index="0" name="controller" type="RID" />
 			<description>
 				Frees [param controller].
+			</description>
+		</method>
+		<method name="emitter_channel_get_levels" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="vehicle" type="RID" />
+			<description>
+				The level each channel of the [param vehicle]'s emitters emits at, by the channel's name ([method emitter_channel_set_level]). Empty for a vehicle none was set for.
+			</description>
+		</method>
+		<method name="emitter_channel_set_level">
+			<return type="void" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="channel" type="StringName" />
+			<param index="2" name="level" type="float" />
+			<description>
+				Sets the [param level] the [param channel] of the [param vehicle]'s emitters emits at - 0 none, 1 their full rate - and emits [signal emitter_channel_level_changed] when it changes. The channel is the model format's ([method RailVehicleServer.exhaust_get_channel]). Set by the simulation; what draws the emitters only reads it.
 			</description>
 		</method>
 		<method name="implementation_get" qualifiers="const">
@@ -128,6 +159,159 @@
 			<param index="0" name="name" type="StringName" />
 			<description>
 				Nothing simulates the vehicles whose controller names [param name] any more.
+			</description>
+		</method>
+		<method name="interactive_part_channel_get_levels" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="vehicle" type="RID" />
+			<description>
+				The level each channel of the [param vehicle]'s interactive parts is set to ([method interactive_part_channel_set_level]), by the channel; empty for a vehicle of none set yet - a channel not in it is at its part's [code]default[/code].
+			</description>
+		</method>
+		<method name="interactive_part_channel_set_level">
+			<return type="void" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="channel" type="StringName" />
+			<param index="2" name="level" type="float" />
+			<description>
+				Sets the [param level] the [param channel] of the [param vehicle]'s interactive parts - a door, a hatch, a lid - is set to, the model format's [code]rotation_control[/code] source of the part's node: [code]0[/code] its model's rest pose, [code]1[/code] the other end; what draws the part moves it there over the part's own time ([ModelRenderingServer]). Emits [signal interactive_part_channel_level_changed] when it changes. Set by whoever operates the part: its operation ([method interactive_part_operate]) - stepped by [method interactive_part_channel_step] - or what governs it, e.g. the doors' simulation.
+			</description>
+		</method>
+		<method name="interactive_part_channel_step">
+			<return type="void" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="channel" type="StringName" />
+			<param index="2" name="states" type="int" />
+			<description>
+				Sets the [param channel] to its next of [param states] levels spread from [code]0[/code] to [code]1[/code], after the last back to [code]0[/code] ([method interactive_part_channel_set_level]) - what a click on its part does; fewer than two states are taken as two.
+			</description>
+		</method>
+		<method name="interactive_part_create">
+			<return type="RID" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="id" type="StringName" />
+			<param index="2" name="interaction" type="Dictionary" />
+			<description>
+				Makes a part of the [param vehicle] a player operates, by [param id] - the vehicle's own: of its model's [code]vehicle.part.&lt;name&gt;[/code] the name, of [code]vehicle.door.left.0[/code] [code]door.left.0[/code] - and of what it says of itself, the model format's [code]interaction[/code]: [code]{caption, states, source, default, operation, target}[/code]. [code]source[/code] is the channel its animation follows ([method interactive_part_channel_set_level]); [code]operation[/code] and [code]target[/code] are names the vehicle defines ([method interactive_part_operate]). Made and freed ([method interactive_part_free]) by whatever draws the part ([VehicleRenderingServer]). An [param id] the vehicle has a part of already gives that part, as it was made first - a door drawn by the body's model and by a cab's is one part - and it goes once every one that made it freed it ([method interactive_part_free]). A part no one operates - a step, a mirror moved by the doors - is made of its channel alone ([method ModelRenderingServer.instance_get_part_controls]). A part's channel set by nothing yet is set to its [code]default[/code] - where its model has it standing - so its first operation moves it from there.
+			</description>
+		</method>
+		<method name="interactive_part_free">
+			<return type="void" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="part" type="RID" />
+			<description>
+				Lets go of the [param vehicle]'s [param part] made by [method interactive_part_create]: freed once every one that made it let it go. A part gone with its vehicle already is passed over.
+			</description>
+		</method>
+		<method name="interactive_part_get_caption" qualifiers="const">
+			<return type="String" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="part" type="RID" />
+			<description>
+				What the player is shown of the [param vehicle]'s [param part].
+			</description>
+		</method>
+		<method name="interactive_part_get_channel" qualifiers="const">
+			<return type="StringName" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="part" type="RID" />
+			<description>
+				The channel the [param vehicle]'s [param part]'s animation follows; empty for a part of no animation.
+			</description>
+		</method>
+		<method name="interactive_part_get_id" qualifiers="const">
+			<return type="StringName" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="part" type="RID" />
+			<description>
+				The id the [param vehicle] knows its [param part] by.
+			</description>
+		</method>
+		<method name="interactive_part_get_operation" qualifiers="const">
+			<return type="StringName" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="part" type="RID" />
+			<description>
+				What operating the [param vehicle]'s [param part] does: an operation of [method interactive_part_list_operations]; [code]toggle[/code] of a part naming none.
+			</description>
+		</method>
+		<method name="interactive_part_get_rid_by_id" qualifiers="const">
+			<return type="RID" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="id" type="StringName" />
+			<description>
+				The [param vehicle]'s part of the [param id], [code]RID()[/code] of none.
+			</description>
+		</method>
+		<method name="interactive_part_get_states" qualifiers="const">
+			<return type="int" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="part" type="RID" />
+			<description>
+				The levels the [param vehicle]'s [param part]'s channel is stepped through ([method interactive_part_channel_step]).
+			</description>
+		</method>
+		<method name="interactive_part_get_target" qualifiers="const">
+			<return type="StringName" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="part" type="RID" />
+			<description>
+				The id of the part operating the [param vehicle]'s [param part] acts on - a button's door; the part's own of one naming none.
+			</description>
+		</method>
+		<method name="interactive_part_is_locked" qualifiers="const">
+			<return type="bool" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="part" type="RID" />
+			<description>
+				Whether the [param vehicle]'s [param part] is locked ([method interactive_part_set_locked]).
+			</description>
+		</method>
+		<method name="interactive_part_list" qualifiers="const">
+			<return type="RID[]" />
+			<param index="0" name="vehicle" type="RID" />
+			<description>
+				The parts of the [param vehicle] a player operates ([method interactive_part_create]).
+			</description>
+		</method>
+		<method name="interactive_part_list_operations" qualifiers="const">
+			<return type="PackedStringArray" />
+			<param index="0" name="vehicle" type="RID" />
+			<description>
+				The operations the [param vehicle]'s parts can do - what a tool offers for a part's [code]operation[/code]. Every vehicle does [code]toggle[/code] (its target's channel stepped, [method interactive_part_channel_step]), [code]open[/code] and [code]close[/code] (set to [code]1[/code] and [code]0[/code]) to a part nothing else governs; its components add theirs and do the generic ones to the parts they govern ([method VehicleComponent.register_interactive_part_operation]) - a door's side opened by the simulation, [code]request_open[/code] and [code]request_close[/code] sent along the trainset ([RailVehicleDoors]).
+			</description>
+		</method>
+		<method name="interactive_part_operate">
+			<return type="void" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="part" type="RID" />
+			<description>
+				Operates the [param vehicle]'s [param part], as a click on it does: sends the vehicle its command [code]interactive_part_operate[/code] of the part's id ([method vehicle_send_command]) - the same a console sends - which does the part's operation ([method interactive_part_get_operation]) to its target ([method interactive_part_get_target]) by the first of the operation's handlers that does it to that part, unless the target is locked.
+			</description>
+		</method>
+		<method name="interactive_part_set_locked">
+			<return type="void" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="part" type="RID" />
+			<param index="2" name="locked" type="bool" />
+			<description>
+				Locks the [param vehicle]'s [param part], or unlocks it: operating a part whose target is locked does nothing. Set by what governs the part - a door's lock and its permit ([RailVehicleDoors]).
+			</description>
+		</method>
+		<method name="light_channel_get_levels" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="vehicle" type="RID" />
+			<description>
+				The level each channel of the [param vehicle]'s lights shines at, by the channel's name, as [method light_channel_set_level] left them. Empty for a vehicle none was set for.
+			</description>
+		</method>
+		<method name="light_channel_set_level">
+			<return type="void" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="channel" type="StringName" />
+			<param index="2" name="level" type="float" />
+			<description>
+				Sets the [param level] the [param channel] of the [param vehicle]'s lights shines at - [code]0[/code] dark, [code]1[/code] full - and emits [signal light_channel_level_changed] when it changes. The channel is the model format's ([method RailVehicleServer.lamp_get_channel], [method RailVehicleServer.interior_light_get_channel], [method RailVehicleServer.cab_light_get_channel]). Set only by whoever decides the light: the simulation for the vehicle's lamps and compartments, the cab for its own light, each with the power it has; what draws or shows the lights only reads it.
 			</description>
 		</method>
 		<method name="person_get_cabin" qualifiers="const">
@@ -389,6 +573,13 @@
 				Who sits in any cabin of [param vehicle] in [param role] - everybody for [constant VehiclePersonRole.VEHICLE_PERSON_ROLE_ANY].
 			</description>
 		</method>
+		<method name="vehicle_restart">
+			<return type="void" />
+			<param index="0" name="vehicle" type="RID" />
+			<description>
+				Starts [param vehicle]'s simulation anew on the controller it runs on, as that is now: a configuration changed since it started (a component's value set and applied) is kept, its state is new. Binds the same pair again (see [method vehicle_bind_controller]).
+			</description>
+		</method>
 		<method name="vehicle_send_command">
 			<return type="Variant" />
 			<param index="0" name="vehicle" type="RID" />
@@ -461,6 +652,30 @@
 			<param index="2" name="role" type="int" enum="VehiclePersonRole.Role" />
 			<description>
 				[param person] took [param role] in [param cabin].
+			</description>
+		</signal>
+		<signal name="emitter_channel_level_changed">
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="channel" type="StringName" />
+			<param index="2" name="level" type="float" />
+			<description>
+				A channel of the [param vehicle]'s emitters emits at another [param level] ([method emitter_channel_set_level]) - emitted as it changes, not again for the same level.
+			</description>
+		</signal>
+		<signal name="interactive_part_channel_level_changed">
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="channel" type="StringName" />
+			<param index="2" name="level" type="float" />
+			<description>
+				A channel of the [param vehicle]'s interactive parts is set to another [param level] ([method interactive_part_channel_set_level]) - emitted as it changes, not again for the same level.
+			</description>
+		</signal>
+		<signal name="light_channel_level_changed">
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="channel" type="StringName" />
+			<param index="2" name="level" type="float" />
+			<description>
+				A channel of the [param vehicle]'s lights shines at another [param level] ([method light_channel_set_level]) - emitted as it changes, not again for the same level.
 			</description>
 		</signal>
 		<signal name="vehicle_built">

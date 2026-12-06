@@ -35,6 +35,12 @@ namespace godot {
             Dictionary lights_state;
             /* Its lights' colours, by name: {light: Color} (ModelRenderingServer.instance_set_lights_colors()) */
             Dictionary lights_colors;
+            /* How many copies of its repeated part it draws (ModelRenderingServer.instance_set_repeat_count());
+             * 0 - as many as the model gives */
+            int64_t repeat_count = 0;
+            /* Its channels' values, by name: {channel: value} (ModelRenderingServer.instance_set_channels()) -
+             * the station its name board names among them (display.station) */
+            Dictionary channels;
 
         protected:
             static void _bind_methods();
@@ -51,6 +57,8 @@ namespace godot {
             MAKE_GS_NR(Ref<SignalHeadKind>, signal_head_kind);
             MAKE_GS(Dictionary, lights_state);
             MAKE_GS(Dictionary, lights_colors);
+            MAKE_GS_NR(int64_t, repeat_count);
+            MAKE_GS(Dictionary, channels);
 
             /// A copy of the model placed p_offset further
             Ref<ModelData> translated(const Vector3 &p_offset) const;

@@ -9,6 +9,9 @@
 	<tutorials>
 	</tutorials>
 	<members>
+		<member name="channels" type="Dictionary" setter="set_channels" getter="get_channels" default="{}">
+			Its channels' values, by name ([member ModelData.channels]).
+		</member>
 		<member name="lights_colors" type="Dictionary" setter="set_lights_colors" getter="get_lights_colors" default="{}">
 			Its lights' colours, by name ([member ModelData.lights_colors]).
 		</member>
@@ -23,6 +26,9 @@
 		</member>
 		<member name="range_min" type="float" setter="set_range_min" getter="get_range_min" default="0.0">
 			The distance it is drawn from [m].
+		</member>
+		<member name="repeat_count" type="int" setter="set_repeat_count" getter="get_repeat_count" default="0">
+			How many copies of its repeated part it draws, [code]0[/code] for the model's own ([member ModelData.repeat_count]).
 		</member>
 		<member name="rendering_backend" type="StringName" setter="set_rendering_backend" getter="get_rendering_backend" default="&amp;&quot;&quot;">
 			The model renderer's backend the model is the one of ([member ModelData.rendering_backend]); empty for the default one.

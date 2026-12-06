@@ -1,29 +1,18 @@
 #include "ResourceCache.hpp"
 #include "ResourceCacheServer.hpp"
-#include "utils/ReloadedProjectSetting.hpp"
 
 #include "game_data/GameDataServer.hpp"
 
 #include <godot_cpp/classes/dir_access.hpp>
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/file_access.hpp>
-#include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/classes/resource_saver.hpp>
 #include <godot_cpp/variant/callable_method_pointer.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
 namespace godot {
-    /* Off, no cache is read or written - the GUT hooks switch it off, so a test never sees what a
-     * previous run compiled (a stale scenery cache cost a day: FINDINGS.md, 2026-10-12) */
-    constexpr const char *CACHE_ENABLED_SETTING = "reloaded/cache/enabled";
-    constexpr bool CACHE_ENABLED_DEFAULT = true;
-
     Mutex ResourceCache::defaults_mutex;
-
-    void ResourceCache::project_settings_register() {
-        ReloadedProjectSetting::add(CACHE_ENABLED_SETTING, CACHE_ENABLED_DEFAULT, Variant::BOOL);
-    }
 
     void ResourceCache::_bind_methods() {
         ClassDB::bind_static_method("ResourceCache", D_METHOD("create", "cache_dir"), &ResourceCache::create);
@@ -37,12 +26,15 @@ namespace godot {
         ClassDB::bind_method(D_METHOD("get_file_path", "path"), &ResourceCache::get_file_path);
         ClassDB::bind_method(D_METHOD("clear"), &ResourceCache::clear);
         ClassDB::bind_method(D_METHOD("get_cache_dir"), &ResourceCache::get_cache_dir);
+        ClassDB::bind_method(D_METHOD("set_enabled", "enabled"), &ResourceCache::set_enabled);
+        ClassDB::bind_method(D_METHOD("is_enabled"), &ResourceCache::is_enabled);
 
         ADD_PROPERTY(
                 PropertyInfo(
                         Variant::STRING, "cache_dir", PROPERTY_HINT_NONE, "",
                         PROPERTY_USAGE_READ_ONLY | PROPERTY_USAGE_DEFAULT),
                 "", "get_cache_dir");
+        ADD_PROPERTY(PropertyInfo(Variant::BOOL, "enabled"), "set_enabled", "is_enabled");
     }
 
     Ref<ResourceCache> ResourceCache::create(const String &p_cache_dir) {
@@ -94,13 +86,16 @@ namespace godot {
         server->entry_mark_used(cache_dir.path_join(p_key));
     }
 
-    // read on every use: the caches are made before a hook or the editor could change the setting
-    bool ResourceCache::_enabled() {
-        return ProjectSettings::get_singleton()->get_setting(CACHE_ENABLED_SETTING);
+    void ResourceCache::set_enabled(const bool p_enabled) {
+        enabled = p_enabled;
+    }
+
+    bool ResourceCache::is_enabled() const {
+        return enabled;
     }
 
     bool ResourceCache::has(const String &p_path, const String &p_hash) const {
-        if (!_enabled()) {
+        if (!enabled) {
             return false;
         }
         _mark_used(ResourceCacheServer::entry_get_key(p_path));
@@ -123,7 +118,7 @@ namespace godot {
     }
 
     Ref<Resource> ResourceCache::get(const String &p_path, const String &p_hash) const {
-        if (!_enabled()) {
+        if (!enabled) {
             return nullptr;
         }
         _mark_used(ResourceCacheServer::entry_get_key(p_path));
@@ -143,7 +138,7 @@ namespace godot {
     }
 
     void ResourceCache::set(const String &p_path, const Ref<Resource> &p_resource, const String &p_hash) const {
-        if (!_enabled() || p_resource.is_null()) {
+        if (!enabled || p_resource.is_null()) {
             return;
         }
 

@@ -26,7 +26,7 @@ const GAMMA_CURVE_STEPS: int = 256
 ## The player's film grain (render/film_grain_enabled, render/film_grain_intensity): drawn over the
 ## tonemapped 3D view by a full-screen pass on a canvas layer below the interface's (layer 0), off
 ## unless the player turns it on
-const FILM_GRAIN_SHADER: Shader = preload("film_grain.gdshader")
+const FILM_GRAIN_SHADER_PATH: String = "res://addons/libreloaded/environment/film_grain.gdshader"
 const FILM_GRAIN_LAYER: int = -1
 const FILM_GRAIN_ENABLED_DEFAULT: bool = false
 const FILM_GRAIN_INTENSITY_DEFAULT: float = 0.12
@@ -466,7 +466,7 @@ func _ready() -> void:
     _film_grain.set_anchors_preset(Control.PRESET_FULL_RECT)
     _film_grain.mouse_filter = Control.MOUSE_FILTER_IGNORE
     var film_grain_material: ShaderMaterial = ShaderMaterial.new()
-    film_grain_material.shader = FILM_GRAIN_SHADER
+    film_grain_material.shader = load(FILM_GRAIN_SHADER_PATH)
     _film_grain.material = film_grain_material
     film_grain_layer.add_child(_film_grain)
     add_child(film_grain_layer, false, INTERNAL_MODE_BACK)

@@ -21,6 +21,11 @@ namespace godot {
             GDCLASS(ModelRenderingBackend, Object)
 
         public:
+            static constexpr const char *REPEAT_COUNT = "count";
+            static constexpr const char *REPEAT_FIT = "fit";
+            static constexpr const char *REPEAT_MATERIALS = "materials";
+            static constexpr const char *REPEAT_STEP = "step";
+
             using Instancer = ModelRenderingServer::Instancer;
             using InstanceKind = ModelRenderingServer::InstanceKind;
 
@@ -81,6 +86,12 @@ namespace godot {
             /// Poses parts, by name, on top of their own transform: {part: Transform3D}, kept across
             /// rebuilds; an empty transform takes a part back to rest
             virtual void instance_set_part_poses(const RID &p_instance, const Dictionary &p_poses) = 0;
+            /// The values of the channels the model's parts are driven by: {channel: value}, kept
+            /// across rebuilds; a backend of no driven parts does nothing
+            virtual void instance_set_channels(const RID &p_instance, const Dictionary &p_channels);
+            /// What a model's lit lamp's glare is drawn with, for the instances built from now on; a
+            /// backend of no lamps of its models' own does nothing
+            virtual void glare_set_material(const Ref<Material> &p_material);
             virtual void instance_set_part_visible(const RID &p_instance, const String &p_part, bool p_visible) = 0;
             /// Draws the part with p_material instead of its own
             virtual void instance_set_part_material_override(
@@ -90,6 +101,42 @@ namespace godot {
             instance_set_part_emission_energy(const RID &p_instance, const String &p_part, float p_energy) = 0;
             /// The self-illumination of every emissive material of the instance
             virtual void instance_set_emission_energy(const RID &p_instance, float p_energy) = 0;
+            /// The render layers the instance is drawn on (VisualInstance3D.layers); a backend of no
+            /// layers does nothing
+            virtual void instance_set_layer_mask(const RID &p_instance, uint32_t p_mask);
+            /// The physics space the collision shapes of the model are in; a backend of no shapes does
+            /// nothing
+            virtual void instance_set_space(const RID &p_instance, const RID &p_space);
+            /// How much smoke the emitters the model carries give, 0 none to 1 full; a backend of no
+            /// emitters does nothing
+            virtual void instance_set_smoke_intensity(const RID &p_instance, float p_intensity);
+            /// The textures that replace the textures of the materials of a slot
+            /// (ModelRenderingServer.instance_set_replaceable_textures()); a backend of no such slots
+            /// does nothing
+            virtual void instance_set_replaceable_textures(const RID &p_instance, const Dictionary &p_textures);
+            /// How many times the model's part repeated is drawn in all
+            /// (ModelRenderingServer.instance_set_repeat_count()); a backend of no such parts does nothing
+            virtual void instance_set_repeat_count(const RID &p_instance, int64_t p_count);
+            /// The materials of the instance's model, each once; none of a backend that cannot tell
+            virtual TypedArray<Material> instance_get_materials(const RID &p_instance) const;
+            /// The instance's repeated part: the count it draws now (REPEAT_COUNT), whether its count
+            /// follows the text of its display (REPEAT_FIT, the model's repeat_fit), the step its copies
+            /// go by in the model's frame (REPEAT_STEP, none of a model of no repeated part), and the
+            /// part's materials, each with that step in the frame of its mesh
+            /// (REPEAT_MATERIALS, {material: step}); each copy
+            /// is drawn with its number (INSTANCE_CUSTOM.r, the part's own 0). Empty of a backend of
+            /// no such parts
+            virtual Dictionary instance_get_repeat(const RID &p_instance) const;
+            /// The materials the instance draws in place of its model's own: {model's: drawn with}; a
+            /// backend that cannot does nothing
+            virtual void instance_set_material_overrides(const RID &p_instance, const Dictionary &p_overrides);
+            /// How often the instance's model reads the world's clock (ModelRenderingServer.ClockRate):
+            /// none, a channel of the minute or the hour, the second, or a clip looping by the
+            /// simulation's time; a backend of no such channels reads none
+            virtual ModelRenderingServer::ClockRate instance_get_clock_rate(const RID &p_instance) const;
+            /// The channels of the world (clock.*) the instance reads where its own give none
+            /// (ModelRenderingServer); a backend of no such channels does nothing
+            virtual void instance_set_world_channels(const RID &p_instance, const Dictionary &p_channels);
 
             /// The model has the light, by name
             virtual bool instance_has_light(const RID &p_instance, const String &p_light) const = 0;
@@ -111,8 +158,37 @@ namespace godot {
             /// kept across a rebuild; null takes it off
             virtual void
             instance_set_shader_parameter(const RID &p_instance, const StringName &p_name, const Variant &p_value) = 0;
+            /// The instance's replaceable materials take the skins - in what is built, as it stands,
+            /// with nothing built again
+            virtual void instance_set_skins(const RID &p_instance, const PackedStringArray &p_skins) = 0;
             /// The nearest hit of the segment on the instance's meshes: {position, distance}, empty for none
             virtual Dictionary
             instance_intersect_segment(const RID &p_instance, const Vector3 &p_from, const Vector3 &p_to) const = 0;
+            /// The nearest hit of the segment on the meshes of the instance's part and its children, as
+            /// instance_intersect_segment() gives it; a backend of no such parts meets none
+            virtual Dictionary instance_part_intersect_segment(
+                    const RID &p_instance, const StringName &p_part, const Vector3 &p_from, const Vector3 &p_to) const;
+            /// Drawn over the materials of the instance's part and its children (an outline), none for
+            /// nothing; a backend of no such parts draws none
+            virtual void instance_set_part_material_overlay(
+                    const RID &p_instance, const StringName &p_part, const Ref<Material> &p_material);
+            /// The part turned by a channel as p_control says (the model format's rotation_control), in
+            /// place of what its model says; a backend of no such parts turns none
+            virtual void instance_set_part_rotation_control(
+                    const RID &p_instance, const StringName &p_part, const Dictionary &p_control);
+            /// The parts its model's data turns or shifts by a channel (the model format's
+            /// rotation_control and translation_control), each {part, source, time, default}: what
+            /// ModelRenderingServer moves to its channel's value over its time [s]; none of a backend
+            /// of no such parts
+            virtual TypedArray<Dictionary> instance_get_part_controls(const RID &p_instance) const;
+            /// Where each part moved by a channel stands now, {part: level}, in place of its channel's
+            /// value - ModelRenderingServer's, on its way to it; a backend of no such parts does nothing
+            virtual void instance_set_part_levels(const RID &p_instance, const Dictionary &p_levels);
+            /// The parts of its model a player operates, {part: {caption, states, source, operation,
+            /// target}} (the model format's interaction); none of a backend of no such parts
+            virtual Dictionary instance_get_interactive_parts(const RID &p_instance) const;
+            /// The channels the instance tells of itself, the backend their one author, {channel: value}
+            /// (a light group's light.<light_id>); none of a backend of no such channels
+            virtual Dictionary instance_get_own_channels(const RID &p_instance) const;
     };
 } // namespace godot

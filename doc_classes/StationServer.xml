@@ -129,6 +129,12 @@
 				The trainset that runs it.
 			</description>
 		</method>
+		<method name="run_list" qualifiers="const">
+			<return type="RID[]" />
+			<description>
+				The runs there are - a platform's display of the departures from its station looks through them.
+			</description>
+		</method>
 		<method name="run_next_entry">
 			<return type="void" />
 			<param index="0" name="run" type="RID" />

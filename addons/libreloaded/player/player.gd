@@ -451,7 +451,10 @@ func _on_camera_changed() -> void:
         follow_view.view = PlayerCameraServer.camera_get_follow_view()
         # another vehicle, or following anew: its view applied in full, flown to from where the view
         # is - or from beside the vehicle, when it is far; the same one keeps its view and offsets
-        if not (previous == follow_view and follow_view.vehicle == target):
+        # put to follow from a place (camera_follow_from()), it stands there, the place its shot
+        if PlayerCameraServer.camera_has_follow_from():
+            follow_view.activate_from(target, PlayerCameraServer.camera_get_follow_from())
+        elif not (previous == follow_view and follow_view.vehicle == target):
             var from:Transform3D = previous.global_transform
             if from.origin.distance_to(VehicleServer.vehicle_get_transform(target).origin) > _follow_jump_distance:
                 from = PlayerCameraServer.camera_get_show_transform(target)
@@ -498,6 +501,8 @@ func _show_view(view:Node3D) -> void:
     get_tree().set_group(EnvironmentNode.GROUP, &"cabin_view", in_cabin)
     SceneryHUDMouseServer.mouse_set_camera(camera.get_instance_id())
     SceneryHUDMouseServer.mouse_set_active(not in_cabin)
+    # a vehicle outlined whole from outside it; walking around it, its parts are picked instead
+    SceneryHUDMouseServer.mouse_set_vehicles_active(view == follow_view)
     _draw_cab_interior()
     camera_changed.emit(camera)
 

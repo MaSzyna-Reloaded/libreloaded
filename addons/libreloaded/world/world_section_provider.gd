@@ -88,6 +88,8 @@ static func append_layer_items(layer:WorldLayer, offset:Vector3, cell:Vector2i, 
                 placement.range_max = model.range_max
                 placement.lights_state = model.lights_state
                 placement.lights_colors = model.lights_colors
+                placement.repeat_count = model.repeat_count
+                placement.channels = model.channels
                 items.append(placement)
         CONTENT_LINES:
             # a node's lines go to the section of their centre, as SceneryLines.create_meshes() puts them

@@ -22,6 +22,9 @@ namespace godot {
 
     RailVehicleRenderingServer::RailVehicleRenderingServer() {
         singleton = this;
+        for (int axle = 0; axle < MAX_AXLE_CHANNELS; ++axle) {
+            axle_channels.push_back(vformat("axle.%d.angle", axle));
+        }
         if (RailVehicleServer *rail_vehicles = RailVehicleServer::get_instance(); rail_vehicles != nullptr) {
             _follow_placements(
                     rail_vehicles, RailVehicleServer::vehicle_placed_signal,
@@ -86,13 +89,25 @@ namespace godot {
                       rest.inverse() * Basis(Vector3(0.0, 1.0, 0.0), static_cast<real_t>(body_yaw - bogie_yaw)) * rest);
             }
         }
+        // the wheels turn about the axis across the travel in the model's own frame: up x the vehicle's
+        // front (-Z) as the model sees it (VehicleAppearance.model_transform) - X of a model whose front
+        // faces +Z
+        const Basis model_basis =
+                p_visual.appearance.is_valid() ? p_visual.appearance->get_model_transform().basis : Basis();
+        const Vector3 axle_axis =
+                Vector3(0.0, 1.0, 0.0).cross(model_basis.xform_inv(Vector3(0.0, 0.0, -1.0))).normalized();
         const double angles[] = {
                 wheels->get_angle_front_deg(), wheels->get_angle_powered_deg(), wheels->get_angle_rear_deg()};
         for (int group = 0; group < static_cast<int>(std::size(p_visual.wheels)); ++group) {
-            const Basis pose(Vector3(1.0, 0.0, 0.0), static_cast<real_t>(Math::deg_to_rad(angles[group])));
+            const Basis pose(axle_axis, static_cast<real_t>(Math::deg_to_rad(angles[group])));
             for (const Part &wheel: p_visual.wheels[group]) {
                 _pose(p_visual, wheel, pose);
             }
+        }
+        // the axles' angles as the model's parts driven by them take them [rad], by each axle's place
+        const int axles = MIN(wheels->get_axle_count(), MAX_AXLE_CHANNELS);
+        for (int axle = 0; axle < axles; ++axle) {
+            p_visual.channels[axle_channels[axle]] = Math::deg_to_rad(wheels->get_axle_angle_deg(axle));
         }
     }
 

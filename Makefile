@@ -8,11 +8,15 @@ GODOT_PROJECT_DIR?=demo
 # The plugins built into the library (their directories, each with its plugin.cmake): none for the
 # core alone; libmaszyna and a game pass theirs: make compile-debug LIBRELOADED_PLUGINS=<path>
 LIBRELOADED_PLUGINS?=
-CMAKE_PROJECT_ARGS=-DGODOT_PROJECT_DIR=$(GODOT_PROJECT_DIR) "-DLIBRELOADED_PLUGINS=$(LIBRELOADED_PLUGINS)"
+# The name the project ships the library under (CMakeLists.txt): libreloaded's own, or the project's -
+# a game or a tool built of it: make compile-debug LIBRELOADED_LIBRARY_NAME=<name>
+LIBRELOADED_LIBRARY_NAME?=libreloaded
+CMAKE_PROJECT_ARGS=-DGODOT_PROJECT_DIR=$(GODOT_PROJECT_DIR) "-DLIBRELOADED_PLUGINS=$(LIBRELOADED_PLUGINS)" \
+	-DLIBRELOADED_LIBRARY_NAME=$(LIBRELOADED_LIBRARY_NAME)
 # A build's directories are its plugins' own (build-debug-<tag>, the core alone's build-debug): the
 # games built on this checkout - each its plugins - build side by side instead of reconfiguring one
 # directory in turn, and one build's objects never land in another's library
-BUILD_TAG:=$(if $(LIBRELOADED_PLUGINS),-$(shell printf '%s' "$(LIBRELOADED_PLUGINS)" | sha256sum | cut -c1-8))
+BUILD_TAG:=$(if $(LIBRELOADED_PLUGINS)$(filter-out libreloaded,$(LIBRELOADED_LIBRARY_NAME)),-$(shell printf '%s' "$(LIBRELOADED_PLUGINS)$(filter-out libreloaded,$(LIBRELOADED_LIBRARY_NAME))" | sha256sum | cut -c1-8))
 # Every step of a build holds this checkout's lock: two builds at once wait for each other rather
 # than write the same files (gnd-sfx's, a directory of the same plugins)
 BUILD_LOCK=flock $(CURDIR)/.build.lock
@@ -70,7 +74,9 @@ LINUX_SDK_PLUGIN_MOUNTS=$(foreach dir,$(LINUX_SDK_PLUGIN_DIRS),-v $(dir):$(dir))
 CCACHE_DIR?=$(HOME)/.cache/ccache
 # A container runs under Docker's init (tini), which hands Ctrl+C on to the whole process group of
 # its command: the command itself, as PID 1, would ignore it and keep the container running
-DOCKER_RUN:=docker run --rm --init -e TINI_KILL_PROCESS_GROUP=1
+# GODOT_SCRIPT_ENCRYPTION_KEY, when set, is forwarded so the engine's scons bakes it into the
+# release template (the project encrypts its PCK with the same key); unset, -e passes nothing
+DOCKER_RUN:=docker run --rm --init -e TINI_KILL_PROCESS_GROUP=1 -e GODOT_SCRIPT_ENCRYPTION_KEY
 LINUX_SDK_RUN=mkdir -p $(CCACHE_DIR) && $(BUILD_LOCK) $(DOCKER_RUN) --user $(shell id -u):$(shell id -g) \
     -v $(LINUX_SDK_MOUNT):$(LINUX_SDK_MOUNT) $(LINUX_SDK_OWN_MOUNT) $(LINUX_SDK_PLUGIN_MOUNTS) -e CCACHE_BASEDIR=$(HOME) $(LINUX_SDK_ENGINE_MOUNT) -w $(CURDIR) -v $(CCACHE_DIR):/ccache -e CCACHE_DIR=/ccache \
     -e CMAKE_C_COMPILER_LAUNCHER=ccache -e CMAKE_CXX_COMPILER_LAUNCHER=ccache $(LINUX_SDK_IMAGE)
@@ -355,7 +361,7 @@ watch-and-compile:
 
 $(CLANG_TIDY_COMPILE_COMMANDS_FILE): $(CMAKE_GODOTCPP_API_FILE)
 	@echo "Style: configuring clang-tidy database..." && \
-	$(BUILD_LOCK) cmake --log-level=ERROR -S . -B $(CLANG_TIDY_BUILD_DIR) -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DGODOTCPP_API_VERSION=$(CMAKE_GODOTCPP_API_VERSION) "-DLIBRELOADED_PLUGINS=$(LIBRELOADED_PLUGINS)" "-DGODOT_PROJECT_DIR=$(GODOT_PROJECT_DIR)"
+	$(BUILD_LOCK) cmake --log-level=ERROR -S . -B $(CLANG_TIDY_BUILD_DIR) -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DGODOTCPP_API_VERSION=$(CMAKE_GODOTCPP_API_VERSION) "-DLIBRELOADED_PLUGINS=$(LIBRELOADED_PLUGINS)" "-DGODOT_PROJECT_DIR=$(GODOT_PROJECT_DIR)" -DLIBRELOADED_WRITE_GDEXTENSION=OFF
 
 $(CLANG_TIDY_BINDINGS_FILE): $(CLANG_TIDY_BUILD_DIR)/CMakeCache.txt
 	@echo "Style: generating clang-tidy bindings..." && \

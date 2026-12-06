@@ -83,6 +83,14 @@
 				Registers a command on the vehicle this component belongs to. See [method VehicleController.register_command].
 			</description>
 		</method>
+		<method name="register_interactive_part_operation">
+			<return type="void" />
+			<param index="0" name="operation" type="StringName" />
+			<param index="1" name="callable" type="Callable" />
+			<description>
+				Registers a handler of an [param operation] of the vehicle's interactive parts ([method VehicleServer.interactive_part_operate]) - a generic one ([code]toggle[/code], [code]open[/code], [code]close[/code], [code]request_open[/code], ...) or its own. [param callable] is called with the id of the part it acts on and the id of the part operated, and answers whether it did it: the handlers of an operation are asked the one registered last first, till one does.
+			</description>
+		</method>
 		<method name="send_command">
 			<return type="Variant" />
 			<param index="0" name="command" type="String" />
@@ -97,6 +105,14 @@
 			<param index="0" name="command" type="String" />
 			<description>
 				Removes a command from the vehicle this component belongs to. See [method VehicleController.unregister_command].
+			</description>
+		</method>
+		<method name="unregister_interactive_part_operation">
+			<return type="void" />
+			<param index="0" name="operation" type="StringName" />
+			<param index="1" name="callable" type="Callable" />
+			<description>
+				Takes back the handler [param callable] of [param operation] ([method register_interactive_part_operation]).
 			</description>
 		</method>
 	</methods>

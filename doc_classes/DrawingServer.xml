@@ -150,6 +150,13 @@
 				Makes a drawing of [param size] [lb]px[rb]: transparent when [param transparent], opaque black otherwise. An opaque drawing stays opaque whatever is drawn on it.
 			</description>
 		</method>
+		<method name="drawing_get_needed_width" qualifiers="const">
+			<return type="int" />
+			<param index="0" name="drawing" type="RID" />
+			<description>
+				The width [param drawing]'s picture needs at its height [lb]px[rb], as its drawer measured it ([method drawing_set_needed_width]); 0 of none told.
+			</description>
+		</method>
 		<method name="drawing_get_size" qualifiers="const">
 			<return type="Vector2i" />
 			<param index="0" name="drawing" type="RID" />
@@ -179,6 +186,14 @@
 			<param index="2" name="output_size" type="Vector2i" />
 			<description>
 				Passes the picture of [param drawing] through [param material], a [code]canvas_item[/code] shader, into a texture of [param output_size] [lb]px[rb]. An invalid [param material] takes the pass away. [method drawing_get_texture] returns another RID after it, so a [DrawingTexture] showing the drawing is attached again.
+			</description>
+		</method>
+		<method name="drawing_set_needed_width">
+			<return type="void" />
+			<param index="0" name="drawing" type="RID" />
+			<param index="1" name="width" type="int" />
+			<description>
+				The width [param drawing]'s picture needs at its height [lb]px[rb] - a text longer than the drawing is wide, measured by its drawer (Lua's [code]reloaded.draw.needed_width()[/code]) - for whoever sizes the drawing, as [DynamicTextureServer] sizes a display spanning a model's repeated part.
 			</description>
 		</method>
 		<method name="font_get_text_size" qualifiers="const">

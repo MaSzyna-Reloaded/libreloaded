@@ -57,6 +57,21 @@
 				The number of emitters ([code]total[/code]) and how many of them are built now ([code]built[/code]). A registered emitter is built only while the camera is near.
 			</description>
 		</method>
+		<method name="smoke_material_get_sprite" qualifiers="const">
+			<return type="Texture2D" />
+			<param index="0" name="material" type="StringName" />
+			<description>
+				The sprite the material of id [param material] is drawn with ([method smoke_material_set_sprite]); null of a material none set.
+			</description>
+		</method>
+		<method name="smoke_material_set_sprite">
+			<return type="void" />
+			<param index="0" name="material" type="StringName" />
+			<param index="1" name="sprite" type="Texture2D" />
+			<description>
+				Sets the sprite the material of id [param material] - a model's emitter names it, [code]"effects.diesel_smoke"[/code] - is drawn with, set by the game or a tool; null takes it out. A material of none is drawn as the core's own smoke.
+			</description>
+		</method>
 		<method name="smoke_register">
 			<return type="RID" />
 			<param index="0" name="kind" type="int" enum="SmokeServer.Kind" />

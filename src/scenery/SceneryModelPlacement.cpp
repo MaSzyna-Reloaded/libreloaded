@@ -28,6 +28,12 @@ namespace godot {
         ClassDB::bind_method(D_METHOD("set_lights_colors", "value"), &SceneryModelPlacement::set_lights_colors);
         ClassDB::bind_method(D_METHOD("get_lights_colors"), &SceneryModelPlacement::get_lights_colors);
         ADD_PROPERTY(PropertyInfo(Variant::DICTIONARY, "lights_colors"), "set_lights_colors", "get_lights_colors");
+        ClassDB::bind_method(D_METHOD("set_repeat_count", "value"), &SceneryModelPlacement::set_repeat_count);
+        ClassDB::bind_method(D_METHOD("get_repeat_count"), &SceneryModelPlacement::get_repeat_count);
+        ADD_PROPERTY(PropertyInfo(Variant::INT, "repeat_count"), "set_repeat_count", "get_repeat_count");
+        ClassDB::bind_method(D_METHOD("set_channels", "value"), &SceneryModelPlacement::set_channels);
+        ClassDB::bind_method(D_METHOD("get_channels"), &SceneryModelPlacement::get_channels);
+        ADD_PROPERTY(PropertyInfo(Variant::DICTIONARY, "channels"), "set_channels", "get_channels");
     }
 
     void SceneryModelPlacement::set_rendering_backend(const StringName &p_value) {
@@ -92,5 +98,21 @@ namespace godot {
 
     Dictionary SceneryModelPlacement::get_lights_colors() const {
         return lights_colors;
+    }
+
+    void SceneryModelPlacement::set_repeat_count(const int64_t p_value) {
+        repeat_count = p_value;
+    }
+
+    int64_t SceneryModelPlacement::get_repeat_count() const {
+        return repeat_count;
+    }
+
+    void SceneryModelPlacement::set_channels(const Dictionary &p_value) {
+        channels = p_value;
+    }
+
+    Dictionary SceneryModelPlacement::get_channels() const {
+        return channels;
     }
 } // namespace godot
