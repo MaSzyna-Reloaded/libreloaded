@@ -173,13 +173,35 @@ namespace godot {
                     double limit_max = 0.0;
             };
 
+            /* How a light or a lens is lit (the model format's light_mode, 4.6): by its channel - else
+             * always - below its threshold of the light of the surroundings, so within its hours of the
+             * day too (past midnight too), or blinking, of the simulation's time: on for a share of each
+             * period; whether its node gives a mode, its group's taken of none */
+            enum LightMode { LIGHT_MODE_MANUAL, LIGHT_MODE_DAYLIGHT, LIGHT_MODE_HOURS, LIGHT_MODE_BLINK };
+            struct LightTiming {
+                    LightMode mode = LIGHT_MODE_MANUAL;
+                    bool declared = false;
+                    double threshold = DEFAULT_LIGHT_THRESHOLD;
+                    double hours_from = 0.0;
+                    double hours_to = HOURS_OF_DAY;
+                    double blink_period = DEFAULT_BLINK_PERIOD;
+                    double blink_ratio = DEFAULT_BLINK_RATIO;
+            };
+            static constexpr double DEFAULT_LIGHT_THRESHOLD = 0.325;
+            static constexpr double HOURS_OF_DAY = 24.0;
+            static constexpr double DEFAULT_BLINK_PERIOD = 1.0;
+            static constexpr double DEFAULT_BLINK_RATIO = 0.5;
+            /* A node's light mode of its extras (light_mode, light_threshold, light_hours, light_blink) */
+            static LightTiming _timing_of(const Dictionary &p_extras);
+            /* The mode of its name; `p_default` of an unknown one */
+            static LightMode _mode_of(const Variant &p_name, LightMode p_default);
+
             /* A light of the model, dimmed by a channel's value as its glTF extras' light_control says:
              * its own energy times the value - off at 0 - the default for a channel of no value; one of
              * a group of lights (its light_id, the model format's) and no channel of its own lit with
              * its group - of the channel of the group's light or light layer, else, of a group lit by
-             * the light of the surroundings (a light's or a layer's light_ambient), while that light is
-             * below its threshold (its light_threshold, else its group's); one of no group and no
-             * channel lit so of its own light_ambient; one of neither always lit. A lens of a light (extras' light_id
+             * the light of the surroundings, the hours or the blinking of its group's mode (a light's or a
+             * layer's light_mode); one of no group lit in its own mode. A lens of a light (extras' light_id
              * naming the light's node, its semantic_id or the light_id the light has too) lit of the same channel */
             struct LightControl {
                     StringName part;
@@ -194,12 +216,9 @@ namespace godot {
                     float cos_outer = -1.0F;
                     /* Whether it has a glare (its extras' light_glare, true of none) */
                     bool glare = true;
-                    /* Its group (its light_id), and its threshold of the light of the surroundings,
-                     * lit by it while it has no channel and it or its group says so (light_ambient) */
+                    /* Its group (its light_id), and how it is lit (its mode, else its group's) */
                     StringName group;
-                    double threshold = 0.0;
-                    bool has_threshold = false;
-                    bool of_ambient_light = false;
+                    LightTiming timing;
             };
             /* Which state of its light a lens's mesh is (the model format's light_state): drawn always,
              * dimmed by the light's level, or only while it is lit, or only while it is not */
@@ -227,14 +246,14 @@ namespace godot {
             };
             /* A lens dimmed by a channel - its own light_control's, or its light's - or, of none, lit while
              * the light of the surroundings is below its threshold (the model format's light_threshold) if
-             * it or its group says so (light_ambient), else lit always */
+             * it or its group says so (light_mode), else lit always */
             struct LensControl {
                     StringName part;
                     StringName source;
                     double default_value = 0.0;
                     LightState state = LIGHT_STATE_ANY;
-                    double threshold = 0.0;
-                    bool of_ambient_light = false;
+                    /* How it is lit (its mode, else its group's) */
+                    LightTiming timing;
                     /* Its group (its light_id) */
                     StringName group;
             };
@@ -279,6 +298,10 @@ namespace godot {
                      * it reads where its own give none (instance_set_world_channels()) */
                     ModelRenderingServer::ClockRate clock_rate = ModelRenderingServer::CLOCK_RATE_NONE;
                     Dictionary world_channels;
+                    /* Its lights forced on or off (instance_set_lights_state()), by their group (light_id) or
+                     * their node's path: {name: bool}, over the level their mode gives them, a light's and
+                     * its lenses' alike */
+                    Dictionary lights_state;
                     /* instance_set_part_rotation_control(): the rotation_control of a part, by its name as
                      * set, in place of its model's - kept across rebuilds */
                     Dictionary rotation_overrides;
@@ -391,6 +414,15 @@ namespace godot {
             HashMap<uint64_t, uint64_t> model_versions;
 
             static void _read_model(InstanceData &p_instance);
+            /* A light's or a lens's level of its mode - its group's placed one (the channel
+             * light_mode.<light_id>) over its own - of its channel's value `p_manual` of the manual one */
+            static float _timed_level(
+                    const InstanceData &p_instance, const LightTiming &p_timing, const StringName &p_group,
+                    float p_manual);
+            /* A light's or a lens's level `p_level` of its mode, forced on (1) or off (0) by its group or
+             * its node's path (lights_state) */
+            static float _forced_level(
+                    const InstanceData &p_instance, const StringName &p_group, const StringName &p_part, float p_level);
             static int64_t _repeat_count(const InstanceData &p_instance);
             static Vector3 _repeat_end_shift(const InstanceData &p_instance);
             /* The lights of a group of no channel of their own given their group's: of its light of a
