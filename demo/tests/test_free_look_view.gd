@@ -4,7 +4,8 @@ extends ReloadedGutTest
 ## and out a step at a time, camera_zoom_hold (the middle button) zooms in while down (hold_zoom)
 ## and lets go of it back to what the field of view was - the step and the held zoom project
 ## settings, each eased to, smoothly, and no more once there. While the right button looks around,
-## the zoom's button needs no modifier. The zoom
+## the zoom's button needs no modifier, and the mouse turns the view - each axis the other way where
+## its setting inverts it. The zoom
 ## is consumed; the plain wheel is left alone, for a game's binding of it (the main controller).
 
 ## The held zoom set in the tests, not its default [times]
@@ -15,6 +16,9 @@ const ZOOM_STEP:float = 20.0
 const NOTCH:float = 1.0 + ZOOM_STEP / FreeLookView.PERCENT
 ## Long enough for any zoom to ease to where it goes [s]
 const SETTLE_SECONDS:float = 1.0
+## The mouse's motion a frame while looking around [px], and for how many frames
+const LOOK_MOTION:Vector2 = Vector2(10.0, 10.0)
+const LOOK_FRAMES:int = 10
 
 ## Stands for Player's own _unhandled_input (CabinLogic.input()): what the zoom leaves alone
 ## reaches it, what it takes does not
@@ -55,6 +59,19 @@ func after_each() -> void:
     _view.free()
     _probe.free()
     Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+
+## Looks around: the right button held, the mouse moved by `p_motion` a frame, let go once the look
+## has settled
+func _look(p_motion:Vector2) -> void:
+    await _mouse(MOUSE_BUTTON_RIGHT, true, false)
+    for _frame:int in LOOK_FRAMES:
+        var event:InputEventMouseMotion = InputEventMouseMotion.new()
+        event.relative = p_motion
+        Input.parse_input_event(event)
+        await wait_idle_frames(1)
+    await _mouse(MOUSE_BUTTON_RIGHT, false, false)
+    await wait_seconds(SETTLE_SECONDS)
 
 
 func _mouse(p_button:MouseButton, p_pressed:bool, p_ctrl:bool) -> void:
@@ -135,6 +152,26 @@ func test_looking_around_the_wheel_zooms_with_no_modifier() -> void:
 
     assert_almost_eq(_view.fov, fov / NOTCH, 0.001, "the right button held, the wheel up zooms in")
     assert_eq(_probe.received, 0, "the zoom took it")
+
+
+func test_the_mouse_turns_the_view_down_and_right() -> void:
+    await _look(LOOK_MOTION)
+
+    assert_lt(_view.rotation_degrees.x, 0.0, "the mouse going down looks down")
+    assert_lt(_view.rotation_degrees.y, 0.0, "the mouse going right looks right")
+
+
+func test_an_inverted_axis_turns_the_view_the_other_way() -> void:
+    ProjectSettings.set_setting(FreeLookView.INVERT_MOUSE_X_SETTING, true)
+    ProjectSettings.set_setting(FreeLookView.INVERT_MOUSE_Y_SETTING, true)
+    await wait_idle_frames(1)
+
+    await _look(LOOK_MOTION)
+    ProjectSettings.set_setting(FreeLookView.INVERT_MOUSE_X_SETTING, FreeLookView.INVERT_MOUSE_DEFAULT)
+    ProjectSettings.set_setting(FreeLookView.INVERT_MOUSE_Y_SETTING, FreeLookView.INVERT_MOUSE_DEFAULT)
+
+    assert_gt(_view.rotation_degrees.x, 0.0, "inverted, the mouse going down looks up")
+    assert_gt(_view.rotation_degrees.y, 0.0, "inverted, the mouse going right looks left")
 
 
 func test_the_held_zoom_eases_to_its_field_of_view_and_back() -> void:
