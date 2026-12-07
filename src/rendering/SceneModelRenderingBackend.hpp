@@ -79,6 +79,9 @@ namespace godot {
                     /* The mesh it is drawn only while that one is hidden for being near (its node's
                      * visibility_parent, Godot's HLOD), by its path from the root; none of none */
                     StringName visibility_parent;
+                    /* The materials of its surfaces in each of the model's paintings, by the
+                     * painting's name: {painting: {surface: Material}} (GltfMaterialsVariants) */
+                    Dictionary paintings;
             };
 
             /* One collision shape of a model: the nodes from the scene's root down to its shape's node,
@@ -368,6 +371,9 @@ namespace godot {
                     /* instance_set_replaceable_textures(), and the model's materials of their slots
                      * with them, by the material each is of (_replace_materials()) */
                     Dictionary replaceable_textures;
+                    /* instance_set_painting(): the model's painting it is drawn in, its own
+                     * materials of none */
+                    StringName painting;
                     RIDMap<Ref<Material>> replaced_materials;
                     /* The materials it draws in place of its model's own, by the model's
                      * (instance_set_material_overrides()), over a slot's */
@@ -432,6 +438,9 @@ namespace godot {
             void _model_follow(InstanceData &p_instance);
             void _on_model_changed(uint64_t p_model);
             static void _replace_materials(InstanceData &p_instance);
+            /* The material of the mesh's surface in the instance's painting; null of none */
+            static Ref<Material>
+            _get_painting_material(const InstanceData &p_instance, const MeshPart &p_mesh, int p_surface);
             static StringName _part_path(const InstanceData &p_instance, const StringName &p_part);
             static void _read_node(
                     const Node *p_node, const Vector<StringName> &p_names, const Vector<Transform3D> &p_transforms,
@@ -549,6 +558,7 @@ namespace godot {
             void instance_set_world_channels(const RID &p_instance, const Dictionary &p_channels) override;
             void instance_set_skins(const RID &p_instance, const PackedStringArray &p_skins) override;
             void instance_set_replaceable_textures(const RID &p_instance, const Dictionary &p_textures) override;
+            void instance_set_painting(const RID &p_instance, const StringName &p_painting) override;
             Dictionary instance_intersect_segment(
                     const RID &p_instance, const Vector3 &p_from, const Vector3 &p_to) const override;
             Dictionary instance_part_intersect_segment(

@@ -114,6 +114,8 @@ namespace godot {
             /// (ModelRenderingServer.instance_set_replaceable_textures()); a backend of no such slots
             /// does nothing
             virtual void instance_set_replaceable_textures(const RID &p_instance, const Dictionary &p_textures);
+            /// The model's painting the instance is drawn in (ModelRenderingServer.instance_set_painting())
+            virtual void instance_set_painting(const RID &p_instance, const StringName &p_painting);
             /// How many times the model's part repeated is drawn in all
             /// (ModelRenderingServer.instance_set_repeat_count()); a backend of no such parts does nothing
             virtual void instance_set_repeat_count(const RID &p_instance, int64_t p_count);
