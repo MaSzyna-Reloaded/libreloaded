@@ -275,6 +275,14 @@ namespace godot {
             /// metalness) and "normal" Texture2D, any of them left out; a material takes them whose
             /// metadata "extras" names its slot "replacable_texture", as a glTF model's do
             void instance_set_replaceable_textures(const RID &p_instance, const Dictionary &p_textures);
+            /// The painting of the model the instance is drawn in - one of the model's own colour sets
+            /// (a glTF model's material variants), by its name; its default materials of an empty one.
+            /// Replaceable textures apply over the painting's materials
+            void instance_set_painting(const RID &p_instance, const StringName &p_painting);
+            /// A painting given its materials ({the model's own material: its painted material}) in place of
+            /// a painting of the model's - one an editor paints before it is written; none of an empty one.
+            /// Replaceable textures and the material overrides (a display's) apply over them
+            void instance_set_painting_materials(const RID &p_instance, const Dictionary &p_materials);
             /// How many times the model's part repeated - a platform's wall module, a fence's - is drawn
             /// in all, its end after the last copy (the model format's repeat); 0 as many as the model
             /// gives (its repeat_count)
