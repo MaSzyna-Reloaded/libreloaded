@@ -245,6 +245,14 @@
 				Material lookup path and skins, parts excluded from rendering, forced alpha blending and the largest texture size its materials load, [code]0[/code] for the backend's own limit (see [code]ResourceInstance[/code]). [param low_poly_interior] marks a vehicle's low-poly interior, which lies within its body, some of it in the body's own plane: the backend draws it so that the body is seen where they meet. Rebuilds an already built instance.
 			</description>
 		</method>
+		<method name="instance_set_painting">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="painting" type="StringName" />
+			<description>
+				Draws [param instance] in its model's painting [param painting] ([method ModelRenderingServer.instance_set_painting]). A backend of models of no paintings does nothing.
+			</description>
+		</method>
 		<method name="instance_set_part_emission_energy">
 			<return type="void" />
 			<param index="0" name="instance" type="RID" />

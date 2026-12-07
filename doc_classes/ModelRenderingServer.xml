@@ -295,6 +295,14 @@
 				Material lookup path and skins, parts excluded from rendering, forced alpha blending and the largest texture size its materials load, [code]0[/code] for the backend's own limit (see [code]ResourceInstance[/code]). [param low_poly_interior] marks a vehicle's low-poly interior, which lies within its body, some of it in the body's own plane: the backend draws it so that the body is seen where they meet. Rebuilds an already built instance.
 			</description>
 		</method>
+		<method name="instance_set_painting">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="painting" type="StringName" />
+			<description>
+				Draws [param instance] in the painting [param painting] of its model: one of the model's own colour sets, a glTF model's material variants ([code]KHR_materials_variants[/code]) by the variant's name. An empty name, or one the model has none of, draws its default materials. Replaceable textures ([method instance_set_replaceable_textures]) apply over the painting's materials.
+			</description>
+		</method>
 		<method name="instance_set_part_emission_energy">
 			<return type="void" />
 			<param index="0" name="instance" type="RID" />

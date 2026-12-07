@@ -33,6 +33,7 @@
 #include "rendering/GltfAudioEmitters.hpp"
 #include "rendering/GltfLevelsOfDetail.hpp"
 #include "rendering/GltfLightUnits.hpp"
+#include "rendering/GltfMaterialsVariants.hpp"
 #include "rendering/ModelRenderingBackend.hpp"
 #include "rendering/ModelRenderingServer.hpp"
 #include "rendering/PlanarMirror3D.hpp"
@@ -219,6 +220,7 @@ Ref<GltfLightUnits> gltf_light_units;
 Ref<GltfAudioEmitters> gltf_audio_emitters;
 Ref<GltfLevelsOfDetail> gltf_levels_of_detail;
 Ref<GltfAnimationExtras> gltf_animation_extras;
+Ref<GltfMaterialsVariants> gltf_materials_variants;
 
 void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
     UtilityFunctions::print("Initializing libreloaded module on level " + String::num(p_level) + "...");
@@ -253,6 +255,7 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         GDREGISTER_CLASS(GltfAudioEmitters);
         GDREGISTER_CLASS(GltfLevelsOfDetail);
         GDREGISTER_CLASS(GltfAnimationExtras);
+        GDREGISTER_CLASS(GltfMaterialsVariants);
         GDREGISTER_CLASS(ReloadedMaterialServer);
         GDREGISTER_CLASS(ReloadedModel3D);
         GDREGISTER_CLASS(SmokeSource);
@@ -582,6 +585,8 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         // a glTF model's clips' extras - their playback - which Godot reads none of
         gltf_animation_extras.instantiate();
         GLTFDocument::register_gltf_document_extension(gltf_animation_extras);
+        gltf_materials_variants.instantiate();
+        GLTFDocument::register_gltf_document_extension(gltf_materials_variants);
     }
 }
 
@@ -592,6 +597,10 @@ void uninitialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         return;
     }
 
+    if (gltf_materials_variants.is_valid()) {
+        GLTFDocument::unregister_gltf_document_extension(gltf_materials_variants);
+        gltf_materials_variants.unref();
+    }
     if (gltf_animation_extras.is_valid()) {
         GLTFDocument::unregister_gltf_document_extension(gltf_animation_extras);
         gltf_animation_extras.unref();

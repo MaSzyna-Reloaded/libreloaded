@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="GltfMaterialsVariants" inherits="GLTFDocumentExtension" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		Reads a glTF model's material variants as its paintings.
+	</brief_description>
+	<description>
+		A [GLTFDocumentExtension] reading [code]KHR_materials_variants[/code], which Godot's glTF reader leaves out: the model's colour sets, its paintings. The node of each mesh keeps, as its metadata [code]materials_variants[/code], the material of each of its mesh's surfaces in each variant ([code]{variant: {surface: Material}}[/code]), and the scene's root the variants' names in their order as its metadata [code]paintings[/code]. [method ModelRenderingServer.instance_set_painting] draws an instance in one of them. Registered with [GLTFDocument] as the library starts.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

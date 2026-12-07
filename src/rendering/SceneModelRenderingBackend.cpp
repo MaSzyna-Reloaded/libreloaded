@@ -1,5 +1,6 @@
 #include "rendering/GltfAnimationExtras.hpp"
 #include "rendering/GltfAudioEmitters.hpp"
+#include "rendering/GltfMaterialsVariants.hpp"
 #include "rendering/SceneModelRenderingBackend.hpp"
 #include "rendering/SmokeServer.hpp"
 #include "scenery/SceneryStreamingServer.hpp"
@@ -406,7 +407,8 @@ namespace godot {
         }
         for (const MeshPart &mesh: p_instance.meshes) {
             for (int surface = 0; surface < mesh.mesh->get_surface_count(); ++surface) {
-                const Ref<BaseMaterial3D> own = mesh.mesh->surface_get_material(surface);
+                const Ref<Material> painted = _get_painting_material(p_instance, mesh, surface);
+                const Ref<BaseMaterial3D> own = painted.is_valid() ? painted : mesh.mesh->surface_get_material(surface);
                 if (own.is_null() || p_instance.replaced_materials.has(own->get_rid()) || !own->has_meta(EXTRAS_META)) {
                     continue;
                 }
@@ -635,7 +637,10 @@ namespace godot {
         if (mesh_instance != nullptr && mesh_instance->get_mesh().is_valid()) {
             p_instance.meshes.push_back(
                     MeshPart{
-                            mesh_instance->get_mesh(), names, transforms, mesh_instance->get_visibility_range_begin(),
+                            mesh_instance->get_mesh(),
+                            names,
+                            transforms,
+                            mesh_instance->get_visibility_range_begin(),
                             mesh_instance->get_visibility_range_end(),
                             mesh_instance->get_visibility_range_begin_margin(),
                             mesh_instance->get_visibility_range_end_margin(),
@@ -646,7 +651,9 @@ namespace godot {
                                     ? StringName()
                                     : StringName(String(names[names.size() - 1])
                                                          .path_join(String(mesh_instance->get_visibility_parent()))
-                                                         .simplify_path())});
+                                                         .simplify_path()),
+                            mesh_instance->get_meta(GltfMaterialsVariants::VARIANTS_META, Dictionary()),
+                    });
         }
         // a collision shape of a body of a role: on its role's layer (the model format's collisions)
         const CollisionShape3D *shape = Object::cast_to<CollisionShape3D>(p_node);
@@ -1063,13 +1070,16 @@ namespace godot {
                 lens_level = *level;
             }
         }
-        const Ref<Material> source = p_mesh.mesh->surface_get_material(p_surface);
+        // the model's own material, or its painting's, under a slot's replaceable textures
+        const Ref<Material> model_material = p_mesh.mesh->surface_get_material(p_surface);
+        const Ref<Material> painted = _get_painting_material(p_instance, p_mesh, p_surface);
+        const Ref<Material> source = painted.is_valid() ? painted : model_material;
         const Ref<Material> *replaced =
-                source.is_valid() ? p_instance.material_overrides.getptr(source->get_rid()) : nullptr;
+                model_material.is_valid() ? p_instance.material_overrides.getptr(model_material->get_rid()) : nullptr;
         if (replaced == nullptr && source.is_valid()) {
             replaced = p_instance.replaced_materials.getptr(source->get_rid());
         }
-        Ref<Material> material = replaced != nullptr ? *replaced : Ref<Material>();
+        Ref<Material> material = replaced != nullptr ? *replaced : painted;
         if (energy < 0.0F && lens_level < 0.0F) {
             return material;
         }
@@ -2057,6 +2067,23 @@ namespace godot {
         instance->replaceable_textures = p_textures;
         _replace_materials(*instance);
         _apply(*instance);
+    }
+
+    void SceneModelRenderingBackend::instance_set_painting(const RID &p_instance, const StringName &p_painting) {
+        InstanceData *instance = instances.getptr(p_instance);
+        ERR_FAIL_NULL(instance);
+        instance->painting = p_painting;
+        _replace_materials(*instance);
+        _apply(*instance);
+    }
+
+    Ref<Material> SceneModelRenderingBackend::_get_painting_material(
+            const InstanceData &p_instance, const MeshPart &p_mesh, const int p_surface) {
+        if (p_instance.painting.is_empty()) {
+            return {};
+        }
+        const Dictionary surfaces = p_mesh.paintings.get(p_instance.painting, Dictionary());
+        return surfaces.get(p_surface, Variant());
     }
 
     void SceneModelRenderingBackend::instance_set_options(
