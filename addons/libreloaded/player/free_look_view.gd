@@ -17,9 +17,9 @@ enum AccelMode {NORMAL, MEDIUM, FAST}
 ## The field of view of the camera looking through this view [degrees]; a zoom eases it to where
 ## it goes
 @export var fov:float = 45.0
-## The field of view held while camera_zoom_hold is down, back to what it was when let go
-## [degrees]; 0 - no held zoom
-@export var hold_zoom_fov:float = 0.0
+## camera_zoom_hold zooms in by HOLD_ZOOM_SETTING while down, back to the field of view it had when
+## let go
+@export var hold_zoom:bool = false
 @export var sensitivity:float = 0.25
 @export var key_forward = KEY_UP
 @export var key_backward = KEY_DOWN
@@ -45,8 +45,14 @@ enum AccelMode {NORMAL, MEDIUM, FAST}
 @export var bound_max = Vector3.ZERO
 @export var bound_enabled:bool = false
 
-## The field of view's change per camera_zoom_in/out, and its range [degrees]
-const FOV_STEP: float = 1.0
+## How many times camera_zoom_hold zooms in while down: the field of view divided by it
+const HOLD_ZOOM_SETTING: StringName = &"reloaded/camera/zoom_hold"
+const HOLD_ZOOM_DEFAULT: float = 4.5
+## How much one notch of camera_zoom_in/out zooms in or out [%]
+const ZOOM_STEP_SETTING: StringName = &"reloaded/camera/zoom_step"
+const ZOOM_STEP_DEFAULT: float = 10.0
+const PERCENT: float = 100.0
+## The field of view's range [degrees]
 const FOV_MIN: float = 1.0
 const FOV_MAX: float = 100.0
 ## How fast the field of view eases to where a zoom takes it, as the look and the motion do
@@ -69,12 +75,14 @@ var _looking: bool = false
 var _glide_velocity: Vector3 = Vector3.ZERO
 # The keys have steered the camera since the hand-over: the glide only fades out
 var _glide_steered: bool = false
-# camera_zoom_hold holds hold_zoom_fov; the field of view before it, restored when it is let go
+# camera_zoom_hold holds the zoom (hold_zoom); the field of view before it, restored when it is let go
 var _zoom_held: bool = false
 var _fov_before_zoom_hold: float = 0.0
 # Where the zoom takes the field of view, eased to while _zooming [degrees]
 var _target_fov: float = 0.0
 var _zooming: bool = false
+# How much one notch of camera_zoom_in/out zooms in or out (ZOOM_STEP_SETTING) [%]
+var _zoom_step: float = ZOOM_STEP_DEFAULT
 
 # Keyboard state
 var _w: float = 0.0
@@ -87,6 +95,20 @@ var accel_mode: AccelMode = AccelMode.NORMAL
 
 func _ready():
     Console.console_toggled.connect(_on_console_toggle)
+
+
+func _enter_tree() -> void:
+    ProjectSettings.settings_changed.connect(_on_project_settings_changed)
+    _on_project_settings_changed()
+
+
+func _exit_tree() -> void:
+    ProjectSettings.settings_changed.disconnect(_on_project_settings_changed)
+
+
+func _on_project_settings_changed() -> void:
+    _zoom_step = ProjectSettings.get_setting(ZOOM_STEP_SETTING)
+
 
 func _on_console_toggle(console_visible):
     enabled = not console_visible
@@ -107,14 +129,14 @@ func _input(event):
         _zoom_to(_fov_before_zoom_hold)
     elif hovered_control:
         zoomed = false
-    elif hold_zoom_fov > 0.0 and event.is_action_pressed(&"camera_zoom_hold", false, true):
+    elif hold_zoom and event.is_action_pressed(&"camera_zoom_hold", false, true):
         _zoom_held = true
         _fov_before_zoom_hold = _zoomed_fov()
-        _zoom_to(hold_zoom_fov)
+        _zoom_to(maxf(_fov_before_zoom_hold / ProjectSettings.get_setting(HOLD_ZOOM_SETTING), FOV_MIN))
     elif is_zoom_button(event, &"camera_zoom_in", _looking):
-        _zoom_to(clampf(_zoomed_fov() - FOV_STEP, FOV_MIN, FOV_MAX))
+        _zoom_to(clampf(_zoomed_fov() / (1.0 + _zoom_step / PERCENT), FOV_MIN, FOV_MAX))
     elif is_zoom_button(event, &"camera_zoom_out", _looking):
-        _zoom_to(clampf(_zoomed_fov() + FOV_STEP, FOV_MIN, FOV_MAX))
+        _zoom_to(clampf(_zoomed_fov() * (1.0 + _zoom_step / PERCENT), FOV_MIN, FOV_MAX))
     else:
         zoomed = false
     if zoomed:
