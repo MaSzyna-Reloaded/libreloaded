@@ -267,6 +267,23 @@ func test_the_orbit_turns_the_view_only_the_way_the_mouse_goes() -> void:
         assert_true(turn <= TOLERANCE, "step %d turns the view one way" % index)
 
 
+func test_an_inverted_axis_orbits_the_view_the_other_way() -> void:
+    ProjectSettings.set_setting(FreeLookView.INVERT_MOUSE_X_SETTING, true)
+    await _follow(PlayerCameraServer.CAMERA_FOLLOW_VIEW_TRAINSET_FRONT)
+    if not await _grab_mouse():
+        ProjectSettings.set_setting(FreeLookView.INVERT_MOUSE_X_SETTING, FreeLookView.INVERT_MOUSE_DEFAULT)
+        pending("the display server cannot capture the mouse")
+        return
+
+    var forwards:Array[Vector3] = await _orbit(Vector2(ORBIT_STEP_PX, 0.0), ORBIT_STEPS)
+    ProjectSettings.set_setting(FreeLookView.INVERT_MOUSE_X_SETTING, FreeLookView.INVERT_MOUSE_DEFAULT)
+
+    for index:int in range(1, forwards.size()):
+        var turn:float = angle_difference(atan2(forwards[index - 1].x, forwards[index - 1].z),
+                atan2(forwards[index].x, forwards[index].z))
+        assert_true(turn >= -TOLERANCE, "step %d turns the view the other way" % index)
+
+
 func test_the_orbit_takes_the_view_up_to_the_vertical_never_upside_down() -> void:
     await _follow(PlayerCameraServer.CAMERA_FOLLOW_VIEW_TRAINSET_FRONT)
     if not await _grab_mouse():

@@ -52,6 +52,10 @@ const HOLD_ZOOM_DEFAULT: float = 4.5
 const ZOOM_STEP_SETTING: StringName = &"reloaded/camera/zoom_step"
 const ZOOM_STEP_DEFAULT: float = 10.0
 const PERCENT: float = 100.0
+## The mouse's horizontal and vertical motion turned the other way, in every view it turns
+const INVERT_MOUSE_X_SETTING: StringName = &"reloaded/camera/invert_mouse_x"
+const INVERT_MOUSE_Y_SETTING: StringName = &"reloaded/camera/invert_mouse_y"
+const INVERT_MOUSE_DEFAULT: bool = false
 ## The field of view's range [degrees]
 const FOV_MIN: float = 1.0
 const FOV_MAX: float = 100.0
@@ -83,6 +87,8 @@ var _target_fov: float = 0.0
 var _zooming: bool = false
 # How much one notch of camera_zoom_in/out zooms in or out (ZOOM_STEP_SETTING) [%]
 var _zoom_step: float = ZOOM_STEP_DEFAULT
+# The mouse's motion as the view turns by it (mouse_inversion())
+var _mouse_inversion: Vector2 = Vector2.ONE
 
 # Keyboard state
 var _w: float = 0.0
@@ -108,6 +114,7 @@ func _exit_tree() -> void:
 
 func _on_project_settings_changed() -> void:
     _zoom_step = ProjectSettings.get_setting(ZOOM_STEP_SETTING)
+    _mouse_inversion = mouse_inversion()
 
 
 func _on_console_toggle(console_visible):
@@ -177,7 +184,7 @@ func _input(event):
                 _e = float(event.pressed)
 
     if _looking and event is InputEventMouseMotion:
-        _pending_mouse_delta += event.relative
+        _pending_mouse_delta += event.relative * _mouse_inversion
 
 ## Whether `p_event` presses `p_action` - matched exactly, or, `p_looking` (the right button held
 ## to look around), by its mouse button alone, its modifiers aside: the button held tells the zoom
@@ -192,6 +199,15 @@ static func is_zoom_button(p_event:InputEvent, p_action:StringName, p_looking:bo
         if bound is InputEventMouseButton and bound.button_index == button.button_index:
             return true
     return false
+
+
+## The mouse's motion as a view turns by it: an axis -1 where its setting
+## (INVERT_MOUSE_X_SETTING, INVERT_MOUSE_Y_SETTING) inverts it, else 1
+static func mouse_inversion() -> Vector2:
+    return Vector2(
+        -1.0 if ProjectSettings.get_setting(INVERT_MOUSE_X_SETTING) else 1.0,
+        -1.0 if ProjectSettings.get_setting(INVERT_MOUSE_Y_SETTING) else 1.0
+    )
 
 
 ## The view stands still where it is put next: the look, the keys' and a glide's motion left over

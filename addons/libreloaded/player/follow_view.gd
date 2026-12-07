@@ -121,6 +121,8 @@ var _view_elevation:float = 0.0
 ## The zoom's limits, as their settings are now
 var _min_distance:float = MIN_DISTANCE_DEFAULT
 var _max_distance:float = MAX_DISTANCE_DEFAULT
+## The mouse's motion as the orbit turns by it (FreeLookView.mouse_inversion())
+var _mouse_inversion:Vector2 = Vector2.ONE
 # the trainset of the player's vehicle the offsets are kept for (none outside a trainset)
 var _player_trainset:RID
 # whether the mouse has orbited the view since the last frame, and the shot set the frame before
@@ -159,6 +161,7 @@ func _exit_tree() -> void:
 func _on_project_settings_changed() -> void:
     _min_distance = ProjectSettings.get_setting(MIN_DISTANCE_SETTING)
     _max_distance = ProjectSettings.get_setting(MAX_DISTANCE_SETTING)
+    _mouse_inversion = FreeLookView.mouse_inversion()
 
 
 ## Sets the shot of every view back to its own
@@ -208,12 +211,13 @@ func _input(event:InputEvent) -> void:
         Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED if event.pressed else Input.MOUSE_MODE_VISIBLE)
     elif event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
         var offsets:Offsets = _offsets[view]
+        var motion:Vector2 = event.relative * _mouse_inversion
         # the drive-by camera always looks at the vehicle: the mouse going down moves it straight up,
         # DRIVEBY_MOUSE_STEP a pixel, and it stands there on; aside the mouse does nothing
         if not _view_vehicle.is_valid():
-            offsets.shift.y += event.relative.y * DRIVEBY_MOUSE_STEP
+            offsets.shift.y += motion.y * DRIVEBY_MOUSE_STEP
             return
-        var turn:Vector2 = Vector2(event.relative.x, event.relative.y) * deg_to_rad(sensitivity)
+        var turn:Vector2 = motion * deg_to_rad(sensitivity)
         offsets.orbit -= turn
         _orbit_turned = true
         offsets.orbit.y = clampf(offsets.orbit.y, _view_elevation - ELEVATION_LIMIT, _view_elevation + ELEVATION_LIMIT)

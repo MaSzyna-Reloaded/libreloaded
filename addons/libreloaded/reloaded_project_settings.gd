@@ -49,6 +49,9 @@ static func register() -> void:
         FreeLookView.ZOOM_STEP_SETTING, FreeLookView.ZOOM_STEP_DEFAULT, TYPE_FLOAT,
         PROPERTY_HINT_RANGE, "2.0,50.0,1.0,suffix:%"
     )
+    # The mouse turning every view the other way, each axis on its own
+    ReloadedProjectSetting.add(FreeLookView.INVERT_MOUSE_X_SETTING, FreeLookView.INVERT_MOUSE_DEFAULT, TYPE_BOOL)
+    ReloadedProjectSetting.add(FreeLookView.INVERT_MOUSE_Y_SETTING, FreeLookView.INVERT_MOUSE_DEFAULT, TYPE_BOOL)
     # A vehicle to follow farther than this from the view is not flown to: the view jumps beside it
     # (the vehicle card's crosshair) and follows from there
     ReloadedProjectSetting.add(
