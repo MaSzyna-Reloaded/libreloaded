@@ -253,6 +253,14 @@
 				Draws [param instance] in its model's painting [param painting] ([method ModelRenderingServer.instance_set_painting]). A backend of models of no paintings does nothing.
 			</description>
 		</method>
+		<method name="instance_set_painting_materials">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="materials" type="Dictionary" />
+			<description>
+				Draws [param instance] in a painting of the materials given ([method ModelRenderingServer.instance_set_painting_materials]). A backend of models of no paintings does nothing.
+			</description>
+		</method>
 		<method name="instance_set_part_emission_energy">
 			<return type="void" />
 			<param index="0" name="instance" type="RID" />

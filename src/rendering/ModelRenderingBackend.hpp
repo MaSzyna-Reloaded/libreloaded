@@ -116,6 +116,8 @@ namespace godot {
             virtual void instance_set_replaceable_textures(const RID &p_instance, const Dictionary &p_textures);
             /// The model's painting the instance is drawn in (ModelRenderingServer.instance_set_painting())
             virtual void instance_set_painting(const RID &p_instance, const StringName &p_painting);
+            /// A painting of the materials given (ModelRenderingServer.instance_set_painting_materials())
+            virtual void instance_set_painting_materials(const RID &p_instance, const Dictionary &p_materials);
             /// How many times the model's part repeated is drawn in all
             /// (ModelRenderingServer.instance_set_repeat_count()); a backend of no such parts does nothing
             virtual void instance_set_repeat_count(const RID &p_instance, int64_t p_count);

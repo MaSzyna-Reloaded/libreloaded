@@ -104,3 +104,33 @@ func test_an_instance_is_drawn_in_its_painting() -> void:
 
 func test_an_instance_of_no_painting_is_drawn_in_its_own_materials() -> void:
     assert_eq(_drawn_material(&"").resource_name, OWN_MATERIAL)
+
+
+## A painting of materials given (an editor's not written yet) drawn in place of the model's own; the
+## material overrides (a display's) drawn over it
+func test_an_instance_is_drawn_in_the_painting_materials_given() -> void:
+    _drawn_material(&"")
+    var own:Material = ModelRenderingServer.instance_get_materials(_instance)[0]
+    var painted:StandardMaterial3D = StandardMaterial3D.new()
+    painted.resource_name = "Painted"
+
+    ModelRenderingServer.instance_set_painting_materials(_instance, {own: painted})
+
+    assert_eq(_material_now(own).resource_name, "Painted", "the painting given")
+    var display:StandardMaterial3D = StandardMaterial3D.new()
+    display.resource_name = "Display"
+    ModelRenderingServer.instance_set_material_overrides(_instance, {own: display})
+    assert_eq(_material_now(own).resource_name, "Display", "a display over it")
+    ModelRenderingServer.instance_set_painting_materials(_instance, {})
+    ModelRenderingServer.instance_set_material_overrides(_instance, {})
+    assert_eq(_material_now(own).resource_name, OWN_MATERIAL, "its own again")
+
+
+## The material the instance's mesh is drawn with now
+func _material_now(own:Material) -> Material:
+    for node:Node in get_children():
+        var mesh:MeshInstance3D = node.find_child(MESH_NODE, true, false) as MeshInstance3D
+        if mesh:
+            var drawn:Material = mesh.get_surface_override_material(0)
+            return drawn if drawn else mesh.mesh.surface_get_material(0)
+    return own

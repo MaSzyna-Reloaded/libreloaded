@@ -121,6 +121,9 @@ namespace godot {
                 D_METHOD("instance_set_painting", "instance", "painting"),
                 &ModelRenderingServer::instance_set_painting);
         ClassDB::bind_method(
+                D_METHOD("instance_set_painting_materials", "instance", "materials"),
+                &ModelRenderingServer::instance_set_painting_materials);
+        ClassDB::bind_method(
                 D_METHOD("instance_set_repeat_count", "instance", "count"),
                 &ModelRenderingServer::instance_set_repeat_count);
         ClassDB::bind_method(D_METHOD("world_get_channels"), &ModelRenderingServer::world_get_channels);
@@ -809,6 +812,12 @@ namespace godot {
         ModelRenderingBackend *backend = _get_instance_backend(p_instance);
         ERR_FAIL_NULL(backend);
         backend->instance_set_painting(p_instance, p_painting);
+    }
+
+    void ModelRenderingServer::instance_set_painting_materials(const RID &p_instance, const Dictionary &p_materials) {
+        ModelRenderingBackend *backend = _get_instance_backend(p_instance);
+        ERR_FAIL_NULL(backend);
+        backend->instance_set_painting_materials(p_instance, p_materials);
     }
 
     TypedArray<Material> ModelRenderingServer::instance_get_materials(const RID &p_instance) const {

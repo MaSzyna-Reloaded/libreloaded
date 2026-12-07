@@ -374,6 +374,9 @@ namespace godot {
                     /* instance_set_painting(): the model's painting it is drawn in, its own
                      * materials of none */
                     StringName painting;
+                    /* instance_set_painting_materials(): the painted material of each of the
+                     * model's own, by its own's RID - over a painting of the model's */
+                    RIDMap<Ref<Material>> painting_materials;
                     RIDMap<Ref<Material>> replaced_materials;
                     /* The materials it draws in place of its model's own, by the model's
                      * (instance_set_material_overrides()), over a slot's */
@@ -559,6 +562,7 @@ namespace godot {
             void instance_set_skins(const RID &p_instance, const PackedStringArray &p_skins) override;
             void instance_set_replaceable_textures(const RID &p_instance, const Dictionary &p_textures) override;
             void instance_set_painting(const RID &p_instance, const StringName &p_painting) override;
+            void instance_set_painting_materials(const RID &p_instance, const Dictionary &p_materials) override;
             Dictionary instance_intersect_segment(
                     const RID &p_instance, const Vector3 &p_from, const Vector3 &p_to) const override;
             Dictionary instance_part_intersect_segment(

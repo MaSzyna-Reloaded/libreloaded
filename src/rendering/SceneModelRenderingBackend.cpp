@@ -2077,8 +2077,29 @@ namespace godot {
         _apply(*instance);
     }
 
+    void
+    SceneModelRenderingBackend::instance_set_painting_materials(const RID &p_instance, const Dictionary &p_materials) {
+        InstanceData *instance = instances.getptr(p_instance);
+        ERR_FAIL_NULL(instance);
+        instance->painting_materials.clear();
+        for (const Variant &own: p_materials.keys()) {
+            const Ref<Material> material = own;
+            if (material.is_valid()) {
+                instance->painting_materials[material->get_rid()] = p_materials[own];
+            }
+        }
+        _replace_materials(*instance);
+        _apply(*instance);
+    }
+
     Ref<Material> SceneModelRenderingBackend::_get_painting_material(
             const InstanceData &p_instance, const MeshPart &p_mesh, const int p_surface) {
+        // a painting of the materials given over the model's own
+        const Ref<Material> own = p_mesh.mesh->surface_get_material(p_surface);
+        const Ref<Material> *given = own.is_valid() ? p_instance.painting_materials.getptr(own->get_rid()) : nullptr;
+        if (given != nullptr) {
+            return *given;
+        }
         if (p_instance.painting.is_empty()) {
             return {};
         }
