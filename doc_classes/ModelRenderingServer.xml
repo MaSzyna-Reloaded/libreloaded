@@ -295,6 +295,14 @@
 				Material lookup path and skins, parts excluded from rendering, forced alpha blending and the largest texture size its materials load, [code]0[/code] for the backend's own limit (see [code]ResourceInstance[/code]). [param low_poly_interior] marks a vehicle's low-poly interior, which lies within its body, some of it in the body's own plane: the backend draws it so that the body is seen where they meet. Rebuilds an already built instance.
 			</description>
 		</method>
+		<method name="instance_set_painting_materials">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="materials" type="Dictionary" />
+			<description>
+				Draws [param instance] in a painting of the materials given - [code]{the model's own material: its painted material}[/code] - in place of a painting of its model's ([method instance_set_painting]): one an editor paints before the model is written. None of an empty dictionary. Replaceable textures and the material overrides ([method instance_set_material_overrides], a display's) apply over them.
+			</description>
+		</method>
 		<method name="instance_set_painting">
 			<return type="void" />
 			<param index="0" name="instance" type="RID" />

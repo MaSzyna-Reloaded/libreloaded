@@ -94,6 +94,9 @@ namespace godot {
                 D_METHOD("instance_set_painting", "instance", "painting"),
                 &ModelRenderingBackend::instance_set_painting);
         ClassDB::bind_method(
+                D_METHOD("instance_set_painting_materials", "instance", "materials"),
+                &ModelRenderingBackend::instance_set_painting_materials);
+        ClassDB::bind_method(
                 D_METHOD("instance_set_repeat_count", "instance", "count"),
                 &ModelRenderingBackend::instance_set_repeat_count);
         ClassDB::bind_method(
@@ -150,6 +153,9 @@ namespace godot {
 
     void
     ModelRenderingBackend::instance_set_painting(const RID & /* p_instance */, const StringName & /* p_painting */) {}
+
+    void ModelRenderingBackend::instance_set_painting_materials(
+            const RID & /* p_instance */, const Dictionary & /* p_materials */) {}
 
     void ModelRenderingBackend::instance_set_repeat_count(const RID & /* p_instance */, const int64_t /* p_count */) {}
 
