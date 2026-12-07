@@ -39,6 +39,16 @@ static func register() -> void:
         FollowView.MAX_DISTANCE_SETTING, FollowView.MAX_DISTANCE_DEFAULT, TYPE_FLOAT,
         PROPERTY_HINT_RANGE, "10.0,2000.0,10.0,suffix:m"
     )
+    # How many times the cab's and the free view zoom in while camera_zoom_hold is down
+    ReloadedProjectSetting.add(
+        FreeLookView.HOLD_ZOOM_SETTING, FreeLookView.HOLD_ZOOM_DEFAULT, TYPE_FLOAT,
+        PROPERTY_HINT_RANGE, "1.5,8.0,0.1,suffix:×"
+    )
+    # How much one notch of the zoom zooms the cab's and the free view in or out
+    ReloadedProjectSetting.add(
+        FreeLookView.ZOOM_STEP_SETTING, FreeLookView.ZOOM_STEP_DEFAULT, TYPE_FLOAT,
+        PROPERTY_HINT_RANGE, "2.0,50.0,1.0,suffix:%"
+    )
     # A vehicle to follow farther than this from the view is not flown to: the view jumps beside it
     # (the vehicle card's crosshair) and follows from there
     ReloadedProjectSetting.add(

@@ -1,12 +1,18 @@
 extends ReloadedGutTest
 
-## FreeLookView's zoom, on the project's actions: camera_zoom_in/out (Ctrl and the wheel) change the
-## field of view a step at a time, camera_zoom_hold (the middle button) holds hold_zoom_fov while
-## down and lets go of it back to what the field of view was - each eased to, smoothly, and no more
-## once there. While the right button looks around, the zoom's button needs no modifier. The zoom
+## FreeLookView's zoom, on the project's actions: camera_zoom_in/out (Ctrl and the wheel) zoom in
+## and out a step at a time, camera_zoom_hold (the middle button) zooms in while down (hold_zoom)
+## and lets go of it back to what the field of view was - the step and the held zoom project
+## settings, each eased to, smoothly, and no more once there. While the right button looks around,
+## the zoom's button needs no modifier. The zoom
 ## is consumed; the plain wheel is left alone, for a game's binding of it (the main controller).
 
-const HOLD_FOV:float = 20.0
+## The held zoom set in the tests, not its default [times]
+const HOLD_ZOOM:float = 3.0
+## The zoom's step set in the tests, not its default [%]
+const ZOOM_STEP:float = 20.0
+## The field of view a notch of the zoom divides or multiplies
+const NOTCH:float = 1.0 + ZOOM_STEP / FreeLookView.PERCENT
 ## Long enough for any zoom to ease to where it goes [s]
 const SETTLE_SECONDS:float = 1.0
 
@@ -20,6 +26,22 @@ class _UnhandledInputProbe extends Node:
 
 var _view:FreeLookView
 var _probe:_UnhandledInputProbe
+
+
+var _zoom_step:Variant = null
+var _hold_zoom:Variant = null
+
+
+func before_all() -> void:
+    _zoom_step = ProjectSettings.get_setting(FreeLookView.ZOOM_STEP_SETTING)
+    _hold_zoom = ProjectSettings.get_setting(FreeLookView.HOLD_ZOOM_SETTING)
+    ProjectSettings.set_setting(FreeLookView.ZOOM_STEP_SETTING, ZOOM_STEP)
+    ProjectSettings.set_setting(FreeLookView.HOLD_ZOOM_SETTING, HOLD_ZOOM)
+
+
+func after_all() -> void:
+    ProjectSettings.set_setting(FreeLookView.ZOOM_STEP_SETTING, _zoom_step)
+    ProjectSettings.set_setting(FreeLookView.HOLD_ZOOM_SETTING, _hold_zoom)
 
 
 func before_each() -> void:
@@ -49,29 +71,41 @@ func test_ctrl_and_the_wheel_change_the_field_of_view() -> void:
 
     await _mouse(MOUSE_BUTTON_WHEEL_UP, true, true)
     await wait_seconds(SETTLE_SECONDS)
-    assert_almost_eq(_view.fov, fov - FreeLookView.FOV_STEP, 0.001, "Ctrl and the wheel up narrow it")
+    assert_almost_eq(_view.fov, fov / NOTCH, 0.001, "Ctrl and the wheel up zoom in")
 
     await _mouse(MOUSE_BUTTON_WHEEL_DOWN, true, true)
     await _mouse(MOUSE_BUTTON_WHEEL_DOWN, true, true)
     await wait_seconds(SETTLE_SECONDS)
-    assert_almost_eq(_view.fov, fov + FreeLookView.FOV_STEP, 0.001, "Ctrl and the wheel down widen it")
+    assert_almost_eq(_view.fov, fov * NOTCH, 0.001, "Ctrl and the wheel down zoom out")
 
 
 func test_the_zoom_eases_the_field_of_view_and_stops_once_there() -> void:
-    _view.hold_zoom_fov = HOLD_FOV
+    _view.hold_zoom = true
     var fov:float = _view.fov
     watch_signals(_view)
 
     await _mouse(MOUSE_BUTTON_MIDDLE, true, false)
     await wait_idle_frames(2)
     assert_lt(_view.fov, fov, "on its way")
-    assert_gt(_view.fov, HOLD_FOV, "not there at once")
+    assert_gt(_view.fov, fov / HOLD_ZOOM, "not there at once")
 
     await wait_seconds(SETTLE_SECONDS)
-    assert_eq(_view.fov, HOLD_FOV, "there")
+    assert_almost_eq(_view.fov, fov / HOLD_ZOOM, 0.001, "there")
     var count:int = get_signal_emit_count(_view, "fov_changed")
     await wait_idle_frames(5)
     assert_signal_emit_count(_view, "fov_changed", count, "once there, it is eased no more")
+
+
+func test_the_step_follows_its_setting() -> void:
+    var fov:float = _view.fov
+    ProjectSettings.set_setting(FreeLookView.ZOOM_STEP_SETTING, 2.0 * ZOOM_STEP)
+
+    await _mouse(MOUSE_BUTTON_WHEEL_UP, true, true)
+    await wait_seconds(SETTLE_SECONDS)
+    ProjectSettings.set_setting(FreeLookView.ZOOM_STEP_SETTING, ZOOM_STEP)
+
+    assert_almost_eq(_view.fov, fov / (1.0 + 2.0 * ZOOM_STEP / FreeLookView.PERCENT), 0.001,
+            "a notch zooms in by the step set")
 
 
 func test_the_zoom_never_reaches_a_cab_control_too() -> void:
@@ -99,17 +133,17 @@ func test_looking_around_the_wheel_zooms_with_no_modifier() -> void:
     await _mouse(MOUSE_BUTTON_RIGHT, false, false)
     await wait_seconds(SETTLE_SECONDS)
 
-    assert_almost_eq(_view.fov, fov - FreeLookView.FOV_STEP, 0.001, "the right button held, the wheel up narrows it")
+    assert_almost_eq(_view.fov, fov / NOTCH, 0.001, "the right button held, the wheel up zooms in")
     assert_eq(_probe.received, 0, "the zoom took it")
 
 
 func test_the_held_zoom_eases_to_its_field_of_view_and_back() -> void:
-    _view.hold_zoom_fov = HOLD_FOV
+    _view.hold_zoom = true
     var fov:float = _view.fov
 
     await _mouse(MOUSE_BUTTON_MIDDLE, true, false)
     await wait_seconds(SETTLE_SECONDS)
-    assert_eq(_view.fov, HOLD_FOV, "held, it is at the held zoom's field of view")
+    assert_almost_eq(_view.fov, fov / HOLD_ZOOM, 0.001, "held, it is zoomed in by the held zoom")
     assert_eq(_probe.received, 0, "the held zoom took it")
 
     await _mouse(MOUSE_BUTTON_MIDDLE, false, false)
