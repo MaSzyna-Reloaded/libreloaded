@@ -3,6 +3,13 @@
 
 namespace godot {
     void RailVehicleLighting::_bind_methods() {
+        BIND_ENUM_CONSTANT(LIGHT_END_FRONT);
+        BIND_ENUM_CONSTANT(LIGHT_END_REAR);
+        BIND_ENUM_CONSTANT(LIGHT_TYPE_HEADLIGHT_UPPER);
+        BIND_ENUM_CONSTANT(LIGHT_TYPE_HEADLIGHT_LEFT);
+        BIND_ENUM_CONSTANT(LIGHT_TYPE_HEADLIGHT_RIGHT);
+        BIND_ENUM_CONSTANT(LIGHT_TYPE_REDMARKER_LEFT);
+        BIND_ENUM_CONSTANT(LIGHT_TYPE_REDMARKER_RIGHT);
         BIND_PROPERTY(RailVehicleLighting, Variant::COLOR, head_light_color, "head_light");
         BIND_PROPERTY(RailVehicleLighting, Variant::FLOAT, head_light_dimmed_multiplier, "head_light");
         BIND_PROPERTY(RailVehicleLighting, Variant::FLOAT, head_light_normal_multiplier, "head_light");

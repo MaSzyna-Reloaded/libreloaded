@@ -47,7 +47,21 @@ theme_override_constants/separation = 6
 
 [node name="Title" type="Label" parent="Calendar"]
 layout_mode = 2
-text = "Calendar"
+text = "Time"
+
+[node name="Date" type="VBoxContainer" parent="."]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="Title" type="Label" parent="Date"]
+layout_mode = 2
+text = "Date"
+
+[node name="Fields" type="HBoxContainer" parent="Date"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 16
 
 [node name="Weather" type="VBoxContainer" parent="."]
 layout_mode = 2
@@ -282,40 +296,21 @@ theme_override_font_sizes/font_size = 13
 text = "470 m"
 horizontal_alignment = 2
 
-[node name="SystemTimeGroup" type="VBoxContainer" parent="Settings"]
+[node name="SystemTimeGroup" type="VBoxContainer" parent="Calendar"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="SimulationTime" type="Label" parent="Settings/SystemTimeGroup"]
+[node name="SimulationTime" type="Label" parent="Calendar/SystemTimeGroup"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 text = "--"
 
-[node name="Row" type="HBoxContainer" parent="Settings/SystemTimeGroup"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 8
-alignment = 1
-
-[node name="SystemTimeCheckBox" type="CheckBox" parent="Settings/SystemTimeGroup/Row"]
-unique_name_in_owner = true
-layout_mode = 2
-focus_mode = 0
-theme_override_font_sizes/font_size = 13
-text = "Use system time"
-
 [node name="TimeGroup" type="VBoxContainer" parent="Calendar"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 2
-
-[node name="Header" type="Label" parent="Calendar/TimeGroup"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.76, 0.72, 0.9)
-theme_override_font_sizes/font_size = 12
-text = "Time"
 
 [node name="Row" type="HBoxContainer" parent="Calendar/TimeGroup"]
 layout_mode = 2
@@ -341,24 +336,36 @@ theme_override_font_sizes/font_size = 13
 text = "12:00"
 horizontal_alignment = 2
 
-[node name="DayGroup" type="VBoxContainer" parent="Calendar"]
+[node name="SystemTimeRow" type="HBoxContainer" parent="Calendar"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="SystemTimeCheckBox" type="CheckBox" parent="Calendar/SystemTimeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 13
+text = "Use system time"
+
+[node name="DayGroup" type="VBoxContainer" parent="Date/Fields"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Header" type="Label" parent="Calendar/DayGroup"]
+[node name="Header" type="Label" parent="Date/Fields/DayGroup"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.72, 0.76, 0.72, 0.9)
 theme_override_font_sizes/font_size = 12
 text = "Day"
 
-[node name="Row" type="HBoxContainer" parent="Calendar/DayGroup"]
+[node name="Row" type="HBoxContainer" parent="Date/Fields/DayGroup"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 8
 alignment = 1
 
-[node name="DaySlider" type="HSlider" parent="Calendar/DayGroup/Row"]
+[node name="DaySlider" type="HSlider" parent="Date/Fields/DayGroup/Row"]
 unique_name_in_owner = true
 focus_mode = 0
 custom_minimum_size = Vector2(110, 24)
@@ -368,86 +375,74 @@ min_value = 1.0
 max_value = 31.0
 value = 1.0
 
-[node name="DayValueLabel" type="Label" parent="Calendar/DayGroup/Row"]
+[node name="DayValueLabel" type="Label" parent="Date/Fields/DayGroup/Row"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(40, 0)
+custom_minimum_size = Vector2(28, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.86, 0.89, 0.85, 0.88)
 theme_override_font_sizes/font_size = 13
 text = "1"
 horizontal_alignment = 2
 
-[node name="MonthGroup" type="VBoxContainer" parent="Calendar"]
+[node name="MonthGroup" type="VBoxContainer" parent="Date/Fields"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Header" type="Label" parent="Calendar/MonthGroup"]
+[node name="Header" type="Label" parent="Date/Fields/MonthGroup"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.72, 0.76, 0.72, 0.9)
 theme_override_font_sizes/font_size = 12
 text = "Month"
 
-[node name="Row" type="HBoxContainer" parent="Calendar/MonthGroup"]
+[node name="Row" type="HBoxContainer" parent="Date/Fields/MonthGroup"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 8
 alignment = 1
 
-[node name="MonthSlider" type="HSlider" parent="Calendar/MonthGroup/Row"]
+[node name="MonthSlider" type="HSlider" parent="Date/Fields/MonthGroup/Row"]
 unique_name_in_owner = true
 focus_mode = 0
-custom_minimum_size = Vector2(90, 24)
+custom_minimum_size = Vector2(110, 24)
 layout_mode = 2
 size_flags_horizontal = 3
 min_value = 1.0
 max_value = 12.0
 value = 1.0
 
-[node name="MonthValueLabel" type="Label" parent="Calendar/MonthGroup/Row"]
+[node name="MonthValueLabel" type="Label" parent="Date/Fields/MonthGroup/Row"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(40, 0)
+custom_minimum_size = Vector2(28, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.86, 0.89, 0.85, 0.88)
 theme_override_font_sizes/font_size = 13
 text = "1"
 horizontal_alignment = 2
 
-[node name="YearGroup" type="VBoxContainer" parent="Calendar"]
+[node name="YearGroup" type="VBoxContainer" parent="Date/Fields"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Header" type="Label" parent="Calendar/YearGroup"]
+[node name="Header" type="Label" parent="Date/Fields/YearGroup"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.72, 0.76, 0.72, 0.9)
 theme_override_font_sizes/font_size = 12
 text = "Year"
 
-[node name="Row" type="HBoxContainer" parent="Calendar/YearGroup"]
+[node name="Row" type="HBoxContainer" parent="Date/Fields/YearGroup"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 8
 alignment = 1
 
-[node name="YearSlider" type="HSlider" parent="Calendar/YearGroup/Row"]
+[node name="YearSpin" type="SpinBox" parent="Date/Fields/YearGroup/Row"]
 unique_name_in_owner = true
-focus_mode = 0
-custom_minimum_size = Vector2(120, 24)
 layout_mode = 2
-size_flags_horizontal = 3
 min_value = 1900.0
 max_value = 2100.0
-value = 1900.0
-
-[node name="YearValueLabel" type="Label" parent="Calendar/YearGroup/Row"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(40, 0)
-layout_mode = 2
-theme_override_colors/font_color = Color(0.86, 0.89, 0.85, 0.88)
-theme_override_font_sizes/font_size = 13
-text = "2026"
-horizontal_alignment = 2
+value = 2026.0
 
 [node name="TimeScaleGroup" type="VBoxContainer" parent="Settings"]
 layout_mode = 2

@@ -100,6 +100,12 @@ IF (DEFINED GODOTCPP_PLATFORM AND NOT CMAKE_SYSTEM_NAME)
 ENDIF ()
 
 SET(LIBNAME "libreloaded" CACHE STRING "The name of the library")
+# The name a project ships the library under - its file and its directory bin/<name>/ in the project
+# (a plugin's files beside it go there too, LIBRELOADED_BINARY_DIR). libreloaded's own name carries the
+# architecture (libreloaded.64.so); a project naming it ships one architecture, the name bare
+# (vehicleseditor.dll)
+SET(LIBRELOADED_LIBRARY_NAME "${LIBNAME}" CACHE STRING "The name the project ships the library under")
+SET(LIBRELOADED_BINARY_DIR "bin/${LIBRELOADED_LIBRARY_NAME}")
 SET(GODOT_PROJECT_DIR "demo" CACHE STRING "The directory of a Godot project folder - relative to this one, or absolute (a game using libreloaded as a submodule builds into its own project)")
 GET_FILENAME_COMPONENT(GODOT_PROJECT_PATH "${GODOT_PROJECT_DIR}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 SET(IS_DEBUG_BUILD)
@@ -182,7 +188,7 @@ SET_TARGET_PROPERTIES(${LIBNAME}
         PROPERTIES
         CXX_VISIBILITY_PRESET hidden
         VISIBILITY_INLINES_HIDDEN ON
-        RUNTIME_OUTPUT_DIRECTORY "$<1:${GODOT_PROJECT_PATH}/bin/libreloaded/${GODOTCPP_PLATFORM}>"
+        RUNTIME_OUTPUT_DIRECTORY "$<1:${GODOT_PROJECT_PATH}/${LIBRELOADED_BINARY_DIR}/${GODOTCPP_PLATFORM}>"
         PREFIX ""
         OUTPUT_NAME "${LIBNAME}"
 )
@@ -225,6 +231,18 @@ ELSE ()
     ENDIF ()
 ENDIF ()
 
+# the architectures the .gdextension names a library of (libreloaded.gdextension.in), none of a name
+# a project gives it
+SET(ARCH_64 ".64")
+SET(ARCH_ARM64 ".arm64")
+SET(ARCH_RV64 ".rv64")
+IF (NOT LIBRELOADED_LIBRARY_NAME STREQUAL LIBNAME)
+    SET(ARCH_SUFFIX "")
+    SET(ARCH_64 "")
+    SET(ARCH_ARM64 "")
+    SET(ARCH_RV64 "")
+ENDIF ()
+
 # Compose final output name using GODOTCPP_TARGET for debug/release and architecture suffix
 # GODOTCPP_TARGET values: template_debug | template_release
 SET(DEBUG_SUFFIX "")
@@ -244,8 +262,8 @@ IF (GODOTCPP_TARGET STREQUAL "template_debug")
     ENDIF ()
 ENDIF ()
 
-SET(_OUTPUT_NAME "${LIBNAME}${DEBUG_SUFFIX}${ARCH_SUFFIX}")
-SET(GODOT_PROJECT_BINARY_DIR "${GODOT_PROJECT_PATH}/bin/libreloaded/${GODOTCPP_PLATFORM}")
+SET(_OUTPUT_NAME "${LIBRELOADED_LIBRARY_NAME}${DEBUG_SUFFIX}${ARCH_SUFFIX}")
+SET(GODOT_PROJECT_BINARY_DIR "${GODOT_PROJECT_PATH}/${LIBRELOADED_BINARY_DIR}/${GODOTCPP_PLATFORM}")
 
 SET_TARGET_PROPERTIES(${LIBNAME} PROPERTIES OUTPUT_NAME "${_OUTPUT_NAME}" LIBRARY_OUTPUT_DIRECTORY "${GODOT_PROJECT_BINARY_DIR}")
 
@@ -294,8 +312,13 @@ FOREACH (_plugin_dir ${LIBRELOADED_PLUGINS})
 ENDFOREACH ()
 CONFIGURE_FILE(cmake/reloaded_plugins.gen.cpp.in "${CMAKE_CURRENT_BINARY_DIR}/reloaded_plugins.gen.cpp" @ONLY)
 TARGET_SOURCES(${LIBNAME} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/reloaded_plugins.gen.cpp")
-CONFIGURE_FILE(addons/libreloaded/libreloaded.gdextension.in
-        "${PROJECT_SOURCE_DIR}/addons/libreloaded/libreloaded.gdextension" @ONLY)
+# The project's .gdextension names the library this build makes; a build that makes none for the
+# project - the clang-tidy database of make style-check - leaves it as it is
+OPTION(LIBRELOADED_WRITE_GDEXTENSION "Write the project's libreloaded.gdextension of this build" ON)
+IF (LIBRELOADED_WRITE_GDEXTENSION)
+    CONFIGURE_FILE(addons/libreloaded/libreloaded.gdextension.in
+            "${PROJECT_SOURCE_DIR}/addons/libreloaded/libreloaded.gdextension" @ONLY)
+ENDIF ()
 
 IF (DOC_XML)
     IF (GODOTCPP_TARGET MATCHES "editor|template_debug")

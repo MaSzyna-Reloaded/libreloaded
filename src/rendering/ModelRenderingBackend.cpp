@@ -54,6 +54,20 @@ namespace godot {
                 D_METHOD("instance_set_part_poses", "instance", "poses"),
                 &ModelRenderingBackend::instance_set_part_poses);
         ClassDB::bind_method(
+                D_METHOD("instance_set_channels", "instance", "channels"),
+                &ModelRenderingBackend::instance_set_channels);
+        ClassDB::bind_method(
+                D_METHOD("instance_get_part_controls", "instance"), &ModelRenderingBackend::instance_get_part_controls);
+        ClassDB::bind_method(
+                D_METHOD("instance_set_part_levels", "instance", "levels"),
+                &ModelRenderingBackend::instance_set_part_levels);
+        ClassDB::bind_method(
+                D_METHOD("instance_get_interactive_parts", "instance"),
+                &ModelRenderingBackend::instance_get_interactive_parts);
+        ClassDB::bind_method(
+                D_METHOD("instance_get_own_channels", "instance"), &ModelRenderingBackend::instance_get_own_channels);
+        ClassDB::bind_method(D_METHOD("glare_set_material", "material"), &ModelRenderingBackend::glare_set_material);
+        ClassDB::bind_method(
                 D_METHOD("instance_set_part_visible", "instance", "part", "visible"),
                 &ModelRenderingBackend::instance_set_part_visible);
         ClassDB::bind_method(
@@ -65,6 +79,37 @@ namespace godot {
         ClassDB::bind_method(
                 D_METHOD("instance_set_emission_energy", "instance", "energy"),
                 &ModelRenderingBackend::instance_set_emission_energy);
+        ClassDB::bind_method(
+                D_METHOD("instance_set_layer_mask", "instance", "mask"),
+                &ModelRenderingBackend::instance_set_layer_mask);
+        ClassDB::bind_method(
+                D_METHOD("instance_set_space", "instance", "space"), &ModelRenderingBackend::instance_set_space);
+        ClassDB::bind_method(
+                D_METHOD("instance_set_smoke_intensity", "instance", "intensity"),
+                &ModelRenderingBackend::instance_set_smoke_intensity);
+        ClassDB::bind_method(
+                D_METHOD("instance_set_replaceable_textures", "instance", "textures"),
+                &ModelRenderingBackend::instance_set_replaceable_textures);
+        ClassDB::bind_method(
+                D_METHOD("instance_set_painting", "instance", "painting"),
+                &ModelRenderingBackend::instance_set_painting);
+        ClassDB::bind_method(
+                D_METHOD("instance_set_painting_materials", "instance", "materials"),
+                &ModelRenderingBackend::instance_set_painting_materials);
+        ClassDB::bind_method(
+                D_METHOD("instance_set_repeat_count", "instance", "count"),
+                &ModelRenderingBackend::instance_set_repeat_count);
+        ClassDB::bind_method(
+                D_METHOD("instance_get_materials", "instance"), &ModelRenderingBackend::instance_get_materials);
+        ClassDB::bind_method(D_METHOD("instance_get_repeat", "instance"), &ModelRenderingBackend::instance_get_repeat);
+        ClassDB::bind_method(
+                D_METHOD("instance_set_material_overrides", "instance", "overrides"),
+                &ModelRenderingBackend::instance_set_material_overrides);
+        ClassDB::bind_method(
+                D_METHOD("instance_get_clock_rate", "instance"), &ModelRenderingBackend::instance_get_clock_rate);
+        ClassDB::bind_method(
+                D_METHOD("instance_set_world_channels", "instance", "channels"),
+                &ModelRenderingBackend::instance_set_world_channels);
         ClassDB::bind_method(
                 D_METHOD("instance_has_light", "instance", "light"), &ModelRenderingBackend::instance_has_light);
         ClassDB::bind_method(
@@ -89,5 +134,73 @@ namespace godot {
         ADD_SIGNAL(MethodInfo(instance_freed_signal, PropertyInfo(Variant::RID, "instance")));
         ADD_SIGNAL(MethodInfo(instance_built_signal, PropertyInfo(Variant::RID, "instance")));
         ADD_SIGNAL(MethodInfo(instance_cleared_signal, PropertyInfo(Variant::RID, "instance")));
+    }
+
+    void ModelRenderingBackend::instance_set_layer_mask(const RID & /* p_instance */, const uint32_t /* p_mask */) {}
+
+    void ModelRenderingBackend::instance_set_space(const RID & /* p_instance */, const RID & /* p_space */) {}
+
+    void
+    ModelRenderingBackend::instance_set_channels(const RID & /* p_instance */, const Dictionary & /* p_channels */) {}
+
+    void ModelRenderingBackend::glare_set_material(const Ref<Material> & /* p_material */) {}
+
+    void
+    ModelRenderingBackend::instance_set_smoke_intensity(const RID & /* p_instance */, const float /* p_intensity */) {}
+
+    void ModelRenderingBackend::instance_set_replaceable_textures(
+            const RID & /* p_instance */, const Dictionary & /* p_textures */) {}
+
+    void
+    ModelRenderingBackend::instance_set_painting(const RID & /* p_instance */, const StringName & /* p_painting */) {}
+
+    void ModelRenderingBackend::instance_set_painting_materials(
+            const RID & /* p_instance */, const Dictionary & /* p_materials */) {}
+
+    void ModelRenderingBackend::instance_set_repeat_count(const RID & /* p_instance */, const int64_t /* p_count */) {}
+
+    TypedArray<Material> ModelRenderingBackend::instance_get_materials(const RID & /* p_instance */) const {
+        return {};
+    }
+
+    Dictionary ModelRenderingBackend::instance_get_repeat(const RID & /* p_instance */) const {
+        return {};
+    }
+
+    void ModelRenderingBackend::instance_set_material_overrides(
+            const RID & /* p_instance */, const Dictionary & /* p_overrides */) {}
+
+    ModelRenderingServer::ClockRate ModelRenderingBackend::instance_get_clock_rate(const RID & /* p_instance */) const {
+        return ModelRenderingServer::CLOCK_RATE_NONE;
+    }
+
+    void ModelRenderingBackend::instance_set_world_channels(
+            const RID & /* p_instance */, const Dictionary & /* p_channels */) {}
+
+    Dictionary ModelRenderingBackend::instance_part_intersect_segment(
+            const RID & /* p_instance */, const StringName & /* p_part */, const Vector3 & /* p_from */,
+            const Vector3 & /* p_to */) const {
+        return {};
+    }
+
+    void ModelRenderingBackend::instance_set_part_material_overlay(
+            const RID & /* p_instance */, const StringName & /* p_part */, const Ref<Material> & /* p_material */) {}
+
+    void ModelRenderingBackend::instance_set_part_rotation_control(
+            const RID & /* p_instance */, const StringName & /* p_part */, const Dictionary & /* p_control */) {}
+
+    TypedArray<Dictionary> ModelRenderingBackend::instance_get_part_controls(const RID & /* p_instance */) const {
+        return {};
+    }
+
+    void
+    ModelRenderingBackend::instance_set_part_levels(const RID & /* p_instance */, const Dictionary & /* p_levels */) {}
+
+    Dictionary ModelRenderingBackend::instance_get_interactive_parts(const RID & /* p_instance */) const {
+        return {};
+    }
+
+    Dictionary ModelRenderingBackend::instance_get_own_channels(const RID & /* p_instance */) const {
+        return {};
     }
 } // namespace godot

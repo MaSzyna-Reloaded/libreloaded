@@ -114,3 +114,25 @@ func test_each_kind_has_its_own_particle_budget() -> void:
         SmokeServer.smoke_get_max_particles(SmokeServer.KIND_STATIC),
         ProjectSettings.get_setting("reloaded/smoke/static/max_particles", 500),
         "A static emitter draws on the static one")
+
+
+## A source of its particles' own lifetime lives the longest of it, not until it has faded out
+func test_a_lifetime_given_is_the_particles_own() -> void:
+    var source:SmokeSource = SmokeSource.new()
+    source.opacity_step = -0.5
+    source.particle_lifetime_min = 3.0
+    source.particle_lifetime_max = 7.0
+
+    assert_eq(source.get_particle_lifetime(), 7.0)
+
+
+## The library of the materials the models' emitters name: a sprite set for a material is given for it,
+## none of a material of none - the core's own smoke
+func test_a_material_of_the_library_is_drawn_with_its_sprite() -> void:
+    var sprite:Texture2D = PlaceholderTexture2D.new()
+    SmokeServer.smoke_material_set_sprite(&"effects.test_smoke", sprite)
+
+    assert_eq(SmokeServer.smoke_material_get_sprite(&"effects.test_smoke"), sprite)
+    assert_null(SmokeServer.smoke_material_get_sprite(&"effects.none"))
+    SmokeServer.smoke_material_set_sprite(&"effects.test_smoke", null)
+    assert_null(SmokeServer.smoke_material_get_sprite(&"effects.test_smoke"), "taken out")

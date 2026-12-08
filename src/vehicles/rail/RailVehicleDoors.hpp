@@ -13,6 +13,11 @@ namespace godot {
             static const char *doors_opened_signal;
             /// A side's doors came fully closed (side: RailVehicleController.Side)
             static const char *doors_closed_signal;
+            /// The id of a side's p_number-th door part, counted from the vehicle's front
+            /// (door.left.0: the model format's vehicle.door.left.0), and the channel its animation
+            /// follows (part.door.left.0.position)
+            static StringName door_part_id(RailVehicleController::Side p_side, int64_t p_number);
+            static StringName door_part_channel(RailVehicleController::Side p_side, int64_t p_number);
 
             int get_component_type() const override {
                 return VehicleComponentType::COMPONENT_DOORS;
@@ -21,9 +26,50 @@ namespace godot {
         private:
             static void _bind_methods();
 
+            /* The generic operations (the model format's interaction operation) done to a door part
+             * (door.<left|right>.<n>): toggled, opened or closed by its side's doors as a passenger's
+             * handle works them - of doors the simulation works; a door worked by hand alone is left
+             * to its channel (VehicleServer) - and a request to open or to close its side's doors,
+             * taken by the vehicle first, then sent along the trainset. Each answers whether it did it */
+            enum DoorOperation {
+                DOOR_OPERATION_TOGGLE,
+                DOOR_OPERATION_OPEN,
+                DOOR_OPERATION_CLOSE,
+                DOOR_OPERATION_REQUEST_OPEN,
+                DOOR_OPERATION_REQUEST_CLOSE,
+                DOOR_OPERATION_COUNT
+            };
+            static const char *const DOOR_OPERATIONS[DOOR_OPERATION_COUNT];
+            Callable _door_operation_callable(DoorOperation p_operation);
+            bool _door_operation(const StringName &p_target, const StringName &p_part, int64_t p_operation);
+            /* A request of the trainset's side (the side looking towards its head) taken as this
+             * vehicle's side's - the command along the line */
+            void _on_doors_request(bool p_open, int64_t p_trainset_side);
+
         protected:
             void _register_commands() override;
             void _unregister_commands() override;
+            /* The vehicle's door parts as its doors stand now: each locked where the lock or a
+             * permit missing keeps it shut, and of doors the simulation works the position of its
+             * side its channel's level - called by the implementation each step */
+            void _doors_update();
+            /* Its doors work by hand alone: opened and closed by passengers, of no power - each
+             * door part stands as its channel does */
+            bool _worked_by_hand() const;
+            /* The side of a door of its id (door.left.0), false of no door's id */
+            static bool _door_side(const StringName &p_id, RailVehicleController::Side &p_side);
+            /* The side of a word of an id (left, right), false of none */
+            static bool _side_of(const String &p_word, RailVehicleController::Side &p_side);
+            /* Where a step or a mirror part stands now, of its id (doorstep.left.0, mirror.front.left):
+             * its side's step out, the mirror of the driven cab's end out; false of no such id */
+            bool _moved_part_level(const StringName &p_id, double &p_level) const;
+            /* A side of the vehicle as the trainset's, and back - the same, turned for a vehicle
+             * reversed in its trainset */
+            RailVehicleController::Side _trainset_side(RailVehicleController::Side p_side) const;
+            /* The lowest and the highest level of the channels of a side's door parts; false of none */
+            bool _door_parts_levels(RailVehicleController::Side p_side, double &p_lowest, double &p_highest) const;
+            /* Every door part of a side set to a level, as a hand opening or closing them all does */
+            void _door_parts_set_level(RailVehicleController::Side p_side, double p_level);
 
         public:
             /* Live state, read straight from the backend - nothing is stored. */
@@ -101,6 +147,9 @@ namespace godot {
             virtual void door_remote_control(bool p_state) = 0;
             /* The departure signal given or taken back, along the trainset (signal_departure) */
             virtual void signal_departure(bool p_state) = 0;
+            /* A request to open, or to close, a side's doors - a passenger's button - as the
+             * vehicle's doors take it: what has to be done for them, e.g. the driver's permit */
+            virtual void request_doors(bool p_open, RailVehicleController::Side p_side) = 0;
             virtual void next_permit_preset() = 0;
             virtual void previous_permit_preset() = 0;
             /* The cab mirrors: how far each side is unfolded, 0 folded .. 1 out */

@@ -69,6 +69,8 @@ namespace godot {
                     Vector2i output_size;
                     /// Its texture holds the picture upside down (drawing_set_flip_y())
                     bool flip_y = false;
+                    /// The width its picture needs, as its drawer measured it (drawing_set_needed_width())
+                    int32_t needed_width = 0;
             };
 
             struct LoadedImage {
@@ -107,6 +109,11 @@ namespace godot {
             /// A drawing of the size, transparent or opaque black to begin with
             RID drawing_create(const Vector2i &p_size, bool p_transparent);
             Vector2i drawing_get_size(const RID &p_drawing) const;
+            /// The width the picture needs at the drawing's height [px], as its drawer measured what it
+            /// draws - a text longer than the drawing is wide - for whoever sizes the drawing; 0 of
+            /// none told
+            void drawing_set_needed_width(const RID &p_drawing, int32_t p_width);
+            int32_t drawing_get_needed_width(const RID &p_drawing) const;
             /// The picture passes through the material (a canvas_item shader) into a texture of
             /// p_output_size; an invalid material takes the pass away. drawing_get_texture() is
             /// another RID after it

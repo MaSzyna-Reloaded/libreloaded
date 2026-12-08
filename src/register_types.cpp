@@ -1,5 +1,10 @@
 #include "cabin/Cabin3D.hpp"
+#include "cabin/CabinComponentInfo.hpp"
 #include "cabin/CabinHUDMouseSystem.hpp"
+#include "cabin/CabinImplementation.hpp"
+#include "cabin/CabinLogic.hpp"
+#include "cabin/CabinState.hpp"
+#include "cabin/CabinSystem.hpp"
 #include "cache/ResourceCache.hpp"
 #include "cache/ResourceCacheServer.hpp"
 #include "driver/DriverImplementation.hpp"
@@ -23,6 +28,12 @@
 #include "register_types.h"
 #include "rendering/DrawingServer.hpp"
 #include "rendering/DrawingTexture.hpp"
+#include "rendering/DynamicTextureServer.hpp"
+#include "rendering/GltfAnimationExtras.hpp"
+#include "rendering/GltfAudioEmitters.hpp"
+#include "rendering/GltfLevelsOfDetail.hpp"
+#include "rendering/GltfLightUnits.hpp"
+#include "rendering/GltfMaterialsVariants.hpp"
 #include "rendering/ModelRenderingBackend.hpp"
 #include "rendering/ModelRenderingServer.hpp"
 #include "rendering/PlanarMirror3D.hpp"
@@ -74,6 +85,7 @@
 #include "simulation/SimulationRuntime.hpp"
 #include "simulation/SimulationServer.hpp"
 #include "station/StationServer.hpp"
+#include "station/VehicleDisplays.hpp"
 #include "tracks/SpatialIndex.hpp"
 #include "tracks/TrackCurve.hpp"
 #include "tracks/TrackData.hpp"
@@ -93,6 +105,7 @@
 #include "vehicles/base/GenericVehicleComponentNode.hpp"
 #include "vehicles/base/VehicleAppearance.hpp"
 #include "vehicles/base/VehicleComponent.hpp"
+#include "vehicles/base/VehicleComponentInfo.hpp"
 #include "vehicles/base/VehicleComponentType.hpp"
 #include "vehicles/base/VehicleController.hpp"
 #include "vehicles/base/VehicleCurvePointItem.hpp"
@@ -154,6 +167,7 @@
 #include "world/WorldSection.hpp"
 #include <gdextension_interface.h>
 #include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/gltf_document.hpp>
 #include <godot_cpp/classes/os.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/core/defs.hpp>
@@ -188,6 +202,7 @@ SceneryMeshRenderingServer *scenery_mesh_rendering_server_singleton = nullptr;
 SmokeServer *smoke_server_singleton = nullptr;
 ReloadedTranslationServer *maszyna_translation_server_singleton = nullptr;
 CabinHUDMouseSystem *cabin_hud_mouse_system_singleton = nullptr;
+CabinSystem *cabin_system_singleton = nullptr;
 SignallingServer *signalling_server_singleton = nullptr;
 ScenarioEventServer *scenario_event_server_singleton = nullptr;
 SceneryHUDMouseServer *scenery_hud_mouse_server_singleton = nullptr;
@@ -199,7 +214,13 @@ RadioServer *radio_server_singleton = nullptr;
 PlayerCameraServer *player_camera_server_singleton = nullptr;
 HUDServer *hud_server_singleton = nullptr;
 DrawingServer *drawing_server_singleton = nullptr;
+DynamicTextureServer *dynamic_texture_server_singleton = nullptr;
 Ref<OggVorbisFormatLoader> ogg_vorbis_format_loader;
+Ref<GltfLightUnits> gltf_light_units;
+Ref<GltfAudioEmitters> gltf_audio_emitters;
+Ref<GltfLevelsOfDetail> gltf_levels_of_detail;
+Ref<GltfAnimationExtras> gltf_animation_extras;
+Ref<GltfMaterialsVariants> gltf_materials_variants;
 
 void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
     UtilityFunctions::print("Initializing libreloaded module on level " + String::num(p_level) + "...");
@@ -230,6 +251,11 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         GDREGISTER_ABSTRACT_CLASS(TrackRenderingServer);
         GDREGISTER_CLASS(TrackRenderingLook);
         GDREGISTER_CLASS(SceneModelRenderingBackend);
+        GDREGISTER_CLASS(GltfLightUnits);
+        GDREGISTER_CLASS(GltfAudioEmitters);
+        GDREGISTER_CLASS(GltfLevelsOfDetail);
+        GDREGISTER_CLASS(GltfAnimationExtras);
+        GDREGISTER_CLASS(GltfMaterialsVariants);
         GDREGISTER_CLASS(ReloadedMaterialServer);
         GDREGISTER_CLASS(ReloadedModel3D);
         GDREGISTER_CLASS(SmokeSource);
@@ -245,6 +271,7 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         GDREGISTER_ABSTRACT_CLASS(RoadVehicleServer);
         GDREGISTER_CLASS(RailVehicleNeighbour);
         GDREGISTER_CLASS(VehicleAppearance);
+        GDREGISTER_CLASS(VehicleComponentInfo);
         GDREGISTER_ABSTRACT_CLASS(VehicleRenderingServer);
         GDREGISTER_CLASS(RailVehicleAppearance);
         GDREGISTER_CLASS(RailVehicleRenderingServer);
@@ -296,6 +323,7 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         GDREGISTER_ABSTRACT_CLASS(PlayerCameraServer);
         GDREGISTER_ABSTRACT_CLASS(HUDServer);
         GDREGISTER_ABSTRACT_CLASS(DrawingServer);
+        GDREGISTER_ABSTRACT_CLASS(DynamicTextureServer);
         GDREGISTER_CLASS(DrawingTexture);
         GDREGISTER_CLASS(LuaNode);
         GDREGISTER_CLASS(LuaTextureNode);
@@ -336,6 +364,11 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         GDREGISTER_CLASS(Cabin3D);
         GDREGISTER_CLASS(TrainSoundListener3D);
         GDREGISTER_ABSTRACT_CLASS(CabinHUDMouseSystem);
+        GDREGISTER_CLASS(CabinState);
+        GDREGISTER_CLASS(CabinLogic);
+        GDREGISTER_CLASS(CabinComponentInfo);
+        GDREGISTER_CLASS(CabinImplementation);
+        GDREGISTER_ABSTRACT_CLASS(CabinSystem);
         GDREGISTER_CLASS(RailVehicle3D);
         GDREGISTER_ABSTRACT_CLASS(RailVehicleHeating);
         GDREGISTER_ABSTRACT_CLASS(RailVehicleRadio);
@@ -371,10 +404,11 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
 
         // the settings read in C++, by their owners, before UserSettings applies the player's values
         ModelRenderingServer::project_settings_register();
+        GltfLightUnits::project_settings_register();
+        SceneModelRenderingBackend::project_settings_register();
         PlayerServer::project_settings_register();
         RailVehicleServer::project_settings_register();
         ReloadedTranslationServer::project_settings_register();
-        ResourceCache::project_settings_register();
         ResourceCacheServer::project_settings_register();
         ResourceLazyLoader::project_settings_register();
         SceneryStreamingServer::project_settings_register();
@@ -449,6 +483,10 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         Engine::get_singleton()->register_singleton("RoadVehicleServer", road_vehicle_server_singleton); // 10e
         vehicle_server_singleton->implementation_register(
                 RoadVehicleServer::IMPLEMENTATION_NAME, road_vehicle_server_singleton->get_instance_id());
+        // after SimulationServer, VehicleServer and RailVehicleServer are registered: the constructor
+        // follows their clock, commands, freed vehicles and drivers' cabins
+        cabin_system_singleton = memnew(CabinSystem);
+        Engine::get_singleton()->register_singleton("CabinSystem", cabin_system_singleton); // 10f
         // after TrackServer is registered: the constructor follows its switches; before the plugins'
         // servers, which draw the signal heads' lights
         signalling_server_singleton = memnew(SignallingServer);
@@ -467,7 +505,8 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         // before the plugins' servers, which register their model renderers with it
         model_rendering_server_singleton = memnew(ModelRenderingServer);
         Engine::get_singleton()->register_singleton("ModelRenderingServer", model_rendering_server_singleton); // 13a
-        // after SceneryStreamingServer, which streams its placements
+        // after SceneryStreamingServer, which streams its placements, and SimulationServer, whose light
+        // of the surroundings lights its lenses of no channel
         scene_model_rendering_backend = memnew(SceneModelRenderingBackend);
         model_rendering_server_singleton->backend_register(
                 SceneModelRenderingBackend::NAME, scene_model_rendering_backend->get_instance_id()); // 13b
@@ -524,12 +563,30 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         // before ScenarioScriptServer, whose contexts free what their scripts drew
         drawing_server_singleton = memnew(DrawingServer);
         Engine::get_singleton()->register_singleton("DrawingServer", drawing_server_singleton); // 21a
+        // the models' displays, drawn by DrawingServer; the vehicles' of their trains' runs
+        dynamic_texture_server_singleton = memnew(DynamicTextureServer);
+        Engine::get_singleton()->register_singleton("DynamicTextureServer", dynamic_texture_server_singleton); // 21b
+        VehicleDisplays::displays_register();
         // last: the constructor follows what the servers above report to the scripts
         scenario_script_server_singleton = memnew(ScenarioScriptServer);
         Engine::get_singleton()->register_singleton("ScenarioScriptServer", scenario_script_server_singleton); // 22
 
         ogg_vorbis_format_loader.instantiate();
         ResourceLoader::get_singleton()->add_resource_format_loader(ogg_vorbis_format_loader);
+        // a glTF model's lights in Godot's units, however it is read
+        gltf_light_units.instantiate();
+        GLTFDocument::register_gltf_document_extension(gltf_light_units);
+        // a glTF model's sounds, which Godot reads none of
+        gltf_audio_emitters.instantiate();
+        GLTFDocument::register_gltf_document_extension(gltf_audio_emitters);
+        // a glTF model's levels of detail, which Godot reads none of
+        gltf_levels_of_detail.instantiate();
+        GLTFDocument::register_gltf_document_extension(gltf_levels_of_detail);
+        // a glTF model's clips' extras - their playback - which Godot reads none of
+        gltf_animation_extras.instantiate();
+        GLTFDocument::register_gltf_document_extension(gltf_animation_extras);
+        gltf_materials_variants.instantiate();
+        GLTFDocument::register_gltf_document_extension(gltf_materials_variants);
     }
 }
 
@@ -540,6 +597,26 @@ void uninitialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         return;
     }
 
+    if (gltf_materials_variants.is_valid()) {
+        GLTFDocument::unregister_gltf_document_extension(gltf_materials_variants);
+        gltf_materials_variants.unref();
+    }
+    if (gltf_animation_extras.is_valid()) {
+        GLTFDocument::unregister_gltf_document_extension(gltf_animation_extras);
+        gltf_animation_extras.unref();
+    }
+    if (gltf_levels_of_detail.is_valid()) {
+        GLTFDocument::unregister_gltf_document_extension(gltf_levels_of_detail);
+        gltf_levels_of_detail.unref();
+    }
+    if (gltf_audio_emitters.is_valid()) {
+        GLTFDocument::unregister_gltf_document_extension(gltf_audio_emitters);
+        gltf_audio_emitters.unref();
+    }
+    if (gltf_light_units.is_valid()) {
+        GLTFDocument::unregister_gltf_document_extension(gltf_light_units);
+        gltf_light_units.unref();
+    }
     if (ogg_vorbis_format_loader.is_valid()) {
         ResourceLoader::get_singleton()->remove_resource_format_loader(ogg_vorbis_format_loader);
         ogg_vorbis_format_loader.unref();
@@ -553,6 +630,14 @@ void uninitialize_libreloaded_module(const ModuleInitializationLevel p_level) {
     if (scenario_script_server_singleton != nullptr) {
         memdelete(scenario_script_server_singleton);
         scenario_script_server_singleton = nullptr;
+    }
+
+    if (Engine::get_singleton()->has_singleton("DynamicTextureServer")) {
+        Engine::get_singleton()->unregister_singleton("DynamicTextureServer"); // 21b
+    }
+    if (dynamic_texture_server_singleton != nullptr) {
+        memdelete(dynamic_texture_server_singleton);
+        dynamic_texture_server_singleton = nullptr;
     }
 
     if (Engine::get_singleton()->has_singleton("DrawingServer")) {
@@ -678,6 +763,14 @@ void uninitialize_libreloaded_module(const ModuleInitializationLevel p_level) {
     if (signalling_server_singleton != nullptr) {
         memdelete(signalling_server_singleton);
         signalling_server_singleton = nullptr;
+    }
+
+    if (Engine::get_singleton()->has_singleton("CabinSystem")) {
+        Engine::get_singleton()->unregister_singleton("CabinSystem"); // 10f
+    }
+    if (cabin_system_singleton != nullptr) {
+        memdelete(cabin_system_singleton);
+        cabin_system_singleton = nullptr;
     }
 
     if (Engine::get_singleton()->has_singleton("RoadVehicleServer")) {

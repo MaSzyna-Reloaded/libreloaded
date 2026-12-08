@@ -2,7 +2,8 @@
 
 A source is a repository with `src/` (C++), `doc_classes/` (their class reference), one addon in
 `addons/<name>/` (the directory holding a plugin.cfg) and optionally `docs/` (its guides) and
-`demo/project.godot` (its project, whose autoloads count). libreloaded is the first; the plugins
+`demo/project.godot` (its project, whose autoloads count) - or a Godot project itself, a tool built
+of the library, its addons the libraries' and none its own. libreloaded is the first; the plugins
 come from LIBRELOADED_PLUGINS, as the build takes them (;-separated, relative to this checkout or
 absolute). Used by scripts/make-api-docs, make-docs-site and update-doc-classes.
 """
@@ -41,6 +42,10 @@ class Source:
 
 
 def _addon_name(root: Path) -> str:
+    # a plugin that is a Godot project itself (a tool built of the library: its C++ in src/) has no
+    # addon of its own - those in its addons/ are the libraries' - and is named after its directory
+    if (root / "project.godot").exists():
+        return root.name
     addons = sorted(path.parent.name for path in (root / "addons").glob("*/plugin.cfg"))
     if not len(addons) == 1:
         raise SystemExit(f"{root}: expected one addon with a plugin.cfg in addons/, found {addons}")

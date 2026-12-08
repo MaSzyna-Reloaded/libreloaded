@@ -109,6 +109,10 @@ namespace godot {
         ClassDB::bind_method(D_METHOD("smoke_free", "emitter"), &SmokeServer::smoke_free);
         ClassDB::bind_method(D_METHOD("smoke_set_source", "emitter", "source"), &SmokeServer::smoke_set_source);
         ClassDB::bind_method(D_METHOD("smoke_set_sprite", "emitter", "sprite"), &SmokeServer::smoke_set_sprite);
+        ClassDB::bind_method(
+                D_METHOD("smoke_material_set_sprite", "material", "sprite"), &SmokeServer::smoke_material_set_sprite);
+        ClassDB::bind_method(
+                D_METHOD("smoke_material_get_sprite", "material"), &SmokeServer::smoke_material_get_sprite);
         ClassDB::bind_method(D_METHOD("smoke_set_scenario", "emitter", "scenario"), &SmokeServer::smoke_set_scenario);
         ClassDB::bind_method(
                 D_METHOD("smoke_set_transform", "emitter", "transform"), &SmokeServer::smoke_set_transform);
@@ -226,6 +230,19 @@ namespace godot {
         }
     }
 
+    void SmokeServer::smoke_material_set_sprite(const StringName &p_material, const Ref<Texture2D> &p_sprite) {
+        if (p_sprite.is_null()) {
+            material_sprites.erase(p_material);
+            return;
+        }
+        material_sprites[p_material] = p_sprite;
+    }
+
+    Ref<Texture2D> SmokeServer::smoke_material_get_sprite(const StringName &p_material) const {
+        const Ref<Texture2D> *sprite = material_sprites.getptr(p_material);
+        return sprite != nullptr ? *sprite : Ref<Texture2D>();
+    }
+
     void SmokeServer::smoke_set_scenario(const RID &p_emitter, const RID &p_scenario) {
         Emitter *emitter = emitters.getptr(p_emitter);
         ERR_FAIL_NULL(emitter);
@@ -238,6 +255,14 @@ namespace godot {
     void SmokeServer::smoke_set_transform(const RID &p_emitter, const Transform3D &p_transform) {
         Emitter *emitter = emitters.getptr(p_emitter);
         ERR_FAIL_NULL(emitter);
+        // the emitter's velocity of its move since it was placed last, for its particles to inherit
+        const uint64_t now = time->get_ticks_usec();
+        if (emitter->particles.is_valid() && emitter->placed_usec > 0 && now > emitter->placed_usec) {
+            const double delta = static_cast<double>(now - emitter->placed_usec) / Units::USEC_PER_SECOND;
+            RenderingServer::get_singleton()->particles_set_emitter_velocity(
+                    emitter->particles, (p_transform.origin - emitter->transform.origin) / delta);
+        }
+        emitter->placed_usec = now;
         emitter->transform = p_transform;
         if (emitter->particles_instance.is_valid()) {
             RenderingServer::get_singleton()->instance_set_transform(emitter->particles_instance, p_transform);
@@ -321,7 +346,10 @@ namespace godot {
         const SmokeSource &source = *p_emitter.source.ptr();
         const double density = smoke_get_density(p_emitter.kind);
         const double lifetime = smoke_get_lifetime(p_emitter.source, p_emitter.kind);
-        const int amount = source.get_particle_amount(smoke_get_max_particles(p_emitter.kind), density, lifetime);
+        // the source's own limit within its kind's
+        const int kind_max = smoke_get_max_particles(p_emitter.kind);
+        const int max_particles = source.get_max_particles() > 0 ? MIN(source.get_max_particles(), kind_max) : kind_max;
+        const int amount = source.get_particle_amount(max_particles, density, lifetime);
         if (Math::is_zero_approx(lifetime) || amount == 0) {
             WARN_PRINT(vformat("[SmokeServer] The smoke source emits nothing: %s", source.get_name()));
             return nullptr;
@@ -351,8 +379,23 @@ namespace godot {
         // the flipbook is walked exactly once over a particle's lifetime
         material->set_param_min(ParticleProcessMaterial::PARAM_ANIM_SPEED, 1.0);
         material->set_param_max(ParticleProcessMaterial::PARAM_ANIM_SPEED, 1.0);
-        // no gravity: the wind's drift takes its place (_apply_wind())
+        // no gravity: the wind's drift and the source's own acceleration take its place (_apply_wind())
         material->set_gravity(Vector3());
+        // each particle of its own lifetime within the source's range
+        if (source.get_particle_lifetime_max() > 0.0) {
+            material->set_lifetime_randomness(
+                    CLAMP(1.0 - (source.get_particle_lifetime_min() / source.get_particle_lifetime_max()), 0.0, 1.0));
+        }
+        // the drag slows a particle in proportion to its speed; the process material slows it by a
+        // constant deceleration - the drag at the speed it leaves at stands in for it
+        material->set_param_min(
+                ParticleProcessMaterial::PARAM_DAMPING,
+                static_cast<float>(source.get_drag() * source.get_velocity_min()));
+        material->set_param_max(
+                ParticleProcessMaterial::PARAM_DAMPING,
+                static_cast<float>(source.get_drag() * source.get_velocity_max()));
+        // the emitter's velocity (particles_set_emitter_velocity(), smoke_set_transform()) passed on
+        material->set_inherit_velocity_ratio(source.get_inherit_velocity());
 
         Ref<StandardMaterial3D> sprite_material;
         sprite_material.instantiate();
@@ -485,7 +528,9 @@ namespace godot {
 
     void SmokeServer::_apply_wind(const Emitter &p_emitter) const {
         if (p_emitter.process_material.is_valid()) {
-            p_emitter.process_material->set_gravity(wind * WIND_ACCELERATION);
+            p_emitter.process_material->set_gravity(
+                    (wind * WIND_ACCELERATION) +
+                    (p_emitter.source.is_valid() ? p_emitter.source->get_acceleration() : Vector3()));
         }
     }
 

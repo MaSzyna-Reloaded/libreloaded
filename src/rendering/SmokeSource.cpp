@@ -19,6 +19,12 @@ namespace godot {
         BIND_PROPERTY(SmokeSource, Variant::FLOAT, opacity_step);
         BIND_PROPERTY(SmokeSource, Variant::FLOAT, opacity_limit_min);
         BIND_PROPERTY(SmokeSource, Variant::FLOAT, opacity_limit_max);
+        BIND_PROPERTY(SmokeSource, Variant::FLOAT, particle_lifetime_min);
+        BIND_PROPERTY(SmokeSource, Variant::FLOAT, particle_lifetime_max);
+        BIND_PROPERTY(SmokeSource, Variant::VECTOR3, acceleration);
+        BIND_PROPERTY(SmokeSource, Variant::FLOAT, drag);
+        BIND_PROPERTY(SmokeSource, Variant::FLOAT, inherit_velocity);
+        BIND_PROPERTY(SmokeSource, Variant::INT, max_particles);
         ClassDB::bind_method(D_METHOD("get_particle_lifetime"), &SmokeSource::get_particle_lifetime);
         ClassDB::bind_method(
                 D_METHOD("get_particle_amount", "max_particles", "density", "lifetime"),
@@ -28,6 +34,9 @@ namespace godot {
     }
 
     double SmokeSource::get_particle_lifetime() const {
+        if (particle_lifetime_max > 0.0) {
+            return particle_lifetime_max;
+        }
         if (Math::is_zero_approx(opacity_step)) {
             return 0.0;
         }

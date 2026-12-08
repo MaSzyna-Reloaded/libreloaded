@@ -22,6 +22,9 @@ const MESH_RANGE:float = 300.0
 ## The decoration's lights: its first on, red
 const LIGHTS_STATE:Dictionary = {"00": true}
 const LIGHTS_COLORS:Dictionary = {"00": Color.RED}
+## The decoration's repeated part drawn so many times and its channels: the station its board names
+const REPEAT_COUNT:int = 7
+const CHANNELS:Dictionary = {"display.station": "Gdynia"}
 ## The core's renderer of scenes (SceneModelRenderingBackend::NAME, not bound)
 const RENDERING_BACKEND:StringName = &"scene"
 ## How far off a placed point may be [m]
@@ -102,6 +105,8 @@ func test_provider_hands_over_what_of_its_section_stands_in_a_cell() -> void:
     assert_almost_eq((models[0] as SceneryModelPlacement).transform.origin, MODEL_POSITION, Vector3.ONE * TOLERANCE)
     assert_eq((models[0] as SceneryModelPlacement).lights_state, LIGHTS_STATE, "its lights as the data gives them")
     assert_eq((models[0] as SceneryModelPlacement).lights_colors, LIGHTS_COLORS)
+    assert_eq((models[0] as SceneryModelPlacement).repeat_count, REPEAT_COUNT, "its copies as the data gives them")
+    assert_eq((models[0] as SceneryModelPlacement).channels, CHANNELS, "its channels as the data gives them")
     var lines:Array = provider.chunk_load(SECTION_CELL, SceneryStreamingProvider.CONTENT_LINES)
     assert_eq(lines.size(), 1)
     assert_eq((lines[0] as SceneryLinesGeometry).get_node_count(), 1)
@@ -137,6 +142,8 @@ func _section() -> WorldSection:
     model.position = MODEL_POSITION
     model.lights_state = LIGHTS_STATE
     model.lights_colors = LIGHTS_COLORS
+    model.repeat_count = REPEAT_COUNT
+    model.channels = CHANNELS
     decorations.models.append(model)
     var wires:WorldLayer = WorldLayer.new()
     var wire:LinesData = LinesData.new()

@@ -36,12 +36,17 @@ var _stations:Dictionary[int, Array] = {}
 ## The stations of the sceneries loaded changed (station_list())
 signal station_list_changed
 
+## The scenery's lines' material (SceneryLines), loaded as the server is ready
+var _lines_material:Material = null
+
 
 ## A region file's lines are drawn as the scenery's own (SceneryLines), a world's geometry with the
 ## game's materials (WorldMeshPlacement)
 func _ready() -> void:
+    _lines_material = load(SceneryLines.MATERIAL_PATH)
     SceneryStreamingServer.content_set_consumer(
-        SceneryStreamingProvider.CONTENT_LINES, SceneryLines.create_mesh, SceneryMeshRenderingServer.mesh_free
+        SceneryStreamingProvider.CONTENT_LINES, SceneryLines.create_mesh.bind(_lines_material),
+        SceneryMeshRenderingServer.mesh_free
     )
     SceneryStreamingServer.content_set_consumer(
         SceneryStreamingProvider.CONTENT_MESHES, WorldMeshPlacement.create_mesh, SceneryMeshRenderingServer.mesh_free
@@ -148,7 +153,7 @@ func instantiate_compiled(
     await provider.instantiate_content(root, compiled, track_rids)
     if is_load_given_up(root):
         return
-    root._mesh_rids.append_array(SceneryLines.create_meshes(compiled.lines, world_3d.scenario))
+    root._mesh_rids.append_array(SceneryLines.create_meshes(compiled.lines, world_3d.scenario, _lines_material))
     await report_progress(root, OBJECTS_PROGRESS, SceneryContentNode.LoadStage.OBJECTS, "Instancing objects")
     await _attach_objects(root, instantiate_cached_nodes(compiled.nodes), OBJECTS_PROGRESS, VEHICLES_PROGRESS)
     if is_load_given_up(root):
@@ -421,7 +426,8 @@ static func build_track(track_data:TrackData, world_3d:World3D) -> Dictionary:
 
 ## A model of a scenery registered with ModelRenderingServer under [param model_name] - its
 ## ModelData.model, or what its provider makes of it - and drawn in [param world_3d], its lights as
-## the data gives them (ModelData.lights_state, lights_colors)
+## the data gives them (ModelData.lights_state, lights_colors), its repeated part's copies and its
+## channels too (ModelData.repeat_count, channels)
 static func build_model(model_data:ModelData, model_name:String, world_3d:World3D) -> RID:
     var model_rid:RID = ModelRenderingServer.instance_register(
         model_data.rendering_backend,
@@ -436,6 +442,10 @@ static func build_model(model_data:ModelData, model_name:String, world_3d:World3
         ModelRenderingServer.instance_set_lights_state(model_rid, model_data.lights_state)
     if model_rid.is_valid() and model_data.lights_colors:
         ModelRenderingServer.instance_set_lights_colors(model_rid, model_data.lights_colors)
+    if model_rid.is_valid() and model_data.repeat_count > 0:
+        ModelRenderingServer.instance_set_repeat_count(model_rid, model_data.repeat_count)
+    if model_rid.is_valid() and model_data.channels:
+        ModelRenderingServer.instance_set_channels(model_rid, model_data.channels)
     return model_rid
 
 

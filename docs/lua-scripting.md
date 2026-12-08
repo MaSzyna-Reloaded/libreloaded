@@ -323,6 +323,7 @@ data directory.
 |---|---|
 | `create(w, h[, transparent])` | a drawing, opaque black or transparent |
 | `size(d)` | its width and height |
+| `needed_width(d, w)` | tells the drawing's owner the width its picture needs at its height, e.g. a board as long as its text |
 | `clear(d, colour)` | removes everything drawn and fills it with the colour |
 | `rect(d, x, y, w, h, colour)` | a filled rectangle |
 | `rect_outline(d, x, y, w, h, colour[, width])` | the edge of the rectangle, inside it |
