@@ -47,6 +47,8 @@ namespace godot {
             RIDMap<Track> tracks;
             RIDMap<RID> track_renders_by_track;
             HashMap<StringName, TrackRenderingBackend *> backends;
+            /// Where each backend's own look is, by its name (backend_register())
+            HashMap<StringName, String> backend_look_paths;
             int stream_owner = 0;
             double tracks_distance = TRACKS_DISTANCE;
 
@@ -85,13 +87,17 @@ namespace godot {
             static inline TrackRenderingServer *singleton = nullptr;
 
         public:
-            /// A backend tracks can be drawn by, by its name; it unregisters before it goes
-            void backend_register(const StringName &p_name, uint64_t p_backend_id);
+            /// A backend tracks can be drawn by, by its name, and where its own look is (a path,
+            /// loaded by whoever makes a world: backend_get_look_path()); it unregisters before it goes
+            void backend_register(const StringName &p_name, uint64_t p_backend_id, const String &p_look_path);
             /// Its tracks are given to the backends their data names now
             void backend_unregister(const StringName &p_name);
             /// The backend of the name, by its ObjectID; 0 for none
             uint64_t backend_get(const StringName &p_name) const;
             PackedStringArray backend_get_list() const;
+            /// Where the backend of the name has its own look - what a world gives its tracks
+            /// (track_set_looks()) to be drawn by it; empty for none
+            String backend_get_look_path(const StringName &p_name) const;
 
             /// TrackServer's p_track drawn under the render RID returned
             RID track_create(const RID &p_track);

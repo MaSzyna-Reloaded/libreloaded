@@ -23,6 +23,8 @@ namespace godot {
         public:
             /// Its name with TrackRenderingServer, the default backend's
             static constexpr const char *NAME = "standard";
+            /// Its own look, registered with its name (TrackRenderingServer::backend_get_look_path())
+            static constexpr const char *LOOK_PATH = "res://addons/libreloaded/tracks/track_look.tres";
 
             /// A curve is drawn in sections this far apart [m], a straight one in sections of up to
             /// STRAIGHT_SEGMENT_LENGTH

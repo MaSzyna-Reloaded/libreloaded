@@ -21,10 +21,12 @@ namespace godot {
 
     void TrackRenderingServer::_bind_methods() {
         ClassDB::bind_method(
-                D_METHOD("backend_register", "name", "backend_id"), &TrackRenderingServer::backend_register);
+                D_METHOD("backend_register", "name", "backend_id", "look_path"),
+                &TrackRenderingServer::backend_register);
         ClassDB::bind_method(D_METHOD("backend_unregister", "name"), &TrackRenderingServer::backend_unregister);
         ClassDB::bind_method(D_METHOD("backend_get", "name"), &TrackRenderingServer::backend_get);
         ClassDB::bind_method(D_METHOD("backend_get_list"), &TrackRenderingServer::backend_get_list);
+        ClassDB::bind_method(D_METHOD("backend_get_look_path", "name"), &TrackRenderingServer::backend_get_look_path);
         ClassDB::bind_method(D_METHOD("track_create", "track"), &TrackRenderingServer::track_create);
         ClassDB::bind_method(D_METHOD("track_free", "track_render"), &TrackRenderingServer::track_free);
         ClassDB::bind_method(D_METHOD("track_free_many", "track_renders"), &TrackRenderingServer::track_free_many);
@@ -100,12 +102,14 @@ namespace godot {
         singleton = nullptr;
     }
 
-    void TrackRenderingServer::backend_register(const StringName &p_name, const uint64_t p_backend_id) {
+    void TrackRenderingServer::backend_register(
+            const StringName &p_name, const uint64_t p_backend_id, const String &p_look_path) {
         TrackRenderingBackend *backend =
                 Object::cast_to<TrackRenderingBackend>(ObjectDB::get_instance(ObjectID(p_backend_id)));
         ERR_FAIL_NULL_MSG(backend, "TrackRenderingServer: " + String(p_name) + " is no TrackRenderingBackend");
         ERR_FAIL_COND_MSG(backends.has(p_name), "TrackRenderingServer: backend " + String(p_name) + " is registered");
         backends[p_name] = backend;
+        backend_look_paths[p_name] = p_look_path;
     }
 
     void TrackRenderingServer::backend_unregister(const StringName &p_name) {
@@ -118,6 +122,7 @@ namespace godot {
             }
         }
         backends.erase(p_name);
+        backend_look_paths.erase(p_name);
     }
 
     uint64_t TrackRenderingServer::backend_get(const StringName &p_name) const {
@@ -131,6 +136,11 @@ namespace godot {
             result.push_back(entry.key);
         }
         return result;
+    }
+
+    String TrackRenderingServer::backend_get_look_path(const StringName &p_name) const {
+        const String *path = backend_look_paths.getptr(p_name);
+        return path != nullptr ? *path : String();
     }
 
     RID TrackRenderingServer::track_create(const RID &p_track) {
