@@ -737,7 +737,9 @@ namespace godot {
         statistics["pending_prefetches"] = pending_prefetches.size();
         statistics["pending_clears"] = pending_clears.size() + planned_clears.size();
         statistics["plan_msec"] = plan_msec;
-        statistics["build_rate"] = build_rate;
+        // the last full second's, as of now: a second is rolled over only by a frame with work
+        const uint64_t since_roll = Time::get_singleton()->get_ticks_usec() - build_rate_usec;
+        statistics["build_rate"] = WorkTime::last_second_of(since_roll, build_rate, applied_builds);
         statistics["passes"] = passes;
         statistics["planning"] = planning;
         statistics["target_revision"] = target_revision;
@@ -750,15 +752,19 @@ namespace godot {
         Dictionary owner_msec;
         Dictionary owner_max_msec;
         for (int index = 0; index < owners.size(); index++) {
-            owner_msec[owners[index].name] = static_cast<double>(owner_times[index].last_usec) / Units::USEC_PER_MSEC;
+            owner_msec[owners[index].name] =
+                    static_cast<double>(owner_times[index].last_second_usec(since_roll)) / Units::USEC_PER_MSEC;
             owner_max_msec[owners[index].name] =
-                    static_cast<double>(owner_times[index].last_max_usec) / Units::USEC_PER_MSEC;
+                    static_cast<double>(owner_times[index].last_second_max_usec(since_roll)) / Units::USEC_PER_MSEC;
         }
         statistics["owner_msec"] = owner_msec;
         statistics["owner_max_msec"] = owner_max_msec;
-        statistics["provide_msec"] = static_cast<double>(provide_time.last_usec) / Units::USEC_PER_MSEC;
-        statistics["provide_max_msec"] = static_cast<double>(provide_time.last_max_usec) / Units::USEC_PER_MSEC;
-        statistics["withdraw_msec"] = static_cast<double>(withdraw_time.last_usec) / Units::USEC_PER_MSEC;
+        statistics["provide_msec"] =
+                static_cast<double>(provide_time.last_second_usec(since_roll)) / Units::USEC_PER_MSEC;
+        statistics["provide_max_msec"] =
+                static_cast<double>(provide_time.last_second_max_usec(since_roll)) / Units::USEC_PER_MSEC;
+        statistics["withdraw_msec"] =
+                static_cast<double>(withdraw_time.last_second_usec(since_roll)) / Units::USEC_PER_MSEC;
         statistics["draw_distance"] = draw_distance;
         statistics["chunk_size"] = CHUNK_SIZE_M;
         statistics["camera_position"] = camera_position;
