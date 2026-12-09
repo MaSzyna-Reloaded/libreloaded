@@ -150,7 +150,7 @@
 		<method name="topology_get_summary">
 			<return type="Dictionary" />
 			<description>
-				Returns statistics of the track graph: [code]graphs[/code] (id, number of tracks and switches, total length of each connected graph) and the number of orphaned tracks.
+				Returns statistics of the track graph: [code]graphs[/code] (id, [code]group[/code] - its tracks' [enum TrackTypeGroup], rails and roads never joined -, number of tracks and switches, total length of each connected graph), the number of orphaned tracks and [code]orphaned_tracks_by_group[/code] (a [enum TrackTypeGroup] -> the number of its orphaned tracks).
 			</description>
 		</method>
 		<method name="topology_rebuild">

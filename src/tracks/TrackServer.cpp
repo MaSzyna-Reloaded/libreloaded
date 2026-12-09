@@ -1679,6 +1679,7 @@ namespace godot {
         for (const KeyValue<int, Vector<RID>> &graph: graph_members) {
             int switch_count = 0;
             double total_length = 0.0;
+            TrackTypeGroup group = GROUP_NONE;
             for (const RID &track_rid: graph.value) {
                 const TrackSegment *track = tracks.getptr(track_rid);
                 if (track == nullptr) {
@@ -1688,9 +1689,11 @@ namespace godot {
                     ++switch_count;
                 }
                 total_length += track_get_length(track_rid);
+                group = track_get_group(track_rid);
             }
             Dictionary entry;
             entry["id"] = graph.key;
+            entry["group"] = group;
             entry["num_tracks"] = static_cast<int>(graph.value.size());
             entry["num_switches"] = switch_count;
             entry["total_length"] = total_length;
@@ -1699,6 +1702,7 @@ namespace godot {
         stats["graphs"] = graphs;
 
         int orphaned = 0;
+        Dictionary orphaned_by_group;
         for (const KeyValue<RID, TrackSegment> &item: tracks) {
             bool is_orphaned = true;
             for (const int node_id: item.value.node_ids) {
@@ -1713,9 +1717,12 @@ namespace godot {
             }
             if (is_orphaned) {
                 ++orphaned;
+                const int group = track_get_group(item.key);
+                orphaned_by_group[group] = static_cast<int>(orphaned_by_group.get(group, 0)) + 1;
             }
         }
         stats["orphaned_tracks_count"] = orphaned;
+        stats["orphaned_tracks_by_group"] = orphaned_by_group;
         return stats;
     }
 
