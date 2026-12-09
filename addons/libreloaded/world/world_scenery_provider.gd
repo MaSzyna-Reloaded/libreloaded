@@ -67,8 +67,10 @@ func describe(info:SceneryInfo) -> SceneryInfo:
     return described
 
 
-## The world made of its data, its packs mounted (World.open())
+## The world made of its data, its packs mounted (World.open()); the streaming's grid the default one,
+## a section a cell of it (WorldSectionProvider.CELL_SIZE)
 func create_scenery(info:SceneryInfo) -> SceneryContentNode:
+    SceneryStreamingServer.streaming_reset_chunk_grid()
     return World.open(World.read_description(info.id))
 
 

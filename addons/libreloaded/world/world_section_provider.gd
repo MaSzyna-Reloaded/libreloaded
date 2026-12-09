@@ -6,8 +6,11 @@ class_name WorldSectionProvider
 ## the camera comes within reach of the cell and let go once it has left: the cell's content goes
 ## with it. The simulation's part of the world is not here: the world loads it whole.
 
-## SceneryStreamingServer::CHUNK_SIZE_M (not bound): a section a cell of its grid
+## A section a cell of SceneryStreamingServer's default grid (DEFAULT_CHUNK_SIZE_M, from the world's
+## origin): the world's loader resets the grid to it (WorldSceneryProvider.create_scenery())
 const CELL_SIZE:float = 1000.0
+## Every cell: append_layer_items() appends the whole layer (a plugin's sector, a cell of its own grid)
+const ANY_CELL:Vector2i = Vector2i.MIN
 ## How far a cell's content reaches out of it [m]: a mesh stands in the cell of its centre and is a
 ## square of the world's geometry, triangles reaching out of the square by their centre
 const OVERHANG:float = 256.0
@@ -65,19 +68,19 @@ func _chunk_load(cell:Vector2i, kind:int) -> Array:
 ## content `kind` of it, appended to `items`: a mesh by the centre of its bounds (WorldMeshPlacement),
 ## a model by its position (SceneryModelPlacement), lines by their centre, merged into `lines` - the
 ## cell's line sections by their origin (SceneryLinesGeometry), appended by the caller once every
-## layer has been through. For a plugin's provider of its world's sectors too.
+## layer has been through; of ANY_CELL all of it. For a plugin's provider of its world's sectors too.
 static func append_layer_items(layer:WorldLayer, offset:Vector3, cell:Vector2i, kind:int, items:Array,
         lines:Dictionary[Vector3, SceneryLinesGeometry]) -> void:
     var transform:Transform3D = Transform3D(Basis.IDENTITY, offset)
     match kind:
         CONTENT_MESHES:
             for mesh:ArrayMesh in layer.meshes:
-                if cell_of(transform * mesh.get_aabb().get_center()) == cell:
+                if cell == ANY_CELL or cell_of(transform * mesh.get_aabb().get_center()) == cell:
                     items.append(WorldMeshPlacement.new(mesh, transform, layer.range_end))
         CONTENT_MODELS:
             for model:ModelData in layer.models:
                 var position:Vector3 = model.position + offset
-                if not cell_of(position) == cell:
+                if not cell == ANY_CELL and not cell_of(position) == cell:
                     continue
                 var placement:SceneryModelPlacement = SceneryModelPlacement.new()
                 placement.rendering_backend = model.rendering_backend
@@ -99,7 +102,7 @@ static func append_layer_items(layer:WorldLayer, offset:Vector3, cell:Vector2i, 
                 for point:Vector3 in moved.points:
                     centre += point
                 var origin:Vector3 = SceneryLinesGeometry.position_get_section_origin(centre / moved.points.size())
-                if not cell_of(origin) == cell:
+                if not cell == ANY_CELL and not cell_of(origin) == cell:
                     continue
                 if not lines.has(origin):
                     lines[origin] = SceneryLinesGeometry.new()
@@ -107,6 +110,6 @@ static func append_layer_items(layer:WorldLayer, offset:Vector3, cell:Vector2i, 
                 lines[origin].add_lines(moved.points, moved.color, moved.width, moved.range_min, moved.range_max)
 
 
-## The cell of SceneryStreamingServer's grid a point of the world is in
+## The cell of SceneryStreamingServer's default grid a point of the world is in
 static func cell_of(point:Vector3) -> Vector2i:
     return Vector2i(floori(point.x / CELL_SIZE), floori(point.z / CELL_SIZE))

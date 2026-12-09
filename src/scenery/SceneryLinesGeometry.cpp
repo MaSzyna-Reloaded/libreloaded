@@ -31,11 +31,10 @@ namespace godot {
     }
 
     Vector3 SceneryLinesGeometry::position_get_section_origin(const Vector3 &p_position) {
-        // the centre of the streaming chunk the section is
-        constexpr double CHUNK_SIZE_M = SceneryStreamingServer::CHUNK_SIZE_M;
+        // the centre of the section
         return Vector3(
-                static_cast<real_t>((Math::floor(p_position.x / SECTION_SIZE_M) + 0.5) * CHUNK_SIZE_M), 0.0,
-                static_cast<real_t>((Math::floor(p_position.z / SECTION_SIZE_M) + 0.5) * CHUNK_SIZE_M));
+                static_cast<real_t>((Math::floor(p_position.x / SECTION_SIZE_M) + 0.5) * SECTION_SIZE_M), 0.0,
+                static_cast<real_t>((Math::floor(p_position.z / SECTION_SIZE_M) + 0.5) * SECTION_SIZE_M));
     }
 
     void SceneryLinesGeometry::set_origin(const Vector3 &p_origin) {
