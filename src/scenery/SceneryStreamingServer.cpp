@@ -17,6 +17,8 @@ namespace godot {
     const char *SceneryStreamingServer::streaming_builds_finished_signal = "streaming_builds_finished";
     const char *SceneryStreamingServer::streaming_camera_chunk_changed_signal = "streaming_camera_chunk_changed";
     const char *SceneryStreamingServer::streaming_camera_changed_signal = "streaming_camera_changed";
+    const char *SceneryStreamingServer::streaming_camera_moved_signal = "streaming_camera_moved";
+    const char *SceneryStreamingServer::streaming_draw_distance_changed_signal = "streaming_draw_distance_changed";
     const char *SceneryStreamingServer::chunk_cleared_signal = "chunk_cleared";
     const char *SceneryStreamingServer::area_ready_signal = "area_ready";
 
@@ -58,6 +60,14 @@ namespace godot {
         ClassDB::bind_method(
                 D_METHOD("streaming_get_draw_distance"), &SceneryStreamingServer::streaming_get_draw_distance);
         ClassDB::bind_method(
+                D_METHOD("streaming_set_chunk_grid", "size", "origin"),
+                &SceneryStreamingServer::streaming_set_chunk_grid);
+        ClassDB::bind_method(
+                D_METHOD("streaming_reset_chunk_grid"), &SceneryStreamingServer::streaming_reset_chunk_grid);
+        ClassDB::bind_method(D_METHOD("streaming_get_chunk_size"), &SceneryStreamingServer::streaming_get_chunk_size);
+        ClassDB::bind_method(
+                D_METHOD("streaming_get_chunk_origin"), &SceneryStreamingServer::streaming_get_chunk_origin);
+        ClassDB::bind_method(
                 D_METHOD("streaming_get_camera_position"), &SceneryStreamingServer::streaming_get_camera_position);
         ClassDB::bind_method(D_METHOD("streaming_has_camera"), &SceneryStreamingServer::streaming_has_camera);
         ClassDB::bind_method(
@@ -80,6 +90,8 @@ namespace godot {
         ADD_SIGNAL(MethodInfo(streaming_builds_finished_signal));
         ADD_SIGNAL(MethodInfo(streaming_camera_chunk_changed_signal, PropertyInfo(Variant::VECTOR2I, "chunk")));
         ADD_SIGNAL(MethodInfo(streaming_camera_changed_signal));
+        ADD_SIGNAL(MethodInfo(streaming_camera_moved_signal, PropertyInfo(Variant::VECTOR3, "position")));
+        ADD_SIGNAL(MethodInfo(streaming_draw_distance_changed_signal, PropertyInfo(Variant::FLOAT, "distance")));
         // the last built piece of the chunk cleared as the camera went away
         ADD_SIGNAL(MethodInfo(chunk_cleared_signal, PropertyInfo(Variant::VECTOR2I, "chunk")));
         ADD_SIGNAL(MethodInfo(area_ready_signal, PropertyInfo(Variant::INT, "chunk_radius")));
@@ -97,18 +109,21 @@ namespace godot {
     /// Every piece is ranged anew - the next pass builds what came into range and clears what left it
     void SceneryStreamingServer::_on_project_settings_changed() {
         const float distance = ProjectSettings::get_singleton()->get_setting(DRAW_DISTANCE_SETTING);
-        MutexLock lock(mutex);
-        if (distance == draw_distance) {
-            return;
-        }
-        draw_distance = distance;
-        for (KeyValue<Vector2i, Chunk> &item: chunks) {
-            for (Entry &entry: item.value.entries) {
-                entry.range_end = _get_range_end(entry.declared_range);
+        {
+            MutexLock lock(mutex);
+            if (distance == draw_distance) {
+                return;
             }
-            item.value.dirty = true;
+            draw_distance = distance;
+            for (KeyValue<Vector2i, Chunk> &item: chunks) {
+                for (Entry &entry: item.value.entries) {
+                    entry.range_end = _get_range_end(entry.declared_range);
+                }
+                item.value.dirty = true;
+            }
+            content_dirty = true;
         }
-        content_dirty = true;
+        emit_signal(streaming_draw_distance_changed_signal, distance);
     }
 
     /// A piece's own range, never past the draw distance; none of its own is the draw distance
@@ -163,19 +178,19 @@ namespace godot {
         }
     }
 
-    Vector2i SceneryStreamingServer::_get_chunk_key(const Vector3 &p_origin) {
+    Vector2i SceneryStreamingServer::_get_chunk_key(const Vector3 &p_origin) const {
         return Vector2i(
-                static_cast<int32_t>(Math::floor(p_origin.x / CHUNK_SIZE_M)),
-                static_cast<int32_t>(Math::floor(p_origin.z / CHUNK_SIZE_M)));
+                static_cast<int32_t>(Math::floor((p_origin.x - chunk_origin.x) / chunk_size)),
+                static_cast<int32_t>(Math::floor((p_origin.z - chunk_origin.y) / chunk_size)));
     }
 
     /// Distance from the camera to the nearest edge of the chunk (0 inside it), on the XZ plane -
     /// height does not tell how far a scenery piece is
-    float SceneryStreamingServer::_get_chunk_distance(const Vector2i &p_key, const Vector3 &p_position) {
-        const double min_x = static_cast<double>(p_key.x) * CHUNK_SIZE_M;
-        const double min_z = static_cast<double>(p_key.y) * CHUNK_SIZE_M;
-        const double x = MAX(0.0, MAX(min_x - p_position.x, p_position.x - (min_x + CHUNK_SIZE_M)));
-        const double z = MAX(0.0, MAX(min_z - p_position.z, p_position.z - (min_z + CHUNK_SIZE_M)));
+    float SceneryStreamingServer::_get_chunk_distance(const Vector2i &p_key, const Vector3 &p_position) const {
+        const double min_x = chunk_origin.x + (static_cast<double>(p_key.x) * chunk_size);
+        const double min_z = chunk_origin.y + (static_cast<double>(p_key.y) * chunk_size);
+        const double x = MAX(0.0, MAX(min_x - p_position.x, p_position.x - (min_x + chunk_size)));
+        const double z = MAX(0.0, MAX(min_z - p_position.z, p_position.z - (min_z + chunk_size)));
         return static_cast<float>(Math::sqrt((x * x) + (z * z)));
     }
 
@@ -588,6 +603,29 @@ namespace godot {
         return draw_distance;
     }
 
+    void SceneryStreamingServer::streaming_set_chunk_grid(const float p_size, const Vector2 &p_origin) {
+        ERR_FAIL_COND(p_size <= 0.0F);
+        MutexLock lock(mutex);
+        ERR_FAIL_COND_MSG(
+                !entry_locations.is_empty() || providers.size() > 0,
+                "The chunks' grid is set before a scenery registers anything.");
+        chunk_size = p_size;
+        chunk_origin = p_origin;
+        chunks.clear();
+    }
+
+    void SceneryStreamingServer::streaming_reset_chunk_grid() {
+        streaming_set_chunk_grid(DEFAULT_CHUNK_SIZE_M, Vector2());
+    }
+
+    float SceneryStreamingServer::streaming_get_chunk_size() const {
+        return chunk_size;
+    }
+
+    Vector2 SceneryStreamingServer::streaming_get_chunk_origin() const {
+        return chunk_origin;
+    }
+
     Vector3 SceneryStreamingServer::streaming_get_camera_position() const {
         ObjectID current_camera_id;
         {
@@ -766,7 +804,8 @@ namespace godot {
         statistics["withdraw_msec"] =
                 static_cast<double>(withdraw_time.last_second_usec(since_roll)) / Units::USEC_PER_MSEC;
         statistics["draw_distance"] = draw_distance;
-        statistics["chunk_size"] = CHUNK_SIZE_M;
+        statistics["chunk_size"] = chunk_size;
+        statistics["chunk_origin"] = chunk_origin;
         statistics["camera_position"] = camera_position;
         statistics["camera_chunk"] = _get_chunk_key(camera_position);
         statistics["has_camera"] = camera_id.is_valid();
@@ -780,7 +819,7 @@ namespace godot {
         const uint64_t started_msec = Time::get_singleton()->get_ticks_msec();
         MutexLock lock(mutex);
         // a jump - another vehicle, a teleport - leaves an area to fill, as a new camera does
-        if (p_position.distance_to(camera_position) > CHUNK_SIZE_M) {
+        if (p_position.distance_to(camera_position) > chunk_size) {
             filling = true;
         }
         camera_position = p_position;
@@ -937,6 +976,10 @@ namespace godot {
         const Vector3 position = camera->get_global_position();
         const uint64_t now = Time::get_singleton()->get_ticks_msec();
         last_camera_position = position;
+        if (position.distance_to(told_camera_position) >= STANDING_CAMERA_M) {
+            told_camera_position = position;
+            emit_signal(streaming_camera_moved_signal, position);
+        }
         const float movement = static_cast<float>(position.distance_to(planned_camera_position));
         requested = requested || movement >= CAMERA_STEP_M || (movement > 0.0 && now - last_plan_msec >= INTERVAL_MSEC);
         if (requested) {

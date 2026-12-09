@@ -43,14 +43,15 @@ namespace godot {
             GDCLASS(SceneryStreamingServer, Object)
 
         public:
-            /// XZ size of a streaming chunk
-            static constexpr float CHUNK_SIZE_M = 1000.0;
+            /// XZ size of a streaming chunk until a scenery's loader sets its own grid
+            /// (streaming_set_chunk_grid())
+            static constexpr float DEFAULT_CHUNK_SIZE_M = 1000.0;
             /// Pieces are cleared only beyond their range plus this margin, so a camera moving
             /// around a range boundary does not rebuild them over and over - rebuilding is far more
-            /// expensive than keeping them a little longer. One chunk: a train shunting into the
-            /// next chunk and back finds what it left built (250 m cleared short-range terrain
-            /// ~550 m past its chunk, and shunting rebuilt it every time)
-            static constexpr float HYSTERESIS_M = CHUNK_SIZE_M;
+            /// expensive than keeping them a little longer. A chunk of the default grid: a train
+            /// shunting into the next chunk and back finds what it left built (250 m cleared
+            /// short-range terrain ~550 m past its chunk, and shunting rebuilt it every time)
+            static constexpr float HYSTERESIS_M = DEFAULT_CHUNK_SIZE_M;
             /// Pieces are built ahead this far past their range - with what is left of a frame once
             /// nothing in range waits, at most PREFETCH_BUDGET_MSEC - so the world a train drives
             /// into is there already. Within HYSTERESIS_M, so a piece built ahead is not cleared at once
@@ -95,6 +96,11 @@ namespace godot {
             static const char *streaming_camera_chunk_changed_signal;
             /// The camera the streaming follows was set or cleared (streaming_set_camera())
             static const char *streaming_camera_changed_signal;
+            /// The camera moved at least STANDING_CAMERA_M since it was last told (position: Vector3)
+            /// - looked at every WATCH_INTERVAL_SEC, never per frame
+            static const char *streaming_camera_moved_signal;
+            /// How far the scenery is drawn changed (distance: float, streaming_get_draw_distance())
+            static const char *streaming_draw_distance_changed_signal;
             static const char *chunk_cleared_signal;
             /// A watched area (area_watch()) is built around the camera (chunk_radius: int) - once per
             /// plan of where the camera is
@@ -285,6 +291,12 @@ namespace godot {
             RIDMap<EntryLocation> entry_locations;
             Vector3 camera_position;
             float draw_distance = DEFAULT_DRAW_DISTANCE_M;
+            /// The grid of the chunks: their size and where the chunk (0, 0) begins (X, Z), as the
+            /// scenery's loader set it (streaming_set_chunk_grid())
+            float chunk_size = DEFAULT_CHUNK_SIZE_M;
+            Vector2 chunk_origin;
+            /// main thread only: where the camera was when streaming_camera_moved was last emitted
+            Vector3 told_camera_position = Vector3(Math::INF, Math::INF, Math::INF);
 
             ObjectID camera_id;
             /// Where the anchor is - what is within range of it is kept built as what is within
@@ -362,8 +374,8 @@ namespace godot {
             };
             HashMap<int, AreaWatch> watched_areas; // main thread only, by chunk radius
 
-            static Vector2i _get_chunk_key(const Vector3 &p_origin);
-            static float _get_chunk_distance(const Vector2i &p_key, const Vector3 &p_position);
+            Vector2i _get_chunk_key(const Vector3 &p_origin) const;
+            float _get_chunk_distance(const Vector2i &p_key, const Vector3 &p_position) const;
             void _sort_chunk(Chunk &p_chunk);
             Entry *_get_entry(const RID &p_stream_rid);
             /// Loads on the worker what the plan queued, nearest first, a provider's cell or a batch
@@ -449,6 +461,15 @@ namespace godot {
             void streaming_set_anchor_position(const Vector3 &p_position);
             void streaming_clear_anchor();
             float streaming_get_draw_distance() const;
+            /// The chunks' grid of the scenery loaded: chunks p_size wide, the chunk (0, 0) beginning
+            /// at p_origin (X, Z) - a scenery's loader sets it before it registers anything (a scenery
+            /// of sectors, one chunk a sector); refused while anything is registered
+            void streaming_set_chunk_grid(float p_size, const Vector2 &p_origin);
+            /// The default grid back (DEFAULT_CHUNK_SIZE_M from the world's origin) - a scenery's loader
+            /// of no grid of its own; refused while anything is registered
+            void streaming_reset_chunk_grid();
+            float streaming_get_chunk_size() const;
+            Vector2 streaming_get_chunk_origin() const;
             /// Where the streaming camera is, for anything else that has to know what is near
             Vector3 streaming_get_camera_position() const;
             bool streaming_has_camera() const;

@@ -43,7 +43,7 @@ namespace godot {
             GDVIRTUAL2R(Array, _chunk_load, Vector2i, int)
 
         public:
-            /// The streaming cells (SceneryStreamingServer.CHUNK_SIZE_M) the provider has content for
+            /// The streaming cells (SceneryStreamingServer.streaming_set_chunk_grid()) the provider has content for
             virtual TypedArray<Vector2i> get_chunk_cells() const;
             /// How far the content of a cell reaches out of it [m]
             virtual float chunk_get_overhang(const Vector2i &p_cell) const;

@@ -7,7 +7,7 @@
 
 namespace godot {
     /* What is drawn of one cell of a world - SceneryStreamingServer's cell of the grid (its
-     * CHUNK_SIZE_M): its layers' meshes, models and lines, in the world's coordinates. Read when the
+     * DEFAULT_CHUNK_SIZE_M): its layers' meshes, models and lines, in the world's coordinates. Read when the
      * camera comes within reach of the cell and let go once it has left (WorldSectionProvider), as
      * libmaszyna's triangle chunks are. Saved by its class name, it names no script. */
     class WorldSection : public Resource {
