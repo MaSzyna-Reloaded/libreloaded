@@ -2,6 +2,7 @@
 
 #include "scenery/SceneryStreamingProvider.hpp"
 #include "utils/RIDHash.hpp"
+#include "utils/Units.hpp"
 #include "utils/WorkerTaskQueue.hpp"
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/object.hpp>
@@ -118,7 +119,9 @@ namespace godot {
                     uint64_t generation = 0;
             };
             /// Main thread time spent in one kind of work - in the second being counted, and in the
-            /// last full one for the debug window
+            /// last full one for the debug window. A second is rolled over only by a frame with work
+            /// (_apply_plan()): the streaming stopped, the last full second is the one being counted
+            /// once it is over, and none after that (last_second_usec())
             struct WorkTime {
                     uint64_t usec = 0;
                     uint64_t max_usec = 0;
@@ -134,6 +137,22 @@ namespace godot {
                         last_max_usec = max_usec;
                         usec = 0;
                         max_usec = 0;
+                    }
+                    /// The time of the last full second, p_elapsed after the last roll()
+                    uint64_t last_second_usec(const uint64_t p_elapsed) const {
+                        return last_second_of(p_elapsed, last_usec, usec);
+                    }
+                    uint64_t last_second_max_usec(const uint64_t p_elapsed) const {
+                        return last_second_of(p_elapsed, last_max_usec, max_usec);
+                    }
+                    /// The value of the last full second p_elapsed after a roll: the second rolled, the
+                    /// one counted since once it is over, else none
+                    template<typename T>
+                    static T last_second_of(const uint64_t p_elapsed, const T p_rolled, const T p_counted) {
+                        if (p_elapsed < static_cast<uint64_t>(Units::USEC_PER_SECOND)) {
+                            return p_rolled;
+                        }
+                        return p_elapsed < static_cast<uint64_t>(2 * Units::USEC_PER_SECOND) ? p_counted : T();
                     }
             };
 
