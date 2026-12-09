@@ -247,6 +247,16 @@ func get_models() -> Array[RID]:
     return _model_rids
 
 
+## The scenery's tracks as they are drawn (TrackRenderingServer's)
+func get_track_renders() -> Array[RID]:
+    return _track_render_rids
+
+
+## The scenery's traction (TractionRenderingServer's)
+func get_traction() -> Array[RID]:
+    return _traction_rids
+
+
 ## The scenery's scenario scripts, run by its scenario
 func get_scenario_scripts() -> Array[String]:
     return _scenario_scripts
