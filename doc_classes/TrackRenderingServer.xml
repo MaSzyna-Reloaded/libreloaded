@@ -22,12 +22,20 @@
 				The names of the registered backends.
 			</description>
 		</method>
+		<method name="backend_get_look_path" qualifiers="const">
+			<return type="String" />
+			<param index="0" name="name" type="StringName" />
+			<description>
+				Where the backend of [param name] has its own look, as it registered it ([method backend_register]): a path whoever makes a world loads and gives its tracks to be drawn with ([method track_set_looks]). Empty for a backend of no look or none registered.
+			</description>
+		</method>
 		<method name="backend_register">
 			<return type="void" />
 			<param index="0" name="name" type="StringName" />
 			<param index="1" name="backend_id" type="int" />
+			<param index="2" name="look_path" type="String" />
 			<description>
-				The [TrackRenderingBackend] of [param backend_id] draws the tracks whose data names [param name]; it unregisters before it goes.
+				The [TrackRenderingBackend] of [param backend_id] draws the tracks whose data names [param name]; it unregisters before it goes. [param look_path] is where its own look is ([method backend_get_look_path]) - nothing is loaded here; empty for none.
 			</description>
 		</method>
 		<method name="backend_unregister">

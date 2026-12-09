@@ -515,7 +515,8 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         Engine::get_singleton()->register_singleton("TrackRenderingServer", track_rendering_server_singleton); // 13c
         standard_track_rendering_backend = memnew(StandardTrackRenderingBackend);
         track_rendering_server_singleton->backend_register(
-                StandardTrackRenderingBackend::NAME, standard_track_rendering_backend->get_instance_id()); // 13d
+                StandardTrackRenderingBackend::NAME, standard_track_rendering_backend->get_instance_id(),
+                StandardTrackRenderingBackend::LOOK_PATH); // 13d
         // after ModelRenderingServer is registered: it outlines and picks its instances; before the
         // plugins' servers, whose vehicle renderer frees its vehicles' pickables when it is freed
         scenery_hud_mouse_server_singleton = memnew(SceneryHUDMouseServer);
