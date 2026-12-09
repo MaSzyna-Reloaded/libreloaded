@@ -71,10 +71,10 @@ const POSITIONAL_SHADOW_QUADRANTS: Array[Viewport.PositionalShadowAtlasQuadrantS
 const SHADOW_ENABLED: bool = true
 const SHADOW_OPACITY: float = 1.0
 const SHADOW_BLEND_SPLITS: bool = true
-## The world's sun lights the cab too (no cab light of its own): its first cascade sharp and
-## stable over the cab's own couple of metres of a 1 km reach
+## The world's sun lights the cab too (no cab light of its own): its first cascade covers the
+## whole cab - 10 m of a 1 km reach - so no shadow inside it is drawn from the coarse second one
 const SHADOW_SCENERY_MODE: DirectionalLight3D.ShadowMode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-const SHADOW_SCENERY_SPLITS: Array[float] = [0.002, 0.125, 0.5]
+const SHADOW_SCENERY_SPLITS: Array[float] = [0.01, 0.125, 0.5]
 const SHADOW_SCENERY_MAX_DISTANCE: float = 1000.0
 const SHADOW_SCENERY_BLUR: float = 0.6
 const SHADOW_SCENERY_BIAS: float = 0.5
