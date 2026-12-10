@@ -330,6 +330,8 @@ func _far_aside() -> void:
         press.physical_keycode = key
         press.keycode = key
         press.pressed = true
+        # Shift held as the system says it with the arrow's event
+        press.shift_pressed = true
         Input.parse_input_event(press)
     await get_tree().create_timer(FAR_ASIDE_SECONDS).timeout
     for key:Key in [KEY_RIGHT, KEY_SHIFT]:

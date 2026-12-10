@@ -98,6 +98,9 @@ var _d: float = 0.0
 var _q: float = 0.0
 var _e: float = 0.0
 var accel_mode: AccelMode = AccelMode.NORMAL
+## Shift and Ctrl as the system says them (HeldModifiers): a release missed while the window had no
+## focus leaves no speed held
+var _modifiers:HeldModifiers = HeldModifiers.new()
 
 func _ready():
     Console.console_toggled.connect(_on_console_toggle)
@@ -121,6 +124,7 @@ func _on_console_toggle(console_visible):
     enabled = not console_visible
 
 func _input(event):
+    _modifiers.take(event)
     if not enabled:
         return
 
@@ -162,12 +166,7 @@ func _input(event):
 
     # Receives key input
     if event is InputEventKey:
-        if event.is_command_or_control_pressed():
-            accel_mode = AccelMode.FAST
-        elif event.shift_pressed:
-            accel_mode = AccelMode.MEDIUM
-        else:
-            accel_mode = AccelMode.NORMAL
+        _update_acceleration_mode()
 
         match event.physical_keycode:
             key_forward:
@@ -331,9 +330,9 @@ func _update_mouselook(delta: float) -> void:
 
 
 func _update_acceleration_mode() -> void:
-    if Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META):
+    if _modifiers.command_or_control:
         accel_mode = AccelMode.FAST
-    elif Input.is_key_pressed(KEY_SHIFT):
+    elif _modifiers.shift:
         accel_mode = AccelMode.MEDIUM
     else:
         accel_mode = AccelMode.NORMAL
