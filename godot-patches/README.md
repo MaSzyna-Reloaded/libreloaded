@@ -145,3 +145,34 @@ A fix of our own that is no pull request is named `<order>-local-<what it fixes>
   backend that actually knows what a vehicle is decides what to send it and when. Not yet built and
   run (2026-11-27) - `sudo nixos-rebuild switch` and an actual drive at speed is the real word on
   whether the cab's residual flicker is gone
+* `0011-125355-render-thread-tick-pre-draw.patch` - godotengine/godot#125355: with the separate
+  render thread (`rendering/driver/threads/thread_model` Separate), `RenderingServerDefault::tick()`
+  and `pre_draw()` go through the render thread's command queue, as every other server call does,
+  instead of running on the main thread; single-threaded runs call them directly, as before. Both
+  advance physics interpolation, and `MeshStorage::update_interpolation_tick()` uploads a
+  MultiMesh's instance buffer (`RD::buffer_update()`). Without it an interpolated MultiMesh failed
+  the render thread's guard (`This function (buffer_update) can only be called from the render
+  thread`) and raced the render thread's reads: its instances scattered or vanished
+  (godotengine/godot#124798)
+* `0012-125471-worker-pump-thread-wait.patch` - godotengine/godot#125471: a `WorkerThreadPool`
+  thread running a pump task - the RenderingServer, with the separate render thread - takes no other
+  task while it waits and hands them on to the other threads (`_notify_threads()`), as it already did
+  for queued pump tasks. Without it the render thread, waiting, took a queued threaded resource load;
+  a `texture_set_path()` in it flushed the render command queue on that thread and drew a frame
+  inside the load, which waited on pipeline compiles that no worker was free to do - every thread
+  asleep, for good (3 of 8 launches of a scene of many threaded loads, in the pull request)
+* `0013-123391-rendering-device-shutdown-thread.patch` - godotengine/godot#123391: with the
+  separate render thread, the main `RenderingDevice` is handed back to the calling thread once the
+  render worker has stopped (`RenderingServerDefault::finish()`), before the display server deletes
+  it. Without it the device still held the worker's thread id, and quitting reported `This function
+  (finalize) can only be called from the render thread` and leaked two ObjectDB instances
+  (godotengine/godot#119000). The pull request has changes requested in its review (2026-12-10):
+  its diff may still change before it is merged
+* `0014-123946-wayland-exit-hang.patch` - godotengine/godot#123946: `WaylandThread::destroy()`
+  wakes the Wayland events thread through a pipe of its own, which the thread polls beside the
+  display's socket, instead of relying on a `wl_display_roundtrip()` alone. Without it the main
+  thread sometimes read the roundtrip's reply itself, the events thread went to sleep in a
+  `poll()` with no timeout and never saw that it was done, and the main thread waited for it in
+  `events_thread.wait_to_finish()` forever: the game hung on quit, after its extensions were
+  already unloaded (godotengine/godot#123059; 2026-12-10, a core of the hung game showed exactly
+  these two threads)
