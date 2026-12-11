@@ -53,10 +53,14 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      # the Linux files are built in ci/docker/linux-sdk, which brings its own scons
+      # the Linux files are built in ci/docker/linux-sdk, which brings its own scons. Godot 4.8
+      # compresses generated headers with zstd: Python 3.14's compression.zstd, or the zstandard
+      # module below it - injected into scons' own environment, which is the Python scons runs on
       - name: Install scons
         if: matrix.toolchain
-        run: pipx install scons
+        run: |
+          pipx install scons
+          pipx inject scons zstandard
 
       - name: Install MinGW
         if: matrix.toolchain == 'mingw'

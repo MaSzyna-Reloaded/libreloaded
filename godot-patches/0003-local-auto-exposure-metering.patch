@@ -1,5 +1,5 @@
 diff --git a/doc/classes/RenderingServer.xml b/doc/classes/RenderingServer.xml
-index 5f8cb39..6e727c5 100644
+index f373a64a..63c807b5 100644
 --- a/doc/classes/RenderingServer.xml
 +++ b/doc/classes/RenderingServer.xml
 @@ -63,6 +63,14 @@
@@ -18,7 +18,7 @@ index 5f8cb39..6e727c5 100644
  			<return type="void" />
  			<param index="0" name="camera_attributes" type="RID" />
 diff --git a/servers/rendering/renderer_rd/effects/luminance.cpp b/servers/rendering/renderer_rd/effects/luminance.cpp
-index 5c6b3e0..7e69cf5 100644
+index 5c6b3e0a..7e69cf51 100644
 --- a/servers/rendering/renderer_rd/effects/luminance.cpp
 +++ b/servers/rendering/renderer_rd/effects/luminance.cpp
 @@ -180,7 +180,7 @@ RID Luminance::get_current_luminance_buffer(Ref<RenderSceneBuffersRD> p_render_b
@@ -39,7 +39,7 @@ index 5c6b3e0..7e69cf5 100644
  		RD::ComputeListID compute_list = RD::get_singleton()->compute_list_begin();
  
 diff --git a/servers/rendering/renderer_rd/effects/luminance.h b/servers/rendering/renderer_rd/effects/luminance.h
-index bd932b0..f38b7c8 100644
+index bd932b0d..f38b7c8a 100644
 --- a/servers/rendering/renderer_rd/effects/luminance.h
 +++ b/servers/rendering/renderer_rd/effects/luminance.h
 @@ -54,7 +54,8 @@ private:
@@ -62,21 +62,21 @@ index bd932b0..f38b7c8 100644
  	Luminance(bool p_prefer_raster_effects);
  	~Luminance();
 diff --git a/servers/rendering/renderer_rd/renderer_scene_render_rd.cpp b/servers/rendering/renderer_rd/renderer_scene_render_rd.cpp
-index fb4d422..420b31e 100644
+index 38540f43..2f006299 100644
 --- a/servers/rendering/renderer_rd/renderer_scene_render_rd.cpp
 +++ b/servers/rendering/renderer_rd/renderer_scene_render_rd.cpp
 @@ -567,7 +567,8 @@ void RendererSceneRenderRD::_render_buffers_post_process_and_tonemap(const Rende
  		double step = RSG::camera_attributes->camera_attributes_get_auto_exposure_adjust_speed(p_render_data->camera_attributes) * time_step;
  		float auto_exposure_min_sensitivity = RSG::camera_attributes->camera_attributes_get_auto_exposure_min_sensitivity(p_render_data->camera_attributes);
  		float auto_exposure_max_sensitivity = RSG::camera_attributes->camera_attributes_get_auto_exposure_max_sensitivity(p_render_data->camera_attributes);
--		luminance->luminance_reduction(rb->get_internal_texture(), rb->get_internal_size(), luminance_buffers, auto_exposure_min_sensitivity, auto_exposure_max_sensitivity, step, set_immediate);
+-		luminance->luminance_reduction(rb->get_internal_texture(0), rb->get_internal_size(), luminance_buffers, auto_exposure_min_sensitivity, auto_exposure_max_sensitivity, step, set_immediate);
 +		float auto_exposure_low_percent = RSG::camera_attributes->camera_attributes_get_auto_exposure_low_percent(p_render_data->camera_attributes);
-+		luminance->luminance_reduction(rb->get_internal_texture(), rb->get_internal_size(), luminance_buffers, auto_exposure_min_sensitivity, auto_exposure_max_sensitivity, step, auto_exposure_low_percent, set_immediate);
++		luminance->luminance_reduction(rb->get_internal_texture(0), rb->get_internal_size(), luminance_buffers, auto_exposure_min_sensitivity, auto_exposure_max_sensitivity, step, auto_exposure_low_percent, set_immediate);
  
  		// Swap final reduce with prev luminance.
  
 diff --git a/servers/rendering/renderer_rd/shaders/effects/luminance_reduce.glsl b/servers/rendering/renderer_rd/shaders/effects/luminance_reduce.glsl
-index 7eb116a..3fde365 100644
+index 7eb116a3..3fde3659 100644
 --- a/servers/rendering/renderer_rd/shaders/effects/luminance_reduce.glsl
 +++ b/servers/rendering/renderer_rd/shaders/effects/luminance_reduce.glsl
 @@ -10,6 +10,17 @@
@@ -209,10 +209,10 @@ index 7eb116a..3fde365 100644
  	}
  #endif
 diff --git a/servers/rendering/rendering_server.cpp b/servers/rendering/rendering_server.cpp
-index d2b235f..dde6b3e 100644
+index 9883103d..95f16ca1 100644
 --- a/servers/rendering/rendering_server.cpp
 +++ b/servers/rendering/rendering_server.cpp
-@@ -3189,6 +3189,7 @@ void RenderingServer::_bind_methods() {
+@@ -3203,6 +3203,7 @@ void RenderingServer::_bind_methods() {
  	ClassDB::bind_method(D_METHOD("camera_attributes_set_dof_blur", "camera_attributes", "far_enable", "far_distance", "far_transition", "near_enable", "near_distance", "near_transition", "amount"), &RenderingServer::camera_attributes_set_dof_blur);
  	ClassDB::bind_method(D_METHOD("camera_attributes_set_exposure", "camera_attributes", "multiplier", "normalization"), &RenderingServer::camera_attributes_set_exposure);
  	ClassDB::bind_method(D_METHOD("camera_attributes_set_auto_exposure", "camera_attributes", "enable", "min_sensitivity", "max_sensitivity", "speed", "scale"), &RenderingServer::camera_attributes_set_auto_exposure);
@@ -221,10 +221,10 @@ index d2b235f..dde6b3e 100644
  	BIND_ENUM_CONSTANT(RSE::DOF_BOKEH_BOX);
  	BIND_ENUM_CONSTANT(RSE::DOF_BOKEH_HEXAGON);
 diff --git a/servers/rendering/rendering_server.h b/servers/rendering/rendering_server.h
-index 4a5f852..b35c56d 100644
+index d2491d2c..84afcbfb 100644
 --- a/servers/rendering/rendering_server.h
 +++ b/servers/rendering/rendering_server.h
-@@ -709,6 +709,7 @@ public:
+@@ -722,6 +722,7 @@ public:
  	virtual void camera_attributes_set_dof_blur(RID p_camera_attributes, bool p_far_enable, float p_far_distance, float p_far_transition, bool p_near_enable, float p_near_distance, float p_near_transition, float p_amount) = 0;
  	virtual void camera_attributes_set_exposure(RID p_camera_attributes, float p_multiplier, float p_exposure_normalization) = 0;
  	virtual void camera_attributes_set_auto_exposure(RID p_camera_attributes, bool p_enable, float p_min_sensitivity, float p_max_sensitivity, float p_speed, float p_scale) = 0;
@@ -233,10 +233,10 @@ index 4a5f852..b35c56d 100644
  	/* SCENARIO API */
  
 diff --git a/servers/rendering/rendering_server_default.h b/servers/rendering/rendering_server_default.h
-index 30d52d8..3cb2fa3 100644
+index 5f3e947b..5435cda5 100644
 --- a/servers/rendering/rendering_server_default.h
 +++ b/servers/rendering/rendering_server_default.h
-@@ -915,6 +915,7 @@ public:
+@@ -927,6 +927,7 @@ public:
  	FUNC8(camera_attributes_set_dof_blur, RID, bool, float, float, bool, float, float, float)
  	FUNC3(camera_attributes_set_exposure, RID, float, float)
  	FUNC6(camera_attributes_set_auto_exposure, RID, bool, float, float, float, float)
@@ -245,7 +245,7 @@ index 30d52d8..3cb2fa3 100644
  	/* SCENARIO API */
  
 diff --git a/servers/rendering/storage/camera_attributes_storage.cpp b/servers/rendering/storage/camera_attributes_storage.cpp
-index a8f0057..996814c 100644
+index a8f00572..996814c8 100644
 --- a/servers/rendering/storage/camera_attributes_storage.cpp
 +++ b/servers/rendering/storage/camera_attributes_storage.cpp
 @@ -183,6 +183,18 @@ float RendererCameraAttributes::camera_attributes_get_auto_exposure_scale(RID p_
@@ -268,7 +268,7 @@ index a8f0057..996814c 100644
  	CameraAttributes *cam_attributes = camera_attributes_owner.get_or_null(p_camera_attributes);
  	ERR_FAIL_NULL_V(cam_attributes, 0);
 diff --git a/servers/rendering/storage/camera_attributes_storage.h b/servers/rendering/storage/camera_attributes_storage.h
-index e8afd98..329dde2 100644
+index e8afd981..329dde28 100644
 --- a/servers/rendering/storage/camera_attributes_storage.h
 +++ b/servers/rendering/storage/camera_attributes_storage.h
 @@ -47,6 +47,7 @@ private:

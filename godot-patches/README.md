@@ -67,11 +67,9 @@ A fix of our own that is no pull request is named `<order>-local-<what it fixes>
   square - this is GPU time, not resolution: the sampled texel density, `shadow_texel_size` and
   the cascades' world-space footprint are unchanged, so it does not sharpen shadows at any
   distance, only the overdraw cost of casters that fall in the (already wasted) square but outside
-  the frustum's rectangle. Hand-adapted to 4.7.2: master already calls
-  `light_culler->prepare_directional_light_cascade()` from within the per-cascade loop, an API
-  4.7.2 does not have (only the per-light `prepare_directional_light()` at the top of the function,
-  kept as is) - both PRs' diffs carry that call, dropped here along with the `receiver_frustum_planes`
-  it alone fed
+  the frustum's rectangle. The pull request's own `gh pr diff`, unchanged: 4.8 has the per-cascade
+  `light_culler->prepare_directional_light_cascade()` it calls, which 4.7.2 lacked and the patch
+  had to drop there
 * `0008-local-directional-shadow-split-stability.patch` - on `0007-...`, for every split: drops
   its tighter draw rect (`USE_TIGHTER_DRAW_RECT`, `normalized_render_bounds` now always the full
   rect) and the far plane's snap to steps of `frustum_circumscribing_radius`
