@@ -113,6 +113,31 @@ static func register() -> void:
             TYPE_FLOAT, PROPERTY_HINT_RANGE, "0.0,1.0,0.001"
         )
     ReloadedProjectSetting.add(
+        SkyEnvironment.SHADOW_CABIN_OPACITY_SETTING, SkyEnvironment.SHADOW_OPACITY, TYPE_FLOAT,
+        PROPERTY_HINT_RANGE, "0.0,1.0,0.01"
+    )
+    ReloadedProjectSetting.add(
+        SkyEnvironment.SHADOW_CABIN_BLUR_SETTING, SkyEnvironment.SHADOW_CABIN_BLUR, TYPE_FLOAT,
+        PROPERTY_HINT_RANGE, "0.0,10.0,0.01,or_greater"
+    )
+    ReloadedProjectSetting.add(
+        SkyEnvironment.SHADOW_CABIN_BIAS_SETTING, SkyEnvironment.SHADOW_CABIN_BIAS, TYPE_FLOAT,
+        PROPERTY_HINT_RANGE, "0.0,10.0,0.001,or_greater"
+    )
+    ReloadedProjectSetting.add(
+        SkyEnvironment.SHADOW_CABIN_NORMAL_BIAS_SETTING, SkyEnvironment.SHADOW_CABIN_NORMAL_BIAS, TYPE_FLOAT,
+        PROPERTY_HINT_RANGE, "0.0,32.0,0.001,or_greater"
+    )
+    ReloadedProjectSetting.add(
+        SkyEnvironment.SHADOW_CABIN_MAX_DISTANCE_SETTING, SkyEnvironment.SHADOW_CABIN_MAX_DISTANCE, TYPE_FLOAT,
+        PROPERTY_HINT_RANGE, "0.0,10000.0,1.0,suffix:m"
+    )
+    for i: int in SkyEnvironment.SHADOW_CABIN_SPLIT_SETTINGS.size():
+        ReloadedProjectSetting.add(
+            SkyEnvironment.SHADOW_CABIN_SPLIT_SETTINGS[i], SkyEnvironment.SHADOW_CABIN_SPLITS[i],
+            TYPE_FLOAT, PROPERTY_HINT_RANGE, "0.0,1.0,0.001"
+        )
+    ReloadedProjectSetting.add(
         SkyEnvironment.VOLUMETRIC_FOG_ENERGY_SETTING, SkyEnvironment.VOLUMETRIC_FOG_ENERGY_DEFAULT, TYPE_FLOAT,
         PROPERTY_HINT_RANGE, "0.0,16.0,0.001,or_greater"
     )

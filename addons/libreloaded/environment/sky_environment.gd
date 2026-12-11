@@ -44,6 +44,18 @@ const SHADOW_SCENERY_SPLIT_SETTINGS: Array[StringName] = [
     &"reloaded/scenery/shadows/split_2",
     &"reloaded/scenery/shadows/split_3",
 ]
+## The sun's shadow while the camera is in a cab (PlayerCameraServer.CAMERA_MODE_CABIN): its reach,
+## splits, opacity, blur and biases; the rest stays the scenery's
+const SHADOW_CABIN_OPACITY_SETTING: StringName = &"reloaded/cabin/shadows/opacity"
+const SHADOW_CABIN_BLUR_SETTING: StringName = &"reloaded/cabin/shadows/blur"
+const SHADOW_CABIN_BIAS_SETTING: StringName = &"reloaded/cabin/shadows/bias"
+const SHADOW_CABIN_NORMAL_BIAS_SETTING: StringName = &"reloaded/cabin/shadows/normal_bias"
+const SHADOW_CABIN_MAX_DISTANCE_SETTING: StringName = &"reloaded/cabin/shadows/max_distance"
+const SHADOW_CABIN_SPLIT_SETTINGS: Array[StringName] = [
+    &"reloaded/cabin/shadows/split_1",
+    &"reloaded/cabin/shadows/split_2",
+    &"reloaded/cabin/shadows/split_3",
+]
 ## How sharp the sun's shadows are - the size of their texture (get_shadow_atlas_size())
 const SHADOW_TEXTURE_QUALITY_SETTING: StringName = &"reloaded/shadows/texture_quality"
 enum ShadowTextureQuality { LOW, MEDIUM, HIGH, MAXIMUM }
@@ -81,6 +93,16 @@ const SHADOW_SCENERY_BIAS: float = 0.5
 ## Godot's own DirectionalLight3D default. The lookup moves by normal_bias times the texel of a
 ## cascade - at 10 it moved 2.6 m in the last one and the shadow of a mast or a person was gone.
 const SHADOW_SCENERY_NORMAL_BIAS: float = 1.0
+## In a cab the first split covers the cab itself - 0.4 m, 5.3 m and 20 m of a 100 m reach
+const SHADOW_CABIN_SPLITS: Array[float] = [0.004, 0.053, 0.2]
+const SHADOW_CABIN_MAX_DISTANCE: float = 100.0
+## No blur: above 0 Godot softens the sun's shadow by its angular size, and a caster at the top of a
+## split's range spreads that over the whole map - the shadow goes pale. Without blur Godot takes no
+## depth bias either (it scales the bias by the blur), so the normal bias keeps the cab off its own
+## shadow
+const SHADOW_CABIN_BLUR: float = 0.0
+const SHADOW_CABIN_BIAS: float = 0.1
+const SHADOW_CABIN_NORMAL_BIAS: float = 5.0
 ## Shadow maps drawn with front faces culled (opengl33renderer.cpp:1758)
 const REVERSE_CULL_FACE_SETTING: StringName = &"reloaded/lights/reverse_cull_face"
 const REVERSE_CULL_FACE: bool = false
@@ -450,6 +472,7 @@ func _enter_tree() -> void:
     SimulationServer.simulation_unpaused.connect(unpause_weather)
     SimulationServer.time_of_day_changed.connect(_on_sun_moved)
     SimulationServer.date_changed.connect(_on_sun_moved)
+    PlayerCameraServer.camera_changed.connect(_on_camera_changed)
 
 
 func _exit_tree() -> void:
@@ -459,6 +482,7 @@ func _exit_tree() -> void:
     SimulationServer.simulation_unpaused.disconnect(unpause_weather)
     SimulationServer.time_of_day_changed.disconnect(_on_sun_moved)
     SimulationServer.date_changed.disconnect(_on_sun_moved)
+    PlayerCameraServer.camera_changed.disconnect(_on_camera_changed)
 
 
 func _process(delta: float) -> void:
@@ -499,7 +523,8 @@ func apply_configuration() -> void:
 @abstract func apply_visual_configuration() -> void
 
 
-## Applies the scenery/shadows settings to the backend's directional lights.
+## Applies the scenery/shadows settings to the backend's directional lights, the cabin/shadows ones
+## in a cab.
 @abstract func apply_light_configuration() -> void
 
 
@@ -653,7 +678,12 @@ func _on_project_settings_changed() -> void:
     _dirty_lights = true
 
 
-## A world light takes the scenery shadow settings
+## The sun's shadow takes the cab's settings in a cab and the scenery's elsewhere
+func _on_camera_changed() -> void:
+    _dirty_lights = true
+
+
+## A world light takes the scenery shadow settings, the cab's in a cab
 func _apply_sun_settings(world_light: DirectionalLight3D) -> void:
     RenderingServer.directional_shadow_atlas_set_size(
         get_shadow_atlas_size(), bool(ProjectSettings.get_setting(DIRECTIONAL_SHADOW_16_BITS_SETTING))
@@ -700,20 +730,27 @@ func set_shadow_cascade_anchor(world_light: DirectionalLight3D, origin: Vector3,
 
 
 func _apply_directional_light_settings(light: DirectionalLight3D) -> void:
+    var cabin: bool = PlayerCameraServer.camera_get_mode() == PlayerCameraServer.CAMERA_MODE_CABIN
+    var splits: Array[StringName] = SHADOW_CABIN_SPLIT_SETTINGS if cabin else SHADOW_SCENERY_SPLIT_SETTINGS
     light.shadow_reverse_cull_face = bool(ProjectSettings.get_setting(REVERSE_CULL_FACE_SETTING))
     light.shadow_enabled = bool(ProjectSettings.get_setting(SHADOW_SCENERY_ENABLED_SETTING))
-    light.shadow_opacity = float(ProjectSettings.get_setting(SHADOW_SCENERY_OPACITY_SETTING))
-    light.shadow_bias = float(ProjectSettings.get_setting(SHADOW_SCENERY_BIAS_SETTING))
-    light.shadow_blur = float(ProjectSettings.get_setting(SHADOW_SCENERY_BLUR_SETTING))
+    light.shadow_opacity = float(ProjectSettings.get_setting(
+        SHADOW_CABIN_OPACITY_SETTING if cabin else SHADOW_SCENERY_OPACITY_SETTING))
+    light.shadow_bias = float(ProjectSettings.get_setting(
+        SHADOW_CABIN_BIAS_SETTING if cabin else SHADOW_SCENERY_BIAS_SETTING))
+    light.shadow_blur = float(ProjectSettings.get_setting(
+        SHADOW_CABIN_BLUR_SETTING if cabin else SHADOW_SCENERY_BLUR_SETTING))
     # Normal bias pushes the shadow lookup along the surface normal by normal_bias texels of the
     # split - thinner casters than that lose their shadow, so it stays small outside.
-    light.shadow_normal_bias = float(ProjectSettings.get_setting(SHADOW_SCENERY_NORMAL_BIAS_SETTING))
+    light.shadow_normal_bias = float(ProjectSettings.get_setting(
+        SHADOW_CABIN_NORMAL_BIAS_SETTING if cabin else SHADOW_SCENERY_NORMAL_BIAS_SETTING))
     light.directional_shadow_mode = int(
         ProjectSettings.get_setting(SHADOW_SCENERY_MODE_SETTING)
     ) as DirectionalLight3D.ShadowMode
-    light.directional_shadow_max_distance = float(ProjectSettings.get_setting(SHADOW_SCENERY_MAX_DISTANCE_SETTING))
-    light.directional_shadow_split_1 = float(ProjectSettings.get_setting(SHADOW_SCENERY_SPLIT_SETTINGS[0]))
-    light.directional_shadow_split_2 = float(ProjectSettings.get_setting(SHADOW_SCENERY_SPLIT_SETTINGS[1]))
-    light.directional_shadow_split_3 = float(ProjectSettings.get_setting(SHADOW_SCENERY_SPLIT_SETTINGS[2]))
+    light.directional_shadow_max_distance = float(ProjectSettings.get_setting(
+        SHADOW_CABIN_MAX_DISTANCE_SETTING if cabin else SHADOW_SCENERY_MAX_DISTANCE_SETTING))
+    light.directional_shadow_split_1 = float(ProjectSettings.get_setting(splits[0]))
+    light.directional_shadow_split_2 = float(ProjectSettings.get_setting(splits[1]))
+    light.directional_shadow_split_3 = float(ProjectSettings.get_setting(splits[2]))
     light.directional_shadow_blend_splits = bool(ProjectSettings.get_setting(SHADOW_SCENERY_BLEND_SPLITS_SETTING))
     light.light_volumetric_fog_energy = float(ProjectSettings.get_setting(VOLUMETRIC_FOG_ENERGY_SETTING))
