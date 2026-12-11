@@ -187,3 +187,16 @@ A fix of our own that is no pull request is named `<order>-local-<what it fixes>
   device's `depthClamp` feature, which Godot enables where the device has it (every desktop
   Vulkan driver does). Built and run in the game: the fence's shadow on Wrzosy reaches the camera
   (2026-12-12)
+* `0014-local-runtime-texture-streaming.patch` - a new class, `RuntimeStreamedTexture2D`, in
+  4.8's `texture_streaming` module: a texture made at run time that `TextureStreaming` streams as it
+  streams an imported `StreamedTexture2D`, by the same per-material feedback, budget and
+  `max_ops_per_second`. Its creator calls `setup(width, height, format, mipmap_count, mip_loader)`
+  once; `mip_loader` takes a level and returns the mipmap chain from it down, and is called on the
+  streaming's I/O thread for every level the feedback asks for. A `first_image` the creator read
+  ahead - any level - is drawn first, so a creator that reads its files on a worker reads none on
+  the thread making the texture. Without it only a texture imported
+  with the streamed importer was streamed, and a texture read from a file outside the project at
+  run time - every texture of a game's own data loaded as an `ImageTexture` - stayed resident at
+  full size whatever the budget. Without streaming enabled, or with the Compatibility renderer,
+  the texture loads the best level allowed once. No file format is known to the class; a plain
+  Godot has no such class at all, and a caller checks `ClassDB.class_exists()` first
