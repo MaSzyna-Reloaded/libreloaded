@@ -145,3 +145,23 @@ A fix of our own that is no pull request is named `<order>-local-<what it fixes>
   backend that actually knows what a vehicle is decides what to send it and when. Not yet built and
   run (2026-11-27) - `sudo nixos-rebuild switch` and an actual drive at speed is the real word on
   whether the cab's residual flicker is gone
+* `0011-local-directional-shadow-penumbra.patch` - a directional light's soft shadow (a
+  `light_angular_distance` above 0 and a `shadow_blur` above 0) is as dark as the light's hard one
+  where it is in full shadow, and only that one shadow is drawn:
+  * its penumbra is as wide as the light's angular size spans over the distance between the
+    blocker and the receiver, times the blur (`sample_directional_soft_shadow()`): the search
+    radius it is scaled from spans the angle over the receiver's distance from the split's near
+    plane, so the penumbra is that radius times the blocker-to-receiver distance over the
+    receiver's own distance (`1.0 - pssm_coord.z` in the reversed depth). Godot divided by the
+    blocker's distance from the near plane instead, as a point light's PCSS does where the light
+    stands at the near plane: a caster near the top of a split's range - a mast, a catenary, a
+    roof - came out with a penumbra as wide as the whole split. Omni and spot lights keep Godot's
+    formula, right for a light that is a point
+  * with `directional_shadow_blend_splits` it blends into the next split over the last tenth of
+    its own only, as the hard shadow (the PCF path) does. Godot blended it over the whole split
+    (`smoothstep(0.0, split.x, depth)`), so halfway into a split half of the shadow was the next,
+    coarser split's: two shadows lay over each other, and where they did not meet each was half as
+    dark
+
+  Without it any blur above 0 left the sun's shadows pale and doubled while 0 kept them sharp and
+  dark (the scenery's and the cab's blur had to go to 0, 2026-12-11)
