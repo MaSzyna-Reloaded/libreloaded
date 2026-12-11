@@ -475,6 +475,8 @@ namespace godot {
             bool streaming_has_camera() const;
             /// The chunk the streaming camera is in (streaming_camera_chunk_changed)
             Vector2i streaming_get_camera_chunk() const;
+            /// The chunk a position stands in (the grid of streaming_get_chunk_size())
+            Vector2i streaming_get_chunk(const Vector3 &p_position) const;
             /// What the owners registered in the chunk (stream_register()'s rid), built or not
             TypedArray<RID> chunk_get_rids(const Vector2i &p_chunk) const;
             /// Pieces in range are still waiting to be built (streaming_builds_started/finished)
