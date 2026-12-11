@@ -422,6 +422,11 @@ func is_load_given_up() -> bool:
     return _load_given_up
 
 
+## Whether a load is under way (load(), until load_ended)
+func is_loading() -> bool:
+    return _loading
+
+
 ## The files of the game's data its last load could not find, by what their absence does: none
 ## while nothing is loaded. A provider's node answers it from what its readers gave up on; the
 ## game tells the player (#14)
