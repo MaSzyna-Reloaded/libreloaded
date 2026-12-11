@@ -172,8 +172,8 @@ A fix of our own that is no pull request is named `<order>-local-<what it fixes>
   straight into a buffer of 8 x 3 floats, 96 bytes, which a double precision build's `Vector3`s
   overran by as much again every frame of the mode - the heap broken under whatever touched it
   next: `double free or corruption` in a dictionary handed to a script, a segfault in the road
-  vehicles' step, `corrupted double-linked list` (MaSzyna-Reloaded/libreloaded#154). Not yet built
-  and run (2026-12-11)
+  vehicles' step, `corrupted double-linked list` (MaSzyna-Reloaded/libreloaded#154). Built and run
+  in the game with the atlas drawn (2026-12-11)
 * `0013-local-directional-shadow-depth-clamp.patch` - a directional light's shadow pass (the one
   that pancakes) is drawn with the rasterizer's depth clamp (`enable_depth_clamp`, a `depth_clamp`
   bit of the Forward+ pipeline key, precompiled for the 16 and 32 bit shadow formats) instead of
@@ -187,4 +187,5 @@ A fix of our own that is no pull request is named `<order>-local-<what it fixes>
   the ones in front of the near plane end on it. Omni and spot lights and the camera's depth
   prepass keep clipping at the near plane; the mobile renderer and GLES3 are untouched. Needs the
   device's `depthClamp` feature, which Godot enables where the device has it (every desktop
-  Vulkan driver does). Not yet built and run (2026-12-12)
+  Vulkan driver does). Built and run in the game: the fence's shadow on Wrzosy reaches the camera
+  (2026-12-12)
