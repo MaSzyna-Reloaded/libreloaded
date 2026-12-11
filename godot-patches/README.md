@@ -174,3 +174,17 @@ A fix of our own that is no pull request is named `<order>-local-<what it fixes>
   next: `double free or corruption` in a dictionary handed to a script, a segfault in the road
   vehicles' step, `corrupted double-linked list` (MaSzyna-Reloaded/libreloaded#154). Not yet built
   and run (2026-12-11)
+* `0013-local-directional-shadow-depth-clamp.patch` - a directional light's shadow pass (the one
+  that pancakes) is drawn with the rasterizer's depth clamp (`enable_depth_clamp`, a `depth_clamp`
+  bit of the Forward+ pipeline key, precompiled for the 16 and 32 bit shadow formats) instead of
+  the vertex shader moving every vertex in front of the light's near plane onto it. Godot's
+  per-vertex clamp moved one end of a long triangle and not the rest, so the depth interpolated
+  across it came out metres too far from the light: a scenery triangle hundreds of metres long - a
+  fence along the track - running towards the sun crossed the first split's near plane (2 x the
+  split's radius + the pancake size above it, some 40 m) and sank under the ground it should
+  shade, which stayed lit in front of the camera while the next split, its near plane hundreds of
+  metres up, drew the shadow. Clamped per fragment, every fragment keeps its own depth and only
+  the ones in front of the near plane end on it. Omni and spot lights and the camera's depth
+  prepass keep clipping at the near plane; the mobile renderer and GLES3 are untouched. Needs the
+  device's `depthClamp` feature, which Godot enables where the device has it (every desktop
+  Vulkan driver does). Not yet built and run (2026-12-12)
