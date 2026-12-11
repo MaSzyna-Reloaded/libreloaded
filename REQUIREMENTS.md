@@ -17,7 +17,7 @@ Docker); `make linux-sdk-image-push` publishes a changed Dockerfile's image.
 
 ## Engine
 
-Godot 4.7.2, double precision (`godot-double`): libreloaded's `GODOT_VERSION` with the fixes in
+Godot 4.8, double precision (`godot-double`): libreloaded's `GODOT_VERSION` with the fixes in
 `godot-patches/`, built once by libreloaded's CI and published as its release
 `godot-<build>-double` (editor and export templates), which the other repositories fetch
 (`ci/fetch-godot.sh`). Single precision builds -

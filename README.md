@@ -24,7 +24,7 @@ library. A game is built from the core and the plugins it needs. An example of a
 
 ## Requirements
 
-- Godot 4.7, **double precision**. The binary is expected as `godot-double`; set `GODOT=<binary>`
+- Godot 4.8, **double precision**. The binary is expected as `godot-double`; set `GODOT=<binary>`
   to use another name. A single precision Godot cannot load the library.
 - CMake 3.30 or newer, Python 3 and a C++17 compiler.
 
