@@ -1,0 +1,386 @@
+diff --git a/doc/classes/RuntimeStreamedTexture2D.xml b/doc/classes/RuntimeStreamedTexture2D.xml
+new file mode 100644
+index 00000000..d3c310e2
+--- /dev/null
++++ b/doc/classes/RuntimeStreamedTexture2D.xml
+@@ -0,0 +1,33 @@
++<?xml version="1.0" encoding="UTF-8" ?>
++<class name="RuntimeStreamedTexture2D" inherits="Texture2D" api_type="core" experimental="" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../class.xsd">
++	<brief_description>
++		A texture made at run time whose mipmap levels are streamed like a [StreamedTexture2D]'s.
++	</brief_description>
++	<description>
++		A texture whose data does not come from an imported file: its creator gives it the full size, the format and the number of mipmap levels, and a [Callable] that returns the mipmap chain from a given level down. With texture streaming enabled ([member ProjectSettings.rendering/textures/streaming/enabled]), [TextureStreaming] decides which level is resident from how the texture is drawn, within the memory budget, and calls the loader for it on its own I/O thread - the loader has to be safe to call from there. Without streaming, or with the Compatibility renderer, the texture loads the best level allowed once.
++	</description>
++	<tutorials>
++	</tutorials>
++	<methods>
++		<method name="setup">
++			<return type="int" enum="Error" />
++			<param index="0" name="width" type="int" />
++			<param index="1" name="height" type="int" />
++			<param index="2" name="format" type="int" enum="Image.Format" />
++			<param index="3" name="mipmap_count" type="int" />
++			<param index="4" name="mip_loader" type="Callable" />
++			<param index="5" name="first_image" type="Image" default="null" />
++			<description>
++				Sets the texture up once: [param width] and [param height] are the size of its level 0, [param mipmap_count] the levels it has, and [param mip_loader] a [Callable] taking a level ([int]) and returning an [Image] of [param format] holding that level and every smaller one. The texture is drawn with [param first_image] at first - any level of it with its smaller ones, read ahead by the creator wherever it reads files; without it - or when it is a worse level than allowed while nothing streams the texture - the first level is loaded at once through [param mip_loader] on the calling thread.
++			</description>
++		</method>
++	</methods>
++	<members>
++		<member name="max_lod_override" type="int" setter="set_max_lod_override" getter="get_max_lod_override" default="0">
++			Overrides the worst mipmap level this texture may drop to. [code]0[/code] uses [member ProjectSettings.rendering/textures/streaming/max_lod]; [code]1[/code] to [code]14[/code] are the levels [code]0[/code] to [code]13[/code].
++		</member>
++		<member name="min_lod_override" type="int" setter="set_min_lod_override" getter="get_min_lod_override" default="0">
++			Overrides the best mipmap level this texture may load. [code]0[/code] uses [member ProjectSettings.rendering/textures/streaming/min_lod]; [code]1[/code] to [code]14[/code] are the levels [code]0[/code] to [code]13[/code].
++		</member>
++	</members>
++</class>
+diff --git a/modules/texture_streaming/register_types.cpp b/modules/texture_streaming/register_types.cpp
+index bfc1de60..e0b7dd2d 100644
+--- a/modules/texture_streaming/register_types.cpp
++++ b/modules/texture_streaming/register_types.cpp
+@@ -30,6 +30,7 @@
+ 
+ #include "register_types.h"
+ 
++#include "runtime_streamed_texture_2d.h"
+ #include "texture_streaming.h"
+ 
+ #include "core/config/engine.h"
+@@ -46,6 +47,7 @@ void initialize_texture_streaming_module(ModuleInitializationLevel p_level) {
+ 
+ 	if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {
+ 		GDREGISTER_CLASS(TextureStreaming);
++		GDREGISTER_CLASS(RuntimeStreamedTexture2D);
+ 
+ 		_texture_streaming_server = memnew(TextureStreaming);
+ 		Engine::get_singleton()->add_singleton(Engine::Singleton("TextureStreaming", TextureStreaming::get_singleton()));
+diff --git a/modules/texture_streaming/runtime_streamed_texture_2d.cpp b/modules/texture_streaming/runtime_streamed_texture_2d.cpp
+new file mode 100644
+index 00000000..0cfb6d05
+--- /dev/null
++++ b/modules/texture_streaming/runtime_streamed_texture_2d.cpp
+@@ -0,0 +1,230 @@
++/**************************************************************************/
++/*  runtime_streamed_texture_2d.cpp                                       */
++/**************************************************************************/
++/*                         This file is part of:                          */
++/*                             GODOT ENGINE                               */
++/*                        https://godotengine.org                         */
++/**************************************************************************/
++/* Copyright (c) 2014-present Godot Engine contributors (see AUTHORS.md). */
++/* Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.                  */
++/*                                                                        */
++/* Permission is hereby granted, free of charge, to any person obtaining  */
++/* a copy of this software and associated documentation files (the        */
++/* "Software"), to deal in the Software without restriction, including    */
++/* without limitation the rights to use, copy, modify, merge, publish,    */
++/* distribute, sublicense, and/or sell copies of the Software, and to     */
++/* permit persons to whom the Software is furnished to do so, subject to  */
++/* the following conditions:                                              */
++/*                                                                        */
++/* The above copyright notice and this permission notice shall be         */
++/* included in all copies or substantial portions of the Software.        */
++/*                                                                        */
++/* THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,        */
++/* EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF     */
++/* MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. */
++/* IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY   */
++/* CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,   */
++/* TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE      */
++/* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
++/**************************************************************************/
++
++#include "runtime_streamed_texture_2d.h"
++
++#include "texture_streaming.h"
++
++#include "core/config/project_settings.h"
++#include "core/io/image.h"
++#include "core/object/callable_mp.h"
++#include "core/object/class_db.h"
++#include "core/os/os.h"
++#include "servers/rendering/rendering_server.h"
++
++Ref<Image> RuntimeStreamedTexture2D::_load_mips(int p_mip) const {
++	Ref<Image> image = mip_loader.call(p_mip);
++	ERR_FAIL_COND_V_MSG(image.is_null() || image->is_empty(), Ref<Image>(), vformat("The mipmap loader returned no image for level %d.", p_mip));
++	ERR_FAIL_COND_V_MSG(image->get_format() != format, Ref<Image>(), vformat("The mipmap loader returned an image of another format for level %d.", p_mip));
++	return image;
++}
++
++// Called by TextureStreaming on its I/O thread with the level it wants resident.
++void RuntimeStreamedTexture2D::_texture_reload(uint8_t p_mip_level) {
++	ERR_FAIL_COND(texture.is_null());
++
++	const uint8_t new_mip = uint8_t(MIN(int(p_mip_level), mipmap_count - 1));
++	if (new_mip == current_mip.load()) {
++		return;
++	}
++
++	Ref<Image> image = _load_mips(new_mip);
++	ERR_FAIL_COND(image.is_null());
++	current_mip.store(new_mip);
++
++	RID new_texture = RS::get_singleton()->texture_2d_create(image);
++	ERR_FAIL_COND(new_texture.is_null());
++	RS::get_singleton()->texture_replace_compatible(texture, new_texture);
++	// The replacement drops the state: attached again, as StreamedTexture2D does.
++	RS::get_singleton()->texture_2d_attach_streaming_state(texture, streaming_state);
++}
++
++Error RuntimeStreamedTexture2D::setup(int p_width, int p_height, Image::Format p_format, int p_mipmap_count, const Callable &p_mip_loader, const Ref<Image> &p_first_image) {
++	ERR_FAIL_COND_V(p_width <= 0 || p_height <= 0, ERR_INVALID_PARAMETER);
++	ERR_FAIL_COND_V(p_mipmap_count <= 0, ERR_INVALID_PARAMETER);
++	ERR_FAIL_COND_V(!p_mip_loader.is_valid(), ERR_INVALID_PARAMETER);
++	ERR_FAIL_COND_V_MSG(streaming_state.is_valid(), ERR_ALREADY_IN_USE, "The texture is already set up.");
++
++	w = p_width;
++	h = p_height;
++	format = p_format;
++	mipmap_count = p_mipmap_count;
++	mip_loader = p_mip_loader;
++
++	int first_mip = 0;
++	Ref<Image> image = p_first_image;
++	if (image.is_valid()) {
++		// A level the creator read ahead: which one, by its size.
++		ERR_FAIL_COND_V(image->is_empty() || image->get_format() != format, ERR_INVALID_DATA);
++		while (first_mip < mipmap_count - 1 && (MAX(w >> first_mip, 1) > image->get_width() || MAX(h >> first_mip, 1) > image->get_height())) {
++			first_mip++;
++		}
++		ERR_FAIL_COND_V_MSG(MAX(w >> first_mip, 1) != image->get_width() || MAX(h >> first_mip, 1) != image->get_height(), ERR_INVALID_DATA, "The first image is no level of the texture.");
++		// Nothing would raise it without streaming: the best level allowed instead.
++		const int best_mip = CLAMP(min_lod_override > 0 ? min_lod_override - 1 : 0, 0, mipmap_count - 1);
++		if (!use_streaming && first_mip > best_mip) {
++			first_mip = best_mip;
++			image = _load_mips(first_mip);
++			ERR_FAIL_COND_V(image.is_null(), ERR_INVALID_DATA);
++		}
++	} else {
++		// The worst level the settings allow while streamed, as an imported StreamedTexture2D
++		// starts; the best allowed otherwise.
++		first_mip = min_lod_override > 0 ? min_lod_override - 1 : 0;
++		if (use_streaming) {
++			const int min_lod = min_lod_override > 0 ? min_lod_override - 1 : int(GLOBAL_GET("rendering/textures/streaming/min_lod"));
++			const int max_lod = max_lod_override > 0 ? max_lod_override - 1 : int(GLOBAL_GET("rendering/textures/streaming/max_lod"));
++			first_mip = MAX(min_lod, max_lod);
++		}
++		first_mip = CLAMP(first_mip, 0, mipmap_count - 1);
++		image = _load_mips(first_mip);
++		ERR_FAIL_COND_V(image.is_null(), ERR_INVALID_DATA);
++	}
++	alpha = image->detect_alpha() != Image::ALPHA_NONE;
++	current_mip.store(uint8_t(first_mip));
++
++	RID new_texture = RS::get_singleton()->texture_2d_create(image);
++	ERR_FAIL_COND_V(new_texture.is_null(), ERR_CANT_CREATE);
++	if (texture.is_valid()) {
++		RS::get_singleton()->texture_replace(texture, new_texture);
++	} else {
++		texture = new_texture;
++	}
++
++	if (use_streaming) {
++		streaming_state = TextureStreaming::get_singleton()->texture_configure_streaming(texture, format, w, h,
++				min_lod_override, max_lod_override, callable_mp(this, &RuntimeStreamedTexture2D::_texture_reload));
++	}
++
++	emit_changed();
++	return OK;
++}
++
++void RuntimeStreamedTexture2D::set_min_lod_override(int p_min_lod) {
++	min_lod_override = p_min_lod;
++	if (streaming_state.is_valid()) {
++		TextureStreaming::get_singleton()->texture_update(streaming_state, w, h, min_lod_override, max_lod_override);
++	}
++}
++
++int RuntimeStreamedTexture2D::get_min_lod_override() const {
++	return min_lod_override;
++}
++
++void RuntimeStreamedTexture2D::set_max_lod_override(int p_max_lod) {
++	max_lod_override = p_max_lod;
++	if (streaming_state.is_valid()) {
++		TextureStreaming::get_singleton()->texture_update(streaming_state, w, h, min_lod_override, max_lod_override);
++	}
++}
++
++int RuntimeStreamedTexture2D::get_max_lod_override() const {
++	return max_lod_override;
++}
++
++Image::Format RuntimeStreamedTexture2D::get_format() const {
++	return format;
++}
++
++int RuntimeStreamedTexture2D::get_width() const {
++	return w;
++}
++
++int RuntimeStreamedTexture2D::get_height() const {
++	return h;
++}
++
++RID RuntimeStreamedTexture2D::get_rid() const {
++	if (!texture.is_valid()) {
++		texture = RS::get_singleton()->texture_2d_placeholder_create();
++	}
++	return texture;
++}
++
++bool RuntimeStreamedTexture2D::has_alpha() const {
++	return alpha;
++}
++
++// The full chain, from the loader: the texture resident may be any level of it.
++Ref<Image> RuntimeStreamedTexture2D::get_image() const {
++	if (!mip_loader.is_valid()) {
++		return Ref<Image>();
++	}
++	return _load_mips(0);
++}
++
++void RuntimeStreamedTexture2D::draw(RID p_canvas_item, const Point2 &p_pos, const Color &p_modulate, bool p_transpose) const {
++	if ((w | h) == 0) {
++		return;
++	}
++	RS::get_singleton()->canvas_item_add_texture_rect(p_canvas_item, Rect2(p_pos, Size2(w, h)), get_rid(), false, p_modulate, p_transpose);
++}
++
++void RuntimeStreamedTexture2D::draw_rect(RID p_canvas_item, const Rect2 &p_rect, bool p_tile, const Color &p_modulate, bool p_transpose) const {
++	if ((w | h) == 0) {
++		return;
++	}
++	RS::get_singleton()->canvas_item_add_texture_rect(p_canvas_item, p_rect, get_rid(), p_tile, p_modulate, p_transpose);
++}
++
++void RuntimeStreamedTexture2D::draw_rect_region(RID p_canvas_item, const Rect2 &p_rect, const Rect2 &p_src_rect, const Color &p_modulate, bool p_transpose, bool p_clip_uv) const {
++	if ((w | h) == 0) {
++		return;
++	}
++	RS::get_singleton()->canvas_item_add_texture_rect_region(p_canvas_item, p_rect, get_rid(), p_src_rect, p_modulate, p_transpose, p_clip_uv);
++}
++
++void RuntimeStreamedTexture2D::_bind_methods() {
++	ClassDB::bind_method(D_METHOD("setup", "width", "height", "format", "mipmap_count", "mip_loader", "first_image"), &RuntimeStreamedTexture2D::setup, DEFVAL(Ref<Image>()));
++
++	ClassDB::bind_method(D_METHOD("set_min_lod_override", "min_lod"), &RuntimeStreamedTexture2D::set_min_lod_override);
++	ClassDB::bind_method(D_METHOD("get_min_lod_override"), &RuntimeStreamedTexture2D::get_min_lod_override);
++	ADD_PROPERTY(PropertyInfo(Variant::INT, "min_lod_override", PROPERTY_HINT_ENUM, "Setting Default,0,1,2,3,4,5,6,7,8,9,10,11,12,13"), "set_min_lod_override", "get_min_lod_override");
++
++	ClassDB::bind_method(D_METHOD("set_max_lod_override", "max_lod"), &RuntimeStreamedTexture2D::set_max_lod_override);
++	ClassDB::bind_method(D_METHOD("get_max_lod_override"), &RuntimeStreamedTexture2D::get_max_lod_override);
++	ADD_PROPERTY(PropertyInfo(Variant::INT, "max_lod_override", PROPERTY_HINT_ENUM, "Setting Default,0,1,2,3,4,5,6,7,8,9,10,11,12,13"), "set_max_lod_override", "get_max_lod_override");
++}
++
++RuntimeStreamedTexture2D::RuntimeStreamedTexture2D() {
++	use_streaming = bool(GLOBAL_GET("rendering/textures/streaming/enabled")) && OS::get_singleton()->get_current_rendering_method() != "gl_compatibility";
++}
++
++RuntimeStreamedTexture2D::~RuntimeStreamedTexture2D() {
++	if (streaming_state.is_valid()) {
++		// Waits for the I/O thread's reloads of this texture to drain before it goes.
++		TextureStreaming::get_singleton()->texture_remove(streaming_state);
++		streaming_state = RID();
++	}
++	if (texture.is_valid()) {
++		ERR_FAIL_NULL(RenderingServer::get_singleton());
++		RS::get_singleton()->free_rid(texture);
++	}
++}
+diff --git a/modules/texture_streaming/runtime_streamed_texture_2d.h b/modules/texture_streaming/runtime_streamed_texture_2d.h
+new file mode 100644
+index 00000000..cf7e27be
+--- /dev/null
++++ b/modules/texture_streaming/runtime_streamed_texture_2d.h
+@@ -0,0 +1,85 @@
++/**************************************************************************/
++/*  runtime_streamed_texture_2d.h                                         */
++/**************************************************************************/
++/*                         This file is part of:                          */
++/*                             GODOT ENGINE                               */
++/*                        https://godotengine.org                         */
++/**************************************************************************/
++/* Copyright (c) 2014-present Godot Engine contributors (see AUTHORS.md). */
++/* Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.                  */
++/*                                                                        */
++/* Permission is hereby granted, free of charge, to any person obtaining  */
++/* a copy of this software and associated documentation files (the        */
++/* "Software"), to deal in the Software without restriction, including    */
++/* without limitation the rights to use, copy, modify, merge, publish,    */
++/* distribute, sublicense, and/or sell copies of the Software, and to     */
++/* permit persons to whom the Software is furnished to do so, subject to  */
++/* the following conditions:                                              */
++/*                                                                        */
++/* The above copyright notice and this permission notice shall be         */
++/* included in all copies or substantial portions of the Software.        */
++/*                                                                        */
++/* THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,        */
++/* EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF     */
++/* MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. */
++/* IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY   */
++/* CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,   */
++/* TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE      */
++/* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
++/**************************************************************************/
++
++#pragma once
++
++#include "core/variant/callable.h"
++#include "scene/resources/texture.h"
++
++#include <atomic>
++
++// A texture made at run time whose mipmaps are streamed by TextureStreaming, as an imported
++// StreamedTexture2D's are: its creator hands it the full size and a Callable that returns the
++// mipmap chain from a given level down, and TextureStreaming calls it on its I/O thread.
++class RuntimeStreamedTexture2D : public Texture2D {
++	GDCLASS(RuntimeStreamedTexture2D, Texture2D);
++
++	Callable mip_loader;
++	mutable RID texture;
++	RID streaming_state;
++	Image::Format format = Image::FORMAT_L8;
++	int w = 0;
++	int h = 0;
++	int mipmap_count = 0;
++	bool alpha = false;
++	bool use_streaming = false;
++	int min_lod_override = 0;
++	int max_lod_override = 0;
++	std::atomic<uint8_t> current_mip = 0;
++
++	Ref<Image> _load_mips(int p_mip) const;
++	void _texture_reload(uint8_t p_mip_level);
++
++protected:
++	static void _bind_methods();
++
++public:
++	Error setup(int p_width, int p_height, Image::Format p_format, int p_mipmap_count, const Callable &p_mip_loader, const Ref<Image> &p_first_image = Ref<Image>());
++
++	void set_min_lod_override(int p_min_lod);
++	int get_min_lod_override() const;
++
++	void set_max_lod_override(int p_max_lod);
++	int get_max_lod_override() const;
++
++	virtual Image::Format get_format() const override;
++	virtual int get_width() const override;
++	virtual int get_height() const override;
++	virtual RID get_rid() const override;
++	virtual bool has_alpha() const override;
++	virtual Ref<Image> get_image() const override;
++
++	virtual void draw(RID p_canvas_item, const Point2 &p_pos, const Color &p_modulate = Color(1, 1, 1), bool p_transpose = false) const override;
++	virtual void draw_rect(RID p_canvas_item, const Rect2 &p_rect, bool p_tile = false, const Color &p_modulate = Color(1, 1, 1), bool p_transpose = false) const override;
++	virtual void draw_rect_region(RID p_canvas_item, const Rect2 &p_rect, const Rect2 &p_src_rect, const Color &p_modulate = Color(1, 1, 1), bool p_transpose = false, bool p_clip_uv = true) const override;
++
++	RuntimeStreamedTexture2D();
++	~RuntimeStreamedTexture2D();
++};
