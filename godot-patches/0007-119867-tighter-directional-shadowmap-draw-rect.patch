@@ -1,8 +1,8 @@
 diff --git a/drivers/gles3/rasterizer_scene_gles3.cpp b/drivers/gles3/rasterizer_scene_gles3.cpp
-index bf41012..3146ce2 100644
+index e07dae83b7b8..9f43876574af 100644
 --- a/drivers/gles3/rasterizer_scene_gles3.cpp
 +++ b/drivers/gles3/rasterizer_scene_gles3.cpp
-@@ -2246,7 +2246,6 @@ void RasterizerSceneGLES3::_render_shadow_pass(RID p_light, RID p_shadow_atlas,
+@@ -2253,7 +2253,6 @@ void RasterizerSceneGLES3::_render_shadow_pass(RID p_light, RID p_shadow_atlas,
  		Rect2 atlas_rect_norm = atlas_rect;
  		atlas_rect_norm.position /= directional_shadow_size;
  		atlas_rect_norm.size /= directional_shadow_size;
@@ -10,7 +10,7 @@ index bf41012..3146ce2 100644
  
  		zfar = RSG::light_storage->light_get_param(base, RSE::LIGHT_PARAM_RANGE);
  		shadow_fb = light_storage->direction_shadow_get_fb();
-@@ -2255,6 +2254,24 @@ void RasterizerSceneGLES3::_render_shadow_pass(RID p_light, RID p_shadow_atlas,
+@@ -2262,6 +2261,24 @@ void RasterizerSceneGLES3::_render_shadow_pass(RID p_light, RID p_shadow_atlas,
  		float bias_scale = light_storage->light_instance_get_shadow_bias_scale(p_light, p_pass);
  		shadow_bias = light_storage->light_get_param(base, RSE::LIGHT_PARAM_SHADOW_BIAS) / 100.0 * bias_scale;
  
@@ -36,7 +36,7 @@ index bf41012..3146ce2 100644
  		// Set from shadow atlas.
  
 diff --git a/drivers/gles3/storage/light_storage.cpp b/drivers/gles3/storage/light_storage.cpp
-index 94c31ae..a976de3 100644
+index 94c31aec6aa1..a976de3eedaa 100644
 --- a/drivers/gles3/storage/light_storage.cpp
 +++ b/drivers/gles3/storage/light_storage.cpp
 @@ -475,7 +475,7 @@ void LightStorage::light_instance_set_aabb(RID p_light_instance, const AABB &p_a
@@ -57,7 +57,7 @@ index 94c31ae..a976de3 100644
  
  void LightStorage::light_instance_mark_visible(RID p_light_instance) {
 diff --git a/drivers/gles3/storage/light_storage.h b/drivers/gles3/storage/light_storage.h
-index 10d31a7..0ba5327 100644
+index 10d31a788c65..0ba53275e601 100644
 --- a/drivers/gles3/storage/light_storage.h
 +++ b/drivers/gles3/storage/light_storage.h
 @@ -85,6 +85,7 @@ struct LightInstance {
@@ -68,7 +68,7 @@ index 10d31a7..0ba5327 100644
  		Vector2 uv_scale;
  	};
  
-@@ -453,7 +454,7 @@ public:
+@@ -453,7 +454,7 @@ class LightStorage : public RendererLightStorage {
  
  	virtual void light_instance_set_transform(RID p_light_instance, const Transform3D &p_transform) override;
  	virtual void light_instance_set_aabb(RID p_light_instance, const AABB &p_aabb) override;
@@ -77,7 +77,7 @@ index 10d31a7..0ba5327 100644
  	virtual void light_instance_mark_visible(RID p_light_instance) override;
  
  	virtual bool light_instance_is_shadow_visible_at_position(RID p_light_instance, const Vector3 &p_position) const override {
-@@ -587,6 +588,11 @@ public:
+@@ -587,6 +588,11 @@ class LightStorage : public RendererLightStorage {
  		return li->shadow_transform[p_index].atlas_rect;
  	}
  
@@ -90,10 +90,10 @@ index 10d31a7..0ba5327 100644
  		LightInstance *li = light_instance_owner.get_or_null(p_light_instance);
  		return li->shadow_transform[p_index].split;
 diff --git a/servers/rendering/dummy/storage/light_storage.h b/servers/rendering/dummy/storage/light_storage.h
-index 1f72281..143a964 100644
+index 1f722816c7b2..143a964d7ce0 100644
 --- a/servers/rendering/dummy/storage/light_storage.h
 +++ b/servers/rendering/dummy/storage/light_storage.h
-@@ -122,7 +122,7 @@ public:
+@@ -122,7 +122,7 @@ class LightStorage : public RendererLightStorage {
  	void light_instance_free(RID p_light) override {}
  	void light_instance_set_transform(RID p_light_instance, const Transform3D &p_transform) override {}
  	void light_instance_set_aabb(RID p_light_instance, const AABB &p_aabb) override {}
@@ -103,10 +103,10 @@ index 1f72281..143a964 100644
  	virtual bool light_instance_is_shadow_visible_at_position(RID p_light_instance, const Vector3 &p_position) const override { return false; }
  
 diff --git a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
-index 370d3b6..1359ab1 100644
+index 36671e57a8cd..23317ec84975 100644
 --- a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
 +++ b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
-@@ -2669,7 +2669,6 @@ void RenderForwardClustered::_render_shadow_pass(RID p_light, RID p_shadow_atlas
+@@ -2671,7 +2671,6 @@ void RenderForwardClustered::_render_shadow_pass(RID p_light, RID p_shadow_atlas
  		Rect2 atlas_rect_norm = atlas_rect;
  		atlas_rect_norm.position /= directional_shadow_size;
  		atlas_rect_norm.size /= directional_shadow_size;
@@ -114,7 +114,7 @@ index 370d3b6..1359ab1 100644
  
  		zfar = RSG::light_storage->light_get_param(base, RSE::LIGHT_PARAM_RANGE);
  
-@@ -2677,6 +2676,24 @@ void RenderForwardClustered::_render_shadow_pass(RID p_light, RID p_shadow_atlas
+@@ -2679,6 +2678,24 @@ void RenderForwardClustered::_render_shadow_pass(RID p_light, RID p_shadow_atlas
  		render_texture = RID();
  		flip_y = true;
  
@@ -140,10 +140,10 @@ index 370d3b6..1359ab1 100644
  		//set from shadow atlas
  
 diff --git a/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp b/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp
-index b30e19c..4c84cbc 100644
+index 732ec9bb5564..1314f11c215c 100644
 --- a/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp
 +++ b/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp
-@@ -920,14 +920,6 @@ void RenderForwardMobile::_render_scene(RenderDataRD *p_render_data, const Color
+@@ -925,14 +925,6 @@ void RenderForwardMobile::_render_scene(RenderDataRD *p_render_data, const Color
  		light_storage->update_reflection_probe_buffer(p_render_data, *p_render_data->reflection_probes, p_render_data->scene_data->cam_transform.affine_inverse(), p_render_data->environment);
  	}
  
@@ -158,7 +158,7 @@ index b30e19c..4c84cbc 100644
  	// Lightmaps need to be set up before _fill_render_list as it depends on them.
  	_setup_lightmaps(p_render_data, *p_render_data->lightmaps, p_render_data->scene_data->cam_transform);
  
-@@ -1155,6 +1147,15 @@ void RenderForwardMobile::_render_scene(RenderDataRD *p_render_data, const Color
+@@ -1160,6 +1152,15 @@ void RenderForwardMobile::_render_scene(RenderDataRD *p_render_data, const Color
  
  	_pre_opaque_render(p_render_data);
  
@@ -174,7 +174,7 @@ index b30e19c..4c84cbc 100644
  	SceneShaderForwardMobile::ShaderSpecialization base_specialization = scene_shader.default_specialization;
  
  	{
-@@ -1464,7 +1465,6 @@ void RenderForwardMobile::_render_shadow_pass(RID p_light, RID p_shadow_atlas, i
+@@ -1469,7 +1470,6 @@ void RenderForwardMobile::_render_shadow_pass(RID p_light, RID p_shadow_atlas, i
  		Rect2 atlas_rect_norm = atlas_rect;
  		atlas_rect_norm.position /= directional_shadow_size;
  		atlas_rect_norm.size /= directional_shadow_size;
@@ -182,7 +182,7 @@ index b30e19c..4c84cbc 100644
  
  		zfar = RSG::light_storage->light_get_param(base, RSE::LIGHT_PARAM_RANGE);
  
-@@ -1472,6 +1472,24 @@ void RenderForwardMobile::_render_shadow_pass(RID p_light, RID p_shadow_atlas, i
+@@ -1477,6 +1477,24 @@ void RenderForwardMobile::_render_shadow_pass(RID p_light, RID p_shadow_atlas, i
  		render_texture = RID();
  		flip_y = true;
  
@@ -208,7 +208,7 @@ index b30e19c..4c84cbc 100644
  		//set from shadow atlas
  
 diff --git a/servers/rendering/renderer_rd/storage_rd/light_storage.cpp b/servers/rendering/renderer_rd/storage_rd/light_storage.cpp
-index 48ec434..6c73ec4 100644
+index 35a7f32ff6e6..3b3db562df9d 100644
 --- a/servers/rendering/renderer_rd/storage_rd/light_storage.cpp
 +++ b/servers/rendering/renderer_rd/storage_rd/light_storage.cpp
 @@ -607,7 +607,7 @@ void LightStorage::light_instance_set_aabb(RID p_light_instance, const AABB &p_a
@@ -229,10 +229,10 @@ index 48ec434..6c73ec4 100644
  }
  
 diff --git a/servers/rendering/renderer_rd/storage_rd/light_storage.h b/servers/rendering/renderer_rd/storage_rd/light_storage.h
-index 71043e4..4010877 100644
+index 71043e449bd9..401087712920 100644
 --- a/servers/rendering/renderer_rd/storage_rd/light_storage.h
 +++ b/servers/rendering/renderer_rd/storage_rd/light_storage.h
-@@ -100,6 +100,7 @@ private:
+@@ -100,6 +100,7 @@ class LightStorage : public RendererLightStorage {
  			float shadow_texel_size = 0.0;
  			float range_begin = 0.0;
  			Rect2 atlas_rect;
@@ -240,7 +240,7 @@ index 71043e4..4010877 100644
  			Vector2 uv_scale;
  		};
  
-@@ -630,7 +631,7 @@ public:
+@@ -630,7 +631,7 @@ class LightStorage : public RendererLightStorage {
  	virtual void light_instance_free(RID p_light) override;
  	virtual void light_instance_set_transform(RID p_light_instance, const Transform3D &p_transform) override;
  	virtual void light_instance_set_aabb(RID p_light_instance, const AABB &p_aabb) override;
@@ -249,7 +249,7 @@ index 71043e4..4010877 100644
  	virtual void light_instance_mark_visible(RID p_light_instance) override;
  
  	virtual bool light_instance_is_shadow_visible_at_position(RID p_light_instance, const Vector3 &p_position) const override {
-@@ -785,6 +786,11 @@ public:
+@@ -785,6 +786,11 @@ class LightStorage : public RendererLightStorage {
  		return li->shadow_transform[p_index].shadow_texel_size;
  	}
  
@@ -262,10 +262,10 @@ index 71043e4..4010877 100644
  		LightInstance *li = light_instance_owner.get_or_null(p_light_instance);
  		li->last_pass = p_pass;
 diff --git a/servers/rendering/renderer_scene_cull.cpp b/servers/rendering/renderer_scene_cull.cpp
-index 26a7879..224d285 100644
+index b37c9c75c9fa..13707c131e76 100644
 --- a/servers/rendering/renderer_scene_cull.cpp
 +++ b/servers/rendering/renderer_scene_cull.cpp
-@@ -2149,9 +2149,6 @@ void RendererSceneCull::_light_instance_setup_directional_shadow(int p_shadow_in
+@@ -2148,9 +2148,6 @@ void RendererSceneCull::_light_instance_setup_directional_shadow(int p_shadow_in
  
  	InstanceLightData *light = static_cast<InstanceLightData *>(p_instance->base_data);
  
@@ -275,7 +275,7 @@ index 26a7879..224d285 100644
  	real_t max_distance = p_cam_projection.get_z_far();
  	real_t shadow_max = RSG::light_storage->light_get_param(p_instance->base, RSE::LIGHT_PARAM_SHADOW_MAX_DISTANCE);
  	if (shadow_max > 0 && !p_cam_orthogonal) { //its impractical (and leads to unwanted behaviors) to set max distance in orthogonal camera
-@@ -2195,6 +2192,12 @@ void RendererSceneCull::_light_instance_setup_directional_shadow(int p_shadow_in
+@@ -2194,6 +2191,12 @@ void RendererSceneCull::_light_instance_setup_directional_shadow(int p_shadow_in
  	cull.shadows[p_shadow_index].light_instance = light->instance;
  	cull.shadows[p_shadow_index].caster_mask = RSG::light_storage->light_get_shadow_caster_mask(p_instance->base);
  
@@ -288,15 +288,18 @@ index 26a7879..224d285 100644
  	for (int i = 0; i < splits; i++) {
  		RENDER_TIMESTAMP("Cull DirectionalLight3D, Split " + itos(i));
  
-@@ -2212,153 +2215,146 @@ void RendererSceneCull::_light_instance_setup_directional_shadow(int p_shadow_in
+@@ -2211,156 +2214,156 @@ void RendererSceneCull::_light_instance_setup_directional_shadow(int p_shadow_in
  			camera_matrix.set_perspective(fov, aspect, distances[(i == 0 || !overlap) ? i : i - 1], distances[i + 1], true);
  		}
  
--		//obtain the frustum endpoints
+-		Vector<Plane> receiver_frustum_planes = camera_matrix.get_projection_planes(p_cam_transform);
 -
+-		//obtain the frustum endpoints
 -		Vector3 endpoints[8]; // frustum plane endpoints
 -		bool res = camera_matrix.get_endpoints(p_cam_transform, endpoints);
 -		ERR_CONTINUE(!res);
+-
+-		light_culler->prepare_directional_light_cascade(p_shadow_index, i, receiver_frustum_planes, endpoints);
 -
 -		// obtain the light frustum ranges (given endpoints)
 -
@@ -327,69 +330,76 @@ index 26a7879..224d285 100644
 -			real_t d_x = x_vec.dot(endpoints[j]);
 -			real_t d_y = y_vec.dot(endpoints[j]);
 -			real_t d_z = z_vec.dot(endpoints[j]);
--
--			if (j == 0 || d_x < x_min) {
--				x_min = d_x;
--			}
--			if (j == 0 || d_x > x_max) {
--				x_max = d_x;
--			}
--
--			if (j == 0 || d_y < y_min) {
--				y_min = d_y;
--			}
--			if (j == 0 || d_y > y_max) {
--				y_max = d_y;
--			}
--
--			if (j == 0 || d_z < z_min) {
--				z_min = d_z;
--			}
--			if (j == 0 || d_z > z_max) {
--				z_max = d_z;
--			}
--		}
--
--		real_t radius = 0;
--		real_t soft_shadow_expand = 0;
--		Vector3 center;
--
 +		Vector3 frustum_corners_local[8]; // Local space: camera offset is set to zero, but the world basis is used.
 +		Vector3 frustum_centroid_local(0, 0, 0);
 +		real_t frustum_circumscribing_radius = 0;
- 		{
--			//camera viewport stuff
++		{
 +			// Operate in the camera's view space where possible for maximum numerical stability, as it is 100% independent from rotation/position/scale.
 +			Vector3 frustum_corners_cam_view[8];
 +			bool res = camera_matrix.get_endpoints(Transform3D(), frustum_corners_cam_view); // Retrieve endpoints in identity transform.
 +			ERR_CONTINUE(!res);
  
+-			if (j == 0 || d_x < x_min) {
+-				x_min = d_x;
+-			}
+-			if (j == 0 || d_x > x_max) {
+-				x_max = d_x;
 +			// Again, everything in cam view space for maximum numerical stability (yes it matters, see #72015 discussion)
 +			Vector3 frustum_centroid_cam_view(0, 0, 0);
- 			for (int j = 0; j < 8; j++) {
--				center += endpoints[j];
++			for (int j = 0; j < 8; j++) {
 +				frustum_centroid_cam_view += frustum_corners_cam_view[j] / 8.0; // Dividing then adding hopefully has better numerical precision
  			}
--			center /= 8.0;
--
--			//center=x_vec*(x_max-x_min)*0.5 + y_vec*(y_max-y_min)*0.5 + z_vec*(z_max-z_min)*0.5;
  
- 			for (int j = 0; j < 8; j++) {
--				real_t d = center.distance_to(endpoints[j]);
--				if (d > radius) {
--					radius = d;
--				}
+-			if (j == 0 || d_y < y_min) {
+-				y_min = d_y;
+-			}
+-			if (j == 0 || d_y > y_max) {
+-				y_max = d_y;
++			for (int j = 0; j < 8; j++) {
 +				frustum_circumscribing_radius = MAX(frustum_circumscribing_radius, frustum_centroid_cam_view.distance_to(frustum_corners_cam_view[j]));
  			}
  
--			radius *= texture_size / (texture_size - 2.0); //add a texel by each side
+-			if (j == 0 || d_z < z_min) {
+-				z_min = d_z;
+-			}
+-			if (j == 0 || d_z > z_max) {
+-				z_max = d_z;
 +			// Turn things in local space now since we're done with view space stuff here.
 +			frustum_centroid_local = p_cam_transform.basis.xform(frustum_centroid_cam_view);
 +			for (int j = 0; j < 8; j++) {
 +				frustum_corners_local[j] = p_cam_transform.basis.xform(frustum_corners_cam_view[j]);
-+			}
-+		}
+ 			}
+ 		}
+-
+-		real_t radius = 0;
+-		real_t soft_shadow_expand = 0;
+-		Vector3 center;
 +		Vector3 frustum_centroid_world = p_cam_transform.origin + frustum_centroid_local;
+ 
+ 		{
+-			//camera viewport stuff
+-
++			Vector3 frustum_corners_world[8];
+ 			for (int j = 0; j < 8; j++) {
+-				center += endpoints[j];
++				frustum_corners_world[j] = frustum_corners_local[j] + p_cam_transform.origin;
+ 			}
+-			center /= 8.0;
+-
+-			//center=x_vec*(x_max-x_min)*0.5 + y_vec*(y_max-y_min)*0.5 + z_vec*(z_max-z_min)*0.5;
+-
+-			for (int j = 0; j < 8; j++) {
+-				real_t d = center.distance_to(endpoints[j]);
+-				if (d > radius) {
+-					radius = d;
+-				}
+-			}
+-
+-			radius *= texture_size / (texture_size - 2.0); //add a texel by each side
++			Vector<Plane> receiver_frustum_planes = camera_matrix.get_projection_planes(p_cam_transform);
++			// We need world space here, not local space.
++			light_culler->prepare_directional_light_cascade(p_shadow_index, i, receiver_frustum_planes, frustum_corners_world);
++		}
  
 -			z_min_cam = z_vec.dot(center) - radius;
 +		constexpr bool USE_TIGHTER_DRAW_RECT = true;
@@ -546,7 +556,7 @@ index 26a7879..224d285 100644
  			cull.shadows[p_shadow_index].cascades[i].uv_scale = uv_scale;
  		}
  	}
-@@ -3481,7 +3477,7 @@ void RendererSceneCull::_render_scene(const RendererSceneRender::CameraData *p_c
+@@ -3488,7 +3491,7 @@ void RendererSceneCull::_render_scene(const RendererSceneRender::CameraData *p_c
  			for (uint32_t j = 0; j < cull.shadows[i].cascade_count; j++) {
  				const Cull::Shadow::Cascade &c = cull.shadows[i].cascades[j];
  				//			print_line("shadow " + itos(i) + " cascade " + itos(j) + " elements: " + itos(c.cull_result.size()));
@@ -556,10 +566,10 @@ index 26a7879..224d285 100644
  					continue;
  				}
 diff --git a/servers/rendering/renderer_scene_cull.h b/servers/rendering/renderer_scene_cull.h
-index 6d92798..6933d50 100644
+index 82b459ec7552..c88f8a3e07ef 100644
 --- a/servers/rendering/renderer_scene_cull.h
 +++ b/servers/rendering/renderer_scene_cull.h
-@@ -1101,6 +1101,7 @@ public:
+@@ -1097,6 +1097,7 @@ class RendererSceneCull : public RenderingMethod {
  				real_t bias_scale;
  				real_t range_begin;
  				Vector2 uv_scale;
@@ -568,10 +578,10 @@ index 6d92798..6933d50 100644
  			} cascades[RendererSceneRender::MAX_DIRECTIONAL_LIGHT_CASCADES]; //max 4 cascades
  			uint32_t cascade_count;
 diff --git a/servers/rendering/storage/light_storage.h b/servers/rendering/storage/light_storage.h
-index fe2f4db..e3bee9e 100644
+index fe2f4db53a78..e3bee9ee3490 100644
 --- a/servers/rendering/storage/light_storage.h
 +++ b/servers/rendering/storage/light_storage.h
-@@ -104,7 +104,7 @@ public:
+@@ -104,7 +104,7 @@ class RendererLightStorage {
  	virtual void light_instance_free(RID p_light_instance) = 0;
  	virtual void light_instance_set_transform(RID p_light_instance, const Transform3D &p_transform) = 0;
  	virtual void light_instance_set_aabb(RID p_light_instance, const AABB &p_aabb) = 0;

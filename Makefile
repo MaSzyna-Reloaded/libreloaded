@@ -35,14 +35,14 @@ LIBRELOADED_DEBUG:=""
 # initialises. Override when your double precision build is named differently:
 #   make compile-debug GODOT=godot-double
 GODOT?=$(shell command -v godot-double >/dev/null && echo godot-double || echo godot)
-CMAKE_GODOTCPP_API_VERSION=4.7
+CMAKE_GODOTCPP_API_VERSION=4.8
 # f21961238's precision and API file: the double-precision API, dumped from $(GODOT) and never
 # versioned; CMakeLists.txt binds it anyway (FORCE)
 CMAKE_GODOTCPP_PRECISION=double
 CMAKE_GODOTCPP_API_FILE=$(CURDIR)/extension_api.json
 # The engine the library is built for - a game exporting with it has to use exactly this one, since
 # the export looks its template up by this version
-GODOT_VERSION:=4.7.2
+GODOT_VERSION:=4.8
 # Fixes of Godot's not released yet, which the engine is built with: godot-patches/*.patch, applied
 # in name order to the clone (godot-patches/README.md). The engine's build - its directory, its
 # release - is named after them as well, so a patch added is a new engine everywhere it is fetched
