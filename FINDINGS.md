@@ -363,6 +363,13 @@ anything. Open work belongs in `TODO.md`.
   each split into the next over the whole split - two pale shadows over each other with any blur.
   Before tuning a blur or a bias, check the patched engine is the one running. *(12-11 the sun's
   shadows pale and doubled with any blur above 0)*
+* Godot pancakes a directional shadow per vertex: a vertex in front of the light's near plane is
+  moved onto it, the rest of its triangle is not, and the depth interpolated between them lies
+  metres too far from the light. A short split's near plane is only tens of metres above it, so a
+  long scenery triangle (a fence, a wall) running towards the sun sinks under its own receivers
+  and casts nothing in the first split. A shadow missing in one split only, with culling and the
+  draw list the same in every split, is the depth range, not the caster. *(12-11 the hole in the
+  fence's shadow in front of the free view's camera)*
 * A `Resource` property bound without `PROPERTY_USAGE_STORAGE` (`PROPERTY_USAGE_EDITOR` alone)
   looks and saves fine, but `duplicate()` silently drops it - every copy starts over at its
   default. *(11-11 a renamed vehicle lost its name at the first copy)*
