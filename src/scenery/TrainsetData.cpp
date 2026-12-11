@@ -6,9 +6,6 @@ namespace godot {
         BIND_PROPERTY(TrainsetData, Variant::FLOAT, offset);
         // the resource's own name (resource_name), bound as the property name too: Resource's own
         // accessors, bound as this class's (godot-cpp binds a method to the class it is of)
-        ClassDB::bind_method(
-                D_METHOD("set_name", "name"), static_cast<void (TrainsetData::*)(const String &)>(&Resource::set_name));
-        ClassDB::bind_method(D_METHOD("get_name"), static_cast<String (TrainsetData::*)() const>(&Resource::get_name));
         ADD_PROPERTY(
                 PropertyInfo(Variant::STRING, "name", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT), "set_name",
                 "get_name");

@@ -344,11 +344,11 @@
 				Returns the length [m] of [param branch] of a switch track, the first curve's length for any other track.
 			</description>
 		</method>
-		<method name="track_get_meta" qualifiers="const">
+		<method name="track_get_metadata" qualifiers="const">
 			<return type="Dictionary" />
 			<param index="0" name="track" type="RID" />
 			<description>
-				What a plugin keeps of its own about the track ([method track_set_meta]); empty for an unknown track.
+				What a plugin keeps of its own about the track ([method track_set_metadata]); empty for an unknown track.
 			</description>
 		</method>
 		<method name="track_get_name" qualifiers="const">
@@ -487,10 +487,10 @@
 				From now on the friction of [param track] is its own times [param multiplier] plus [param offset], clamped to 0-1 - what the scenery's [code]friction &lt;memcell&gt;[/code] of a track makes of the cell's two values ([code]Track.cpp:2527-2533[/code]).
 			</description>
 		</method>
-		<method name="track_set_meta">
+		<method name="track_set_metadata">
 			<return type="void" />
 			<param index="0" name="track" type="RID" />
-			<param index="1" name="meta" type="Dictionary" />
+			<param index="1" name="metadata" type="Dictionary" />
 			<description>
 				What a plugin keeps of its own about the track. The core reads none of it.
 			</description>

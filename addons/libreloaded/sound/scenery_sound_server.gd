@@ -91,8 +91,8 @@ func sound_create(play_event:SfxEvent, loop_event:SfxEvent, position:Vector3, re
     state.loop_event = loop_event
     state.position = position
     state.start_reach = start_reach
-    play_event.name = StringName("%d/play" % _next_sound_id)
-    loop_event.name = StringName("%d/loop" % _next_sound_id)
+    play_event.event_name = StringName("%d/play" % _next_sound_id)
+    loop_event.event_name = StringName("%d/loop" % _next_sound_id)
     _sounds[sound_rid] = state
     var events:Array[SfxEvent] = _bank.events
     events.append_array([play_event, loop_event])
@@ -113,8 +113,8 @@ func sound_free(sound_rid:RID) -> void:
         return
     if state.stream_rid.is_valid():
         SceneryStreamingServer.stream_free(state.stream_rid)
-    _player.stop(state.play_event.name)
-    _player.stop(state.loop_event.name)
+    _player.stop(state.play_event.event_name)
+    _player.stop(state.loop_event.event_name)
     _sounds.erase(sound_rid)
     _streamed.erase(sound_rid)
     var events:Array[SfxEvent] = _bank.events
@@ -133,12 +133,12 @@ func sound_play(sound_rid:RID, playback:Playback) -> bool:
     if not state:
         return false
     state.looping = playback == Playback.LOOP
-    if _player.is_playing(state.play_event.name) or _player.is_playing(state.loop_event.name):
+    if _player.is_playing(state.play_event.event_name) or _player.is_playing(state.loop_event.event_name):
         return false
     var distance:float = _camera_distance(state)
     if not state.streamed or (playback == Playback.ONCE and state.start_reach > 0.0 and distance > state.start_reach):
         return false
-    _player.play(state.loop_event.name if playback == Playback.LOOP else state.play_event.name,
+    _player.play(state.loop_event.event_name if playback == Playback.LOOP else state.play_event.event_name,
             {DISTANCE_PARAMETER: distance})
     return true
 
@@ -153,13 +153,13 @@ func sound_stop(sound_rid:RID) -> void:
     if not state:
         return
     state.looping = false
-    _player.stop(state.play_event.name)
-    _player.stop(state.loop_event.name)
+    _player.stop(state.play_event.event_name)
+    _player.stop(state.loop_event.event_name)
 
 
 func sound_is_playing(sound_rid:RID) -> bool:
     var state:SoundState = _sounds.get(sound_rid)
-    return state and (_player.is_playing(state.play_event.name) or _player.is_playing(state.loop_event.name))
+    return state and (_player.is_playing(state.play_event.event_name) or _player.is_playing(state.loop_event.event_name))
 
 
 ## The event a radio message plays (SceneryVirtualRadio)
@@ -181,7 +181,7 @@ func _stream_build(sound_rid:RID, _preloaded:Variant) -> void:
     _streamed[sound_rid] = true
     set_process(true)
     if state.looping:
-        _player.play(state.loop_event.name, {DISTANCE_PARAMETER: _camera_distance(state)})
+        _player.play(state.loop_event.event_name, {DISTANCE_PARAMETER: _camera_distance(state)})
 
 
 func _stream_clear(sound_rid:RID) -> void:
@@ -191,8 +191,8 @@ func _stream_clear(sound_rid:RID) -> void:
     state.streamed = false
     _streamed.erase(sound_rid)
     set_process(not _streamed.is_empty())
-    _player.stop(state.play_event.name)
-    _player.stop(state.loop_event.name)
+    _player.stop(state.play_event.event_name)
+    _player.stop(state.loop_event.event_name)
     # out of reach the sound is not played, so its files need not be in memory
     for clip:SfxClip in state.play_event.clips + state.loop_event.clips:
         var stream:LazyAudioStream = clip.stream as LazyAudioStream
@@ -212,5 +212,5 @@ func _process(_delta:float) -> void:
     for sound_rid:RID in _streamed:
         var state:SoundState = _sounds[sound_rid]
         for event:SfxEvent in [state.play_event, state.loop_event]:
-            if _player.is_playing(event.name):
-                _player.modulate(event.name, {DISTANCE_PARAMETER: _camera_distance(state)})
+            if _player.is_playing(event.event_name):
+                _player.modulate(event.event_name, {DISTANCE_PARAMETER: _camera_distance(state)})
