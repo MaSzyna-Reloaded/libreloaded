@@ -145,3 +145,47 @@ A fix of our own that is no pull request is named `<order>-local-<what it fixes>
   backend that actually knows what a vehicle is decides what to send it and when. Not yet built and
   run (2026-11-27) - `sudo nixos-rebuild switch` and an actual drive at speed is the real word on
   whether the cab's residual flicker is gone
+* `0011-local-directional-shadow-penumbra.patch` - a directional light's soft shadow (a
+  `light_angular_distance` above 0 and a `shadow_blur` above 0) is as dark as the light's hard one
+  where it is in full shadow, and only that one shadow is drawn:
+  * its penumbra is as wide as the light's angular size spans over the distance between the
+    blocker and the receiver, times the blur (`sample_directional_soft_shadow()`): the search
+    radius it is scaled from spans the angle over the receiver's distance from the split's near
+    plane, so the penumbra is that radius times the blocker-to-receiver distance over the
+    receiver's own distance (`1.0 - pssm_coord.z` in the reversed depth). Godot divided by the
+    blocker's distance from the near plane instead, as a point light's PCSS does where the light
+    stands at the near plane: a caster near the top of a split's range - a mast, a catenary, a
+    roof - came out with a penumbra as wide as the whole split. Omni and spot lights keep Godot's
+    formula, right for a light that is a point
+  * with `directional_shadow_blend_splits` it blends into the next split over the last tenth of
+    its own only, as the hard shadow (the PCF path) does. Godot blended it over the whole split
+    (`smoothstep(0.0, split.x, depth)`), so halfway into a split half of the shadow was the next,
+    coarser split's: two shadows lay over each other, and where they did not meet each was half as
+    dark
+
+  Without it any blur above 0 left the sun's shadows pale and doubled while 0 kept them sharp and
+  dark (the scenery's and the cab's blur had to go to 0, 2026-12-11)
+* `0012-local-directional-shadow-atlas-debug-double-precision.patch` - the directional shadow
+  atlas's debug draw (`Viewport.DEBUG_DRAW_DIRECTIONAL_SHADOW_ATLAS`) takes the camera frustum's
+  corners from `Projection::get_endpoints()` into a `Vector3` array and converts them to the
+  floats of its vertex buffer. Without it `DebugEffects::draw_shadow_frustum()` had them written
+  straight into a buffer of 8 x 3 floats, 96 bytes, which a double precision build's `Vector3`s
+  overran by as much again every frame of the mode - the heap broken under whatever touched it
+  next: `double free or corruption` in a dictionary handed to a script, a segfault in the road
+  vehicles' step, `corrupted double-linked list` (MaSzyna-Reloaded/libreloaded#154). Built and run
+  in the game with the atlas drawn (2026-12-11)
+* `0013-local-directional-shadow-depth-clamp.patch` - a directional light's shadow pass (the one
+  that pancakes) is drawn with the rasterizer's depth clamp (`enable_depth_clamp`, a `depth_clamp`
+  bit of the Forward+ pipeline key, precompiled for the 16 and 32 bit shadow formats) instead of
+  the vertex shader moving every vertex in front of the light's near plane onto it. Godot's
+  per-vertex clamp moved one end of a long triangle and not the rest, so the depth interpolated
+  across it came out metres too far from the light: a scenery triangle hundreds of metres long - a
+  fence along the track - running towards the sun crossed the first split's near plane (2 x the
+  split's radius + the pancake size above it, some 40 m) and sank under the ground it should
+  shade, which stayed lit in front of the camera while the next split, its near plane hundreds of
+  metres up, drew the shadow. Clamped per fragment, every fragment keeps its own depth and only
+  the ones in front of the near plane end on it. Omni and spot lights and the camera's depth
+  prepass keep clipping at the near plane; the mobile renderer and GLES3 are untouched. Needs the
+  device's `depthClamp` feature, which Godot enables where the device has it (every desktop
+  Vulkan driver does). Built and run in the game: the fence's shadow on Wrzosy reaches the camera
+  (2026-12-12)

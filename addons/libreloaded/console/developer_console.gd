@@ -20,6 +20,9 @@ func _ready() -> void:
     Console.add_command(
         "cabin", self.console_cabin, ["train", "operation", "control", "value"], 2,
         "Occupied cabin: controls | state | get [control] | increase|decrease|hold|release|toggle|set <control> [value]")
+    Console.add_command(
+        "debug_draw", self.console_debug_draw, ["mode"], 0,
+        "Draw the view in one of Godot's debug modes (pssm_splits, directional_shadow_atlas, ...), off to stop; the modes without one")
 
 ## The console knows a vehicle by its scenery name only, so it goes through the server's name
 ## registry; a name that is empty, "none" or unknown reaches no vehicle.
@@ -94,6 +97,27 @@ func console_cabin(train, operation, control=null, value=null):
         console_print_error("%s: Cabin operation %s needs a control id" % [train, operation])
     else:
         Console.print_line("%s" % [CabinSystem.act(cabin, control, operation, value)])
+
+## Godot's debug draw modes of a viewport (Viewport.DebugDraw), by the name the console takes: the
+## constant's own, without its DEBUG_DRAW_ prefix, in lowercase
+func debug_draw_modes() -> Dictionary[String, int]:
+    var modes: Dictionary[String, int] = {}
+    for constant: String in ClassDB.class_get_enum_constants(&"Viewport", &"DebugDraw"):
+        modes[constant.trim_prefix("DEBUG_DRAW_").to_lower()] = ClassDB.class_get_integer_constant(&"Viewport", constant)
+    return modes
+
+## The view drawn in a debug mode of Godot's, set on the viewport the console is in; "off" (which
+## the console passes as false) draws it as it is again
+func console_debug_draw(mode = null):
+    var modes: Dictionary[String, int] = debug_draw_modes()
+    if mode == null or (mode is String and mode.is_empty()):
+        Console.print_line("%s" % "\n".join(modes.keys()))
+        return
+    var key: String = "disabled" if mode is bool and not mode else str(mode).to_lower()
+    if not modes.has(key):
+        console_print_error("Unknown debug draw mode: %s" % [mode])
+        return
+    get_viewport().debug_draw = modes[key] as Viewport.DebugDraw
 
 func console_get_train_state(train, key=null):
     var vehicle:RID = _vehicle(train)

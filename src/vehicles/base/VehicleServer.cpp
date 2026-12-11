@@ -589,7 +589,9 @@ namespace godot {
      * controller's state serial says when - and handed out unchanged until then: at most once per
      * tick, and not at all for a vehicle nobody reads. A deliberate exception to "a getter never
      * changes state" (the operator's decision, RC-024): a tick building every vehicle's dump would
-     * pay for hundreds of keys nobody asks for. */
+     * pay for hundreds of keys nobody asks for. A reader gets a copy, never the cache itself: the
+     * cache handed out by reference to every caller aborted the game with "double free or
+     * corruption" as a cab knob read it each frame (MaSzyna-Reloaded/libreloaded#154). */
     Dictionary VehicleServer::vehicle_dump_state(const RID &p_vehicle) {
         Vehicle *vehicle = vehicles.getptr(p_vehicle);
         if (vehicle == nullptr) {
@@ -600,13 +602,12 @@ namespace godot {
             return Dictionary();
         }
         const uint64_t serial = controller->get_state_serial();
-        if (vehicle->state_dump_valid && vehicle->state_dump_serial == serial) {
-            return vehicle->state_dump;
+        if (!vehicle->state_dump_valid || vehicle->state_dump_serial != serial) {
+            vehicle->state_dump = controller->get_state();
+            vehicle->state_dump_serial = serial;
+            vehicle->state_dump_valid = true;
         }
-        vehicle->state_dump = controller->get_state();
-        vehicle->state_dump_serial = serial;
-        vehicle->state_dump_valid = true;
-        return vehicle->state_dump;
+        return vehicle->state_dump.duplicate();
     }
 
     /* The configuration this vehicle was built with, by name. Diagnostic, like the state dump -
