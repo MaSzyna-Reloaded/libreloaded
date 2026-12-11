@@ -28,6 +28,8 @@ namespace godot {
                     RID stream_rid;
                     /// The RenderingServer instance while it is built, invalid otherwise
                     RID instance;
+                    /// The instance's layers (RenderingServer's default: layer 1)
+                    uint32_t layer_mask = 1;
             };
             RIDMap<MeshPlacement> placements;
             int stream_owner = 0;
@@ -55,6 +57,9 @@ namespace godot {
                     const Ref<Mesh> &p_mesh, const Transform3D &p_transform, float p_range_end, const RID &p_scenario);
             /* The world it is drawn in; an empty RID draws it nowhere (its node out of the world) */
             void mesh_set_scenario(const RID &p_mesh, const RID &p_scenario);
+            /* The layers its instance is on: a mesh that takes decals is on SceneryDecalRenderingServer's receiver
+             * layer */
+            void mesh_set_layer_mask(const RID &p_mesh, uint32_t p_mask);
             void mesh_free(const RID &p_mesh);
     };
 } // namespace godot

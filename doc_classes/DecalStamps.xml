@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DecalStamps" inherits="Resource" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The pictures of a world's stamps.
+	</brief_description>
+	<description>
+		The pictures of the stamps a world puts its decals with, in decals.res: [code]{stamp id: Texture2D}[/code], each stored lossless. A world loads them with its content and pins each one ([method SceneryDecalRenderingServer.stamp_set]).
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="stamps" type="Dictionary" setter="set_stamps" getter="get_stamps" default="{}">
+			The stamp id ([StringName]) -> its picture ([Texture2D]).
+		</member>
+	</members>
+</class>

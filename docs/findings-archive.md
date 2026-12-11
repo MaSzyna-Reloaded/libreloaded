@@ -5024,3 +5024,18 @@ lighting or the trainset.
   vertices and MultiMesh transforms relative to it.
 * **Rule:** a mesh drawn far from the world's origin keeps its vertices relative to its instance's
   origin.
+
+## 2026-12-11 The decals that vanished past the cluster limit
+
+* **Symptom:** decals over a town's walls - graffiti in the scenery's receivers - stop showing
+  where many are in view at once, and which ones vanish looks arbitrary.
+* **Proof:** Godot 4.7's `TextureStorage::update_decal_buffer()` (`texture_storage.cpp:4031-4070`)
+  copies the decals into the cluster buffer and stops at `max_clustered_elements` (512 per type by
+  default, `rendering/limits/cluster_builder/max_clustered_elements`) before sorting them by
+  distance. Read from the source of 4.7, not measured in a scene.
+* **Fix:** the decal server builds a decal only within its range, with a distance fade over the
+  last `SceneryDecalRenderingServer::DISTANCE_FADE_LENGTH` metres, so the decals in view stay well
+  under the cap (the plan budgets at most 128 in view). The server does not count them.
+* **Rule:** a Godot clustered element type (decals, lights) has a hard cap that truncates before
+  any sort: keep the count in view under the cap by range and a distance fade, never by hoping
+  the nearest ones are the ones kept.

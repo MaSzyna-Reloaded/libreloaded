@@ -327,6 +327,9 @@ anything. Open work belongs in `TODO.md`.
   announced to nobody. *(10-05 cab change in RailVehicleServer)*
 
 ## Godot / GDExtension
+* Godot's clustered decals stop at `max_clustered_elements` (512) before sorting by distance: a
+  decal in view is kept by its range and a distance fade, never by the cap. *(12-11 the decals that
+  vanished past the cluster limit)*
 * A `Resource` property bound without `PROPERTY_USAGE_STORAGE` (`PROPERTY_USAGE_EDITOR` alone)
   looks and saves fine, but `duplicate()` silently drops it - every copy starts over at its
   default. *(11-11 a renamed vehicle lost its name at the first copy)*

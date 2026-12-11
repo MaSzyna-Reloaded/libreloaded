@@ -1,5 +1,6 @@
 #pragma once
 #include "macros.hpp"
+#include "scenery/DecalData.hpp"
 #include "scenery/LinesData.hpp"
 #include "scenery/ModelData.hpp"
 #include "tracks/TrackData.hpp"
@@ -34,6 +35,10 @@ namespace godot {
             TypedArray<ModelData> models;
             /* Lines - the wires of power lines */
             TypedArray<LinesData> lines;
+            /* Decals stamped on the world's surfaces (SceneryDecalRenderingServer) */
+            TypedArray<DecalData> decals;
+            /* Whether the meshes take decals: their instances are on SceneryDecalRenderingServer's receiver layer */
+            bool decals_received = false;
 
         protected:
             static void _bind_methods();
@@ -47,6 +52,8 @@ namespace godot {
             MAKE_GS_NR(double, range_end);
             MAKE_GS_NR(TypedArray<ModelData>, models);
             MAKE_GS_NR(TypedArray<LinesData>, lines);
+            MAKE_GS_NR(TypedArray<DecalData>, decals);
+            MAKE_GS_NR(bool, decals_received);
 
             /// It holds nothing
             bool is_empty() const;

@@ -25,12 +25,14 @@ namespace godot {
         BIND_PROPERTY(WorldLayer, Variant::FLOAT, range_end);
         BIND_PROPERTY_W_HINT_RES_ARRAY(WorldLayer, Variant::ARRAY, models, PROPERTY_HINT_TYPE_STRING, "ModelData");
         BIND_PROPERTY_W_HINT_RES_ARRAY(WorldLayer, Variant::ARRAY, lines, PROPERTY_HINT_TYPE_STRING, "LinesData");
+        BIND_PROPERTY_W_HINT_RES_ARRAY(WorldLayer, Variant::ARRAY, decals, PROPERTY_HINT_TYPE_STRING, "DecalData");
+        BIND_PROPERTY(WorldLayer, Variant::BOOL, decals_received);
         ClassDB::bind_method(D_METHOD("is_empty"), &WorldLayer::is_empty);
     }
 
 
     bool WorldLayer::is_empty() const {
         return tracks.is_empty() && traction.is_empty() && power_sources.is_empty() && meshes.is_empty() &&
-               models.is_empty() && lines.is_empty();
+               models.is_empty() && lines.is_empty() && decals.is_empty();
     }
 } // namespace godot

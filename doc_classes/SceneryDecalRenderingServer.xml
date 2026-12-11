@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="SceneryDecalRenderingServer" inherits="Object" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		Decals drawn on the scenery's receiving meshes.
+	</brief_description>
+	<description>
+		Decals - stamps put on the surfaces of a world's meshes - drawn by a RenderingServer decal only while the camera is within their range ([SceneryStreamingServer]). A decal projects onto the instances on [constant RECEIVER_LAYER] alone (the meshes taking decals, [method SceneryMeshRenderingServer.mesh_set_layer_mask]), so nothing else of the world is decorated. A stamp's picture is pinned here by its id ([method stamp_set]); a decal in view whose stamp is not pinned yet waits for it.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="decal_create">
+			<return type="RID" />
+			<param index="0" name="data" type="DecalData" />
+			<param index="1" name="scenario" type="RID" />
+			<description>
+			The decal of [param data] put in [param scenario], drawn while the camera is within its range. Its RID.
+			</description>
+		</method>
+		<method name="decal_free">
+			<return type="void" />
+			<param index="0" name="decal" type="RID" />
+			<description>
+			The decal freed, cleared from the view.
+			</description>
+		</method>
+		<method name="decal_set_data">
+			<return type="void" />
+			<param index="0" name="decal" type="RID" />
+			<param index="1" name="data" type="DecalData" />
+			<description>
+			The decal given new data: it stands where the data says, and is drawn again if it is in view.
+			</description>
+		</method>
+		<method name="decal_set_scenario">
+			<return type="void" />
+			<param index="0" name="decal" type="RID" />
+			<param index="1" name="scenario" type="RID" />
+			<description>
+			The world the decal is drawn in; an empty RID draws it nowhere.
+			</description>
+		</method>
+		<method name="stamp_free">
+			<return type="void" />
+			<param index="0" name="stamp" type="StringName" />
+			<description>
+			The stamp's picture unpinned: its decals in view are no longer drawn, until it is set again.
+			</description>
+		</method>
+		<method name="stamp_set">
+			<return type="void" />
+			<param index="0" name="stamp" type="StringName" />
+			<param index="1" name="texture" type="Texture2D" />
+			<description>
+			The stamp [param stamp]'s picture pinned, the decals of it in view drawn with it (those waiting for it included).
+			</description>
+		</method>
+	</methods>
+	<signals>
+		<signal name="decal_built">
+			<param index="0" name="decal" type="RID" />
+			<description>
+			Emitted when a decal is built in view.
+			</description>
+		</signal>
+		<signal name="decal_cleared">
+			<param index="0" name="decal" type="RID" />
+			<description>
+			Emitted when a decal built is cleared from the view.
+			</description>
+		</signal>
+	</signals>
+	<constants>
+		<constant name="RECEIVER_LAYER" value="1048576">
+			The layer of the instances that take decals: a decal is cast onto this layer alone.
+		</constant>
+	</constants>
+</class>

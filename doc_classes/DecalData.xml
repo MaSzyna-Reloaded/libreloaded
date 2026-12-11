@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DecalData" inherits="Resource" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		One decal in the game - a stamp put on the surfaces of a world's meshes.
+	</brief_description>
+	<description>
+		A stamp (a picture, such as graffiti) put on a surface: which stamp it is, where its box stands, how big it is and from how far it is seen. Drawn through [SceneryDecalRenderingServer]. A world layer holds them ([member WorldLayer.decals]).
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="translated" qualifiers="const">
+			<return type="DecalData" />
+			<param index="0" name="offset" type="Vector3" />
+			<description>
+			A copy of the decal placed [param offset] further.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="albedo_mix" type="float" setter="set_albedo_mix" getter="get_albedo_mix" default="1.0">
+			How much the stamp's colour replaces the surface's own: 1 - all of it, 0 - none.
+		</member>
+		<member name="lower_fade" type="float" setter="set_lower_fade" getter="get_lower_fade" default="0.3">
+			How far the decal fades out below its box [m].
+		</member>
+		<member name="modulate" type="Color" setter="set_modulate" getter="get_modulate" default="Color(1, 1, 1, 1)">
+			The tint; its alpha is the opacity.
+		</member>
+		<member name="normal_fade" type="float" setter="set_normal_fade" getter="get_normal_fade" default="0.0">
+			How much the decal fades where the surface turns away from it: 0 - not at all, 1 - fully.
+		</member>
+		<member name="position" type="Vector3" setter="set_position" getter="get_position" default="Vector3(0, 0, 0)">
+			Its centre, in the world's frame [m].
+		</member>
+		<member name="range_max" type="float" setter="set_range_max" getter="get_range_max" default="150.0">
+			Drawn up to this distance from the camera [m]; the decal fades out before it.
+		</member>
+		<member name="rotation" type="Vector3" setter="set_rotation" getter="get_rotation" default="Vector3(0, 0, 0)">
+			Euler angles (radians), same order as [member Node3D.rotation].
+		</member>
+		<member name="size" type="Vector3" setter="set_size" getter="get_size" default="Vector3(1, 1, 1)">
+			Its box [m]: x and z across the surface, y its depth (as [member Decal.size]).
+		</member>
+		<member name="stamp" type="StringName" setter="set_stamp" getter="get_stamp" default="&amp;&quot;&quot;">
+			The stamp's id - the picture [method SceneryDecalRenderingServer.stamp_set] pinned under it.
+		</member>
+		<member name="upper_fade" type="float" setter="set_upper_fade" getter="get_upper_fade" default="0.3">
+			How far the decal fades out above its box [m].
+		</member>
+	</members>
+</class>

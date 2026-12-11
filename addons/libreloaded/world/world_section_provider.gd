@@ -39,7 +39,7 @@ func _chunk_get_overhang(_cell:Vector2i) -> float:
 
 
 func _get_content_kinds() -> PackedInt32Array:
-    return PackedInt32Array([CONTENT_MESHES, CONTENT_MODELS, CONTENT_LINES])
+    return PackedInt32Array([CONTENT_MESHES, CONTENT_MODELS, CONTENT_LINES, CONTENT_DECALS])
 
 
 func _chunk_load(cell:Vector2i, kind:int) -> Array:
@@ -76,7 +76,7 @@ static func append_layer_items(layer:WorldLayer, offset:Vector3, cell:Vector2i, 
         CONTENT_MESHES:
             for mesh:ArrayMesh in layer.meshes:
                 if cell == ANY_CELL or cell_of(transform * mesh.get_aabb().get_center()) == cell:
-                    items.append(WorldMeshPlacement.new(mesh, transform, layer.range_end))
+                    items.append(WorldMeshPlacement.new(mesh, transform, layer.range_end, layer.decals_received))
         CONTENT_MODELS:
             for model:ModelData in layer.models:
                 var position:Vector3 = model.position + offset
@@ -94,6 +94,10 @@ static func append_layer_items(layer:WorldLayer, offset:Vector3, cell:Vector2i, 
                 placement.repeat_count = model.repeat_count
                 placement.channels = model.channels
                 items.append(placement)
+        CONTENT_DECALS:
+            for decal:DecalData in layer.decals:
+                if cell == ANY_CELL or cell_of(transform * decal.position) == cell:
+                    items.append(decal.translated(offset))
         CONTENT_LINES:
             # a node's lines go to the section of their centre, as SceneryLines.create_meshes() puts them
             for wires:LinesData in layer.lines:

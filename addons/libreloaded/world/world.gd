@@ -28,6 +28,8 @@ const SCENERY_FILE:String = "scenery.res"
 const SCENARIO_FILE:String = "scenario.res"
 ## The sections (WorldSection), a file a cell (section_file())
 const SECTIONS_DIR:String = "sections"
+## The pictures of the world's stamps (DecalStamps), pinned while the world is loaded
+const DECALS_FILE:String = "decals.res"
 
 ## The world's name: its .json and its signalling system's (get_scenery_name())
 var world_name:String = ""
@@ -42,6 +44,8 @@ var section_cells:Array[Vector2i] = []
 ## The world's scenery and scenario; read from world_dir as it is loaded, unless given before
 var scenery:CompiledScenery = null
 var scenario:CompiledScenery = null
+## The stamps this world pinned (SceneryDecalRenderingServer.stamp_set()), unpinned as it is cleared
+var _stamp_ids:Array[StringName] = []
 
 
 func get_scenery_name() -> String:
@@ -136,12 +140,25 @@ func _instantiate_content() -> void:
         # its stations, for a list of them (SceneryServer.station_list()): left behind, a world's
         # list was empty
         compiled.stations.append_array(scenery.stations)
+    if ResourceLoader.exists(world_dir.path_join(DECALS_FILE)):
+        var stamps:DecalStamps = load(world_dir.path_join(DECALS_FILE)) as DecalStamps
+        for stamp:StringName in stamps.stamps:
+            SceneryDecalRenderingServer.stamp_set(stamp, stamps.stamps[stamp])
+            _stamp_ids.append(stamp)
     # the worlds' provider registers the world's models, signals and trainsets
     await SceneryServer.instantiate_compiled(self, compiled, measurement, WorldSceneryProvider)
     if is_load_given_up() or not section_cells:
         return
     _provider_rids.append(SceneryStreamingServer.provider_register(
             WorldSectionProvider.new(world_dir, section_cells), get_world_3d().scenario))
+
+
+## The world's stamps go with its content
+func _clear_content(budget_msec:int = 0) -> void:
+    for stamp:StringName in _stamp_ids:
+        SceneryDecalRenderingServer.stamp_free(stamp)
+    _stamp_ids.clear()
+    await super(budget_msec)
 
 
 func _read_environment_declarations() -> void:

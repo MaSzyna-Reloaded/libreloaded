@@ -51,6 +51,9 @@ func _ready() -> void:
     SceneryStreamingServer.content_set_consumer(
         SceneryStreamingProvider.CONTENT_MESHES, WorldMeshPlacement.create_mesh, SceneryMeshRenderingServer.mesh_free
     )
+    SceneryStreamingServer.content_set_consumer(
+        SceneryStreamingProvider.CONTENT_DECALS, SceneryDecalRenderingServer.decal_create, SceneryDecalRenderingServer.decal_free
+    )
 
 
 ## A SceneryProvider, by its ObjectID, lists its sceneries under [param provider_name]
