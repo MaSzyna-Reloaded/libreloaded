@@ -5219,3 +5219,35 @@ lighting or the trainset.
   the pop's cause is travel (unbounded, no margin survives it) or rotation/noise (bounded, a margin
   does); a travel-caused pop needs the frame of reference itself to stop drifting, not a bigger
   margin.
+
+## 2026-12-11 The sun's shadows pale and doubled with any blur above 0
+
+* **Symptom:**
+  - With the sun's `shadow_blur` at 0 its shadows were sharp and as dark as its `shadow_opacity`;
+    with any blur above 0 - 0.1 included - they went pale and smeared, and two shadows of one
+    caster lay over each other. The scenery's and the cab's blur had to be set to 0
+    (`SHADOW_SCENERY_BLUR`, `SHADOW_CABIN_BLUR`).
+* **Proof:**
+  - A blur above 0 with a light angular size above 0 switches Godot's directional shadow from PCF
+    to its PCSS path (`light_storage.cpp`, `r_directional_light_soft_shadows`;
+    `scene_forward_clustered.glsl`, `sample_directional_soft_shadow()`). The sun is 0.53 degrees
+    wide (`world.tscn`), so a true penumbra at a blur of 0.1 is about a millimetre per 10 m of
+    caster height - nothing that could show as a second shadow.
+  - The search radius is the angle times the receiver's distance from the split's near plane,
+    which lies `2r + pancake` above the split's centre. Godot then scaled it by the
+    blocker-to-receiver distance over the *blocker's* distance from the near plane - a point
+    light's formula. A caster near the top of the split, or pancaked onto the near plane, divides
+    by nearly 0: a penumbra as wide as the whole split.
+  - With `directional_shadow_blend_splits` (`SHADOW_BLEND_SPLITS`) the PCSS path blended each split
+    into the next over the whole split (`smoothstep(0.0, split.x, depth)`), where the PCF path
+    blends over its last tenth: halfway into a split half of the shadow was the next, coarser
+    split's - the doubled, half-dark shadow.
+  - The first look after the build still showed two shadows although the running Godot
+    (`/proc/<pid>/exe`) was the patched build; a later look, in the same build, showed one dark
+    shadow. What differed between the two looks was not established.
+* **Fix:** `godot-patches/0011-local-directional-shadow-penumbra.patch` - the penumbra is the
+  search radius times the blocker-to-receiver distance over the *receiver's* distance from the
+  near plane (`(blocker - z) / (1 - z)`), and the PCSS path blends splits over the last tenth of
+  each, as PCF does. Omni and spot lights keep Godot's formula, right for a point light.
+* **Rule:** Godot's soft directional shadow is a point light's PCSS with a whole-split blend;
+  before tuning a blur or a bias, check the patched engine is the one running.

@@ -358,6 +358,11 @@ anything. Open work belongs in `TODO.md`.
   raw position) removes the travel term outright instead of just buying more time against it -
   rotation relative to that point still needs the margin, the same way an orbiting camera already
   does. *(11-27 the cab shadow that only flickered while driving)*
+* Godot's soft directional shadow (a light angular size and a blur above 0) is a point light's
+  PCSS: it sizes the penumbra by the blocker's distance from the split's near plane and blends
+  each split into the next over the whole split - two pale shadows over each other with any blur.
+  Before tuning a blur or a bias, check the patched engine is the one running. *(12-11 the sun's
+  shadows pale and doubled with any blur above 0)*
 * A `Resource` property bound without `PROPERTY_USAGE_STORAGE` (`PROPERTY_USAGE_EDITOR` alone)
   looks and saves fine, but `duplicate()` silently drops it - every copy starts over at its
   default. *(11-11 a renamed vehicle lost its name at the first copy)*
