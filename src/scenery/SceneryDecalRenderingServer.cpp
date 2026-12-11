@@ -3,6 +3,7 @@
 #include "scenery/SceneryStreamingServer.hpp"
 
 #include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/core/math.hpp>
 #include <godot_cpp/variant/callable_method_pointer.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
@@ -68,6 +69,18 @@ namespace godot {
         ERR_FAIL_COND(p_data.is_null());
         SceneryStreamingServer *streaming = SceneryStreamingServer::get_instance();
         ERR_FAIL_NULL(streaming);
+        // the same chunk and range: the registration stays, and a decal in view is drawn again in place - a decal moved
+        // every frame (the stamp tool's preview) is then not queued again each time, which kept it from ever building
+        if (streaming->streaming_get_chunk(placement->data->get_position()) ==
+                    streaming->streaming_get_chunk(p_data->get_position()) &&
+            Math::is_equal_approx(placement->data->get_range_max(), p_data->get_range_max())) {
+            placement->data = p_data;
+            if (placement->instance.is_valid()) {
+                _clear(p_decal, *placement);
+                _build(p_decal, *placement);
+            }
+            return;
+        }
         // registered again: it stands where its new data says, and is drawn again if it is in view
         streaming->stream_free(placement->stream_rid);
         _clear(p_decal, *placement);

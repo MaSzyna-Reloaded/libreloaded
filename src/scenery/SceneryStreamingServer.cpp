@@ -65,6 +65,7 @@ namespace godot {
         ClassDB::bind_method(
                 D_METHOD("streaming_reset_chunk_grid"), &SceneryStreamingServer::streaming_reset_chunk_grid);
         ClassDB::bind_method(D_METHOD("streaming_get_chunk_size"), &SceneryStreamingServer::streaming_get_chunk_size);
+        ClassDB::bind_method(D_METHOD("streaming_get_chunk", "position"), &SceneryStreamingServer::streaming_get_chunk);
         ClassDB::bind_method(
                 D_METHOD("streaming_get_chunk_origin"), &SceneryStreamingServer::streaming_get_chunk_origin);
         ClassDB::bind_method(
@@ -639,6 +640,10 @@ namespace godot {
     bool SceneryStreamingServer::streaming_has_camera() const {
         MutexLock lock(mutex);
         return camera_id.is_valid();
+    }
+
+    Vector2i SceneryStreamingServer::streaming_get_chunk(const Vector3 &p_position) const {
+        return _get_chunk_key(p_position);
     }
 
     Vector2i SceneryStreamingServer::streaming_get_camera_chunk() const {
