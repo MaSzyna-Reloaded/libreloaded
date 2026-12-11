@@ -98,7 +98,10 @@
 		<constant name="CONTENT_HEIGHTMAP" value="5" enum="ContentKind">
 			The regions of a heightmap terrain - heights and paint by region - of the type its provider and its consumer agree on. Taken by a consumer of its own, apart from [constant CONTENT_TERRAIN]'s geometry.
 		</constant>
-		<constant name="CONTENT_KIND_MAX" value="6" enum="ContentKind">
+		<constant name="CONTENT_DECALS" value="6" enum="ContentKind">
+			The decals of the world ([DecalData]), drawn by [SceneryDecalRenderingServer]. Taken by its consumer, apart from the geometry.
+		</constant>
+		<constant name="CONTENT_KIND_MAX" value="7" enum="ContentKind">
 			The number of kinds.
 		</constant>
 	</constants>

@@ -54,8 +54,11 @@
 #include "scenario/ScenarioEventImplementation.hpp"
 #include "scenario/ScenarioEventServer.hpp"
 #include "scenery/CompiledScenery.hpp"
+#include "scenery/DecalData.hpp"
+#include "scenery/DecalStamps.hpp"
 #include "scenery/LinesData.hpp"
 #include "scenery/ModelData.hpp"
+#include "scenery/SceneryDecalRenderingServer.hpp"
 #include "scenery/SceneryHUDMouseServer.hpp"
 #include "scenery/SceneryLinesGeometry.hpp"
 #include "scenery/SceneryMeshRenderingServer.hpp"
@@ -199,6 +202,7 @@ RoadVehicleRenderingServer *road_vehicle_rendering_server_singleton = nullptr;
 TractionServer *traction_server_singleton = nullptr;
 SceneryStreamingServer *scenery_streaming_server_singleton = nullptr;
 SceneryMeshRenderingServer *scenery_mesh_rendering_server_singleton = nullptr;
+SceneryDecalRenderingServer *scenery_decal_rendering_server_singleton = nullptr;
 SmokeServer *smoke_server_singleton = nullptr;
 ReloadedTranslationServer *maszyna_translation_server_singleton = nullptr;
 CabinHUDMouseSystem *cabin_hud_mouse_system_singleton = nullptr;
@@ -292,6 +296,8 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         GDREGISTER_CLASS(TractionData);
         GDREGISTER_CLASS(PowerSourceData);
         GDREGISTER_CLASS(ModelData);
+        GDREGISTER_CLASS(DecalData);
+        GDREGISTER_CLASS(DecalStamps);
         GDREGISTER_CLASS(LinesData);
         GDREGISTER_CLASS(StationData);
         GDREGISTER_CLASS(SignalBoxData);
@@ -337,6 +343,7 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         GDREGISTER_ABSTRACT_CLASS(SceneryStreamingServer);
         GDREGISTER_CLASS(SceneryLinesGeometry);
         GDREGISTER_ABSTRACT_CLASS(SceneryMeshRenderingServer);
+        GDREGISTER_ABSTRACT_CLASS(SceneryDecalRenderingServer);
         GDREGISTER_CLASS(OggVorbisFormatLoader);
         GDREGISTER_ABSTRACT_CLASS(VehicleComponentType);
         GDREGISTER_ABSTRACT_CLASS(RailVehicleComponentType);
@@ -452,7 +459,11 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         // after SceneryStreamingServer is registered: the constructor makes its streaming owner
         scenery_mesh_rendering_server_singleton = memnew(SceneryMeshRenderingServer);
         Engine::get_singleton()->register_singleton(
-                "SceneryMeshRenderingServer", scenery_mesh_rendering_server_singleton);               // 6b
+                "SceneryMeshRenderingServer", scenery_mesh_rendering_server_singleton); // 6b
+        // after SceneryMeshRenderingServer: the constructor makes its streaming owner too
+        scenery_decal_rendering_server_singleton = memnew(SceneryDecalRenderingServer);
+        Engine::get_singleton()->register_singleton(
+                "SceneryDecalRenderingServer", scenery_decal_rendering_server_singleton);             // 6c
         Engine::get_singleton()->register_singleton("SimulationServer", simulation_server_singleton); // 7
         Engine::get_singleton()->register_singleton("TrackServer", track_server_singleton);           // 8
         // after SimulationServer, SceneryStreamingServer and GameDataServer are registered: the
@@ -837,6 +848,14 @@ void uninitialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         Engine::get_singleton()->unregister_singleton("TractionServer"); // 11
         memdelete(traction_server_singleton);
         traction_server_singleton = nullptr;
+    }
+
+    if (Engine::get_singleton()->has_singleton("SceneryDecalRenderingServer")) {
+        Engine::get_singleton()->unregister_singleton("SceneryDecalRenderingServer"); // 6c
+    }
+    if (scenery_decal_rendering_server_singleton != nullptr) {
+        memdelete(scenery_decal_rendering_server_singleton);
+        scenery_decal_rendering_server_singleton = nullptr;
     }
 
     if (Engine::get_singleton()->has_singleton("SceneryMeshRenderingServer")) {

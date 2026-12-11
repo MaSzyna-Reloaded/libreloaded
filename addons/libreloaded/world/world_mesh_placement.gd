@@ -19,12 +19,16 @@ var mesh:ArrayMesh
 var transform:Transform3D = Transform3D.IDENTITY
 ## How far it is drawn from [m]; 0: the draw distance (WorldLayer.range_end)
 var range_end:float = 0.0
+## Whether the mesh takes decals (WorldLayer.decals_received): it is drawn on the decals' receiver layer
+var decals_received:bool = false
 
 
-func _init(placed_mesh:ArrayMesh = null, placed_transform:Transform3D = Transform3D.IDENTITY, placed_range_end:float = 0.0) -> void:
+func _init(placed_mesh:ArrayMesh = null, placed_transform:Transform3D = Transform3D.IDENTITY, placed_range_end:float = 0.0,
+        placed_decals_received:bool = false) -> void:
     mesh = placed_mesh
     transform = placed_transform
     range_end = placed_range_end
+    decals_received = placed_decals_received
 
 
 ## The placement drawn in `scenario` - the consumer of CONTENT_MESHES (SceneryServer): a surface
@@ -40,7 +44,11 @@ static func create_mesh(placement:WorldMeshPlacement, scenario:RID) -> RID:
                     ReloadedMaterialServer.material_get(placement.mesh.surface_get_name(surface)))
         elif not material.next_pass and not Engine.is_editor_hint():
             material.next_pass = _snow_overlay(material)
-    return SceneryMeshRenderingServer.mesh_create(placement.mesh, placement.transform, placement.range_end, scenario)
+    var mesh_rid:RID = SceneryMeshRenderingServer.mesh_create(placement.mesh, placement.transform, placement.range_end, scenario)
+    if placement.decals_received:
+        # the default layer (1) and the decals' receiver layer
+        SceneryMeshRenderingServer.mesh_set_layer_mask(mesh_rid, 1 | SceneryDecalRenderingServer.RECEIVER_LAYER)
+    return mesh_rid
 
 
 ## The snow over `material`: SNOW_OVERLAY, or its copy with the material's normal map - made once,

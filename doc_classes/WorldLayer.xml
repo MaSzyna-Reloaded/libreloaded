@@ -17,6 +17,12 @@
 		</method>
 	</methods>
 	<members>
+		<member name="decals" type="DecalData[]" setter="set_decals" getter="get_decals" default="[]">
+			Decals stamped on the world's surfaces ([SceneryDecalRenderingServer]).
+		</member>
+		<member name="decals_received" type="bool" setter="set_decals_received" getter="get_decals_received" default="false">
+			Whether the meshes take decals: their instances are on [constant SceneryDecalRenderingServer.RECEIVER_LAYER].
+		</member>
 		<member name="group" type="int" setter="set_group" getter="get_group" enum="TrackServer.TrackTypeGroup" default="0">
 			What its tracks are ([method TrackServer.track_get_group] of each).
 		</member>

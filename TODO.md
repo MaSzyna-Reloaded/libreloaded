@@ -851,3 +851,12 @@ and a catalog `state_light`. The lamps also light without low voltage - TGauge g
   submodel's own centre instead of the model origin (`opengl33renderer.cpp:2935-2942, 3617, 3654`).
 * Measure at the reported spot (Linia053_Wrzosy, the 36WE) before changing it. The triangles were
   fixed 2026-10-12 (`docs/findings-archive.md`, "Całkowo's ground missing under its houses").
+
+## Decals (left out of v1)
+
+* Model receivers: a decal lands only on a `WorldLayer`'s meshes (`decals_received`); a
+  `ModelData` (a model of a rendering backend) takes no decal yet.
+* The decal's atlas: Godot 4.7's `decal_set_texture` keeps every pinned stamp in one RGBA8 atlas
+  rebuilt whole when a texture is added - a rebuild hitch on the first decal of a new stamp
+  (not measured). Godot 4.8's DecalAtlas could replace it inside `SceneryDecalRenderingServer` only.
+* The per-frame budget of decals in view is not enforced by the server (the range is).

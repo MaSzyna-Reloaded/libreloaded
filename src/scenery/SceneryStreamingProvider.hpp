@@ -30,6 +30,7 @@ namespace godot {
                 CONTENT_LINES,     ///< line geometry (wires, fences)
                 CONTENT_MESHES,    ///< mesh placements
                 CONTENT_HEIGHTMAP, ///< heightmap terrain regions
+                CONTENT_DECALS,    ///< DecalData, drawn by SceneryDecalRenderingServer
                 CONTENT_KIND_MAX,
             };
 

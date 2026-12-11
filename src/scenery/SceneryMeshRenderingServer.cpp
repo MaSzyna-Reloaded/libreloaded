@@ -13,6 +13,9 @@ namespace godot {
                 &SceneryMeshRenderingServer::mesh_create);
         ClassDB::bind_method(
                 D_METHOD("mesh_set_scenario", "mesh", "scenario"), &SceneryMeshRenderingServer::mesh_set_scenario);
+        ClassDB::bind_method(
+                D_METHOD("mesh_set_layer_mask", "mesh", "layer_mask"),
+                &SceneryMeshRenderingServer::mesh_set_layer_mask);
         ClassDB::bind_method(D_METHOD("mesh_free", "mesh"), &SceneryMeshRenderingServer::mesh_free);
     }
 
@@ -61,6 +64,15 @@ namespace godot {
         }
     }
 
+    void SceneryMeshRenderingServer::mesh_set_layer_mask(const RID &p_mesh, const uint32_t p_mask) {
+        MeshPlacement *placement = placements.getptr(p_mesh);
+        ERR_FAIL_NULL(placement);
+        placement->layer_mask = p_mask;
+        if (placement->instance.is_valid()) {
+            RenderingServer::get_singleton()->instance_set_layer_mask(placement->instance, p_mask);
+        }
+    }
+
     void SceneryMeshRenderingServer::mesh_free(const RID &p_mesh) {
         MeshPlacement *placement = placements.getptr(p_mesh);
         ERR_FAIL_NULL(placement);
@@ -81,6 +93,7 @@ namespace godot {
         RenderingServer *rendering = RenderingServer::get_singleton();
         placement->instance = rendering->instance_create2(placement->mesh->get_rid(), placement->scenario);
         rendering->instance_set_transform(placement->instance, placement->transform);
+        rendering->instance_set_layer_mask(placement->instance, placement->layer_mask);
     }
 
     void SceneryMeshRenderingServer::_stream_clear(const RID &p_mesh) {
