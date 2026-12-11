@@ -147,6 +147,8 @@ func instantiate_compiled(
 ) -> void:
     var world_3d:World3D = root.get_world_3d()
     await report_progress(root, PARSE_PROGRESS, SceneryContentNode.LoadStage.INFRASTRUCTURE, "Registering tracks and traction")
+    if is_load_given_up(root):
+        return
     var track_rids:Array[RID] = await _instantiate_infrastructure(root, world_3d, compiled)
     if is_load_given_up(root):
         return
@@ -155,6 +157,8 @@ func instantiate_compiled(
         return
     root._mesh_rids.append_array(SceneryLines.create_meshes(compiled.lines, world_3d.scenario, _lines_material))
     await report_progress(root, OBJECTS_PROGRESS, SceneryContentNode.LoadStage.OBJECTS, "Instancing objects")
+    if is_load_given_up(root):
+        return
     await _attach_objects(root, instantiate_cached_nodes(compiled.nodes), OBJECTS_PROGRESS, VEHICLES_PROGRESS)
     if is_load_given_up(root):
         return
@@ -187,6 +191,8 @@ static func instantiate_trainsets(
     trainset_placed:Callable = Callable()
 ) -> void:
     await report_progress(root, VEHICLES_PROGRESS, SceneryContentNode.LoadStage.VEHICLES, "Instancing vehicles")
+    if is_load_given_up(root):
+        return
     # A trainset on a track that is not built - a road car of a scenery whose roads are not - could
     # never be placed, and still cost whole vehicles: their physics stepped, their drivers and cab
     # logic run (docs/findings-archive.md, 2026-10-03 hundreds of vehicles)
