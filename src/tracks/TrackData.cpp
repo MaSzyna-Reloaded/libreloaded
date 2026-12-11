@@ -28,9 +28,6 @@ namespace godot {
                 "set_kind", "get_kind");
         // the resource's own name (resource_name), bound as the property name too: Resource's own
         // accessors, bound as this class's (godot-cpp binds a method to the class it is of)
-        ClassDB::bind_method(
-                D_METHOD("set_name", "name"), static_cast<void (TrackData::*)(const String &)>(&Resource::set_name));
-        ClassDB::bind_method(D_METHOD("get_name"), static_cast<String (TrackData::*)() const>(&Resource::get_name));
         ADD_PROPERTY(
                 PropertyInfo(Variant::STRING, "name", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_EDITOR), "set_name",
                 "get_name");
@@ -65,7 +62,7 @@ namespace godot {
                 "set_surface", "get_surface");
         BIND_PROPERTY(TrackData, Variant::BOOL, centre_line);
         BIND_PROPERTY(TrackData, Variant::BOOL, shoulder);
-        BIND_PROPERTY(TrackData, Variant::DICTIONARY, meta);
+        BIND_PROPERTY(TrackData, Variant::DICTIONARY, metadata);
         BIND_PROPERTY(TrackData, Variant::FLOAT, formation_height);
         BIND_PROPERTY(TrackData, Variant::FLOAT, formation_width);
         BIND_PROPERTY(TrackData, Variant::FLOAT, formation_slope);

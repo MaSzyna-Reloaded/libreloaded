@@ -48,8 +48,8 @@ namespace godot {
             static Ref<PackedScene> scene_pack(Node *p_root);
 
             bool has(const String &p_path, const String &p_hash = "") const;
-            Ref<Resource> get(const String &p_path, const String &p_hash = "") const;
-            void set(const String &p_path, const Ref<Resource> &p_resource, const String &p_hash = "") const;
+            Ref<Resource> cache_get(const String &p_path, const String &p_hash = "") const;
+            void cache_set(const String &p_path, const Ref<Resource> &p_resource, const String &p_hash = "") const;
             void remove(const String &p_path) const;
             /* Where an entry is kept, for files a cache entry writes beside it (a scenery's chunks):
              * the directory of p_path - the entry's path without its extension - is part of it */

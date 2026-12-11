@@ -191,8 +191,8 @@ namespace godot {
                     Vector2 friction_modifier = Vector2(1.0, 0.0);
                     /* Rail length between joints [m], -1 for a continuous rail */
                     double joint_spacing = -1.0;
-                    /* What a plugin keeps of its own about the track (track_set_meta()) */
-                    Dictionary meta;
+                    /* What a plugin keeps of its own about the track (track_set_metadata()) */
+                    Dictionary metadata;
                     /* Speed limit in km/h, negative for none (TTrack::fVelocity, Track.cpp:851-858) */
                     double velocity = -1.0;
                     /* Vehicles on it by their primary axle, as RailVehicleServer reports them
@@ -430,8 +430,8 @@ namespace godot {
             /* Rail length between joints [m], -1 for a continuous rail */
             double track_get_joint_spacing(const RID &p_track) const;
             /* What a plugin keeps of its own about the track - the core reads none of it */
-            void track_set_meta(const RID &p_track, const Dictionary &p_meta);
-            Dictionary track_get_meta(const RID &p_track) const;
+            void track_set_metadata(const RID &p_track, const Dictionary &p_metadata);
+            Dictionary track_get_metadata(const RID &p_track) const;
             /* Speed limit in km/h, negative for none (TTrack::VelocitySet()) */
             void track_set_velocity(const RID &p_track, double p_velocity);
             /* An axle of the vehicle came onto the track or left it - reported by RailVehicleServer
