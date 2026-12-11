@@ -165,3 +165,12 @@ A fix of our own that is no pull request is named `<order>-local-<what it fixes>
 
   Without it any blur above 0 left the sun's shadows pale and doubled while 0 kept them sharp and
   dark (the scenery's and the cab's blur had to go to 0, 2026-12-11)
+* `0012-local-directional-shadow-atlas-debug-double-precision.patch` - the directional shadow
+  atlas's debug draw (`Viewport.DEBUG_DRAW_DIRECTIONAL_SHADOW_ATLAS`) takes the camera frustum's
+  corners from `Projection::get_endpoints()` into a `Vector3` array and converts them to the
+  floats of its vertex buffer. Without it `DebugEffects::draw_shadow_frustum()` had them written
+  straight into a buffer of 8 x 3 floats, 96 bytes, which a double precision build's `Vector3`s
+  overran by as much again every frame of the mode - the heap broken under whatever touched it
+  next: `double free or corruption` in a dictionary handed to a script, a segfault in the road
+  vehicles' step, `corrupted double-linked list` (MaSzyna-Reloaded/libreloaded#154). Not yet built
+  and run (2026-12-11)
