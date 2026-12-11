@@ -249,6 +249,45 @@ func test_the_shadow_settings_have_their_defaults_as_the_game_runs() -> void:
             SkyEnvironment.POSITIONAL_SHADOW_TEXTURE_QUALITY, "the positional shadow texture quality")
     assert_eq(ProjectSettings.property_get_revert(SkyEnvironment.SHADOW_SCENERY_MAX_DISTANCE_SETTING),
             SkyEnvironment.SHADOW_SCENERY_MAX_DISTANCE, "the sun's shadow distance")
+    assert_eq(ProjectSettings.property_get_revert(SkyEnvironment.SHADOW_CABIN_MAX_DISTANCE_SETTING),
+            SkyEnvironment.SHADOW_CABIN_MAX_DISTANCE, "the sun's shadow distance in a cab")
+    assert_eq(ProjectSettings.property_get_revert(SkyEnvironment.SHADOW_CABIN_SPLIT_SETTINGS[0]),
+            SkyEnvironment.SHADOW_CABIN_SPLITS[0], "the sun's first split in a cab")
+
+
+## In a cab the sun's shadow takes the cab's reach, splits, blur and biases, and the scenery's again
+## once the camera leaves it
+func test_the_sun_s_shadow_takes_the_cab_s_settings_in_a_cab() -> void:
+    var sun:DirectionalLight3D = _sky.get_child(0, true).get_node_or_null(
+            NodePath(ProceduralSkyEnvironment.SUN_NAME)) as DirectionalLight3D
+    var vehicle:RID = VehicleServer.vehicle_create()
+    var controller:RID = VehicleServer.controller_create()
+    VehicleServer.controller_configure(controller, RoadVehicleController.new())
+    VehicleServer.vehicle_bind_controller(vehicle, controller)
+    var cabin:RID = VehicleServer.cabin_create()
+    VehicleServer.vehicle_cabin_attach(vehicle, cabin)
+
+    PlayerServer.player_enter_vehicle(vehicle)
+    await wait_idle_frames(APPLY_FRAMES)
+    assert_eq(PlayerCameraServer.camera_get_mode(), PlayerCameraServer.CAMERA_MODE_CABIN, "the camera is in the cab")
+    assert_almost_eq(sun.directional_shadow_max_distance,
+            float(ProjectSettings.get_setting(SkyEnvironment.SHADOW_CABIN_MAX_DISTANCE_SETTING)), 0.001, "the cab's reach")
+    assert_almost_eq(sun.directional_shadow_split_1,
+            float(ProjectSettings.get_setting(SkyEnvironment.SHADOW_CABIN_SPLIT_SETTINGS[0])), 0.00001, "the cab's split")
+    assert_almost_eq(sun.shadow_normal_bias,
+            float(ProjectSettings.get_setting(SkyEnvironment.SHADOW_CABIN_NORMAL_BIAS_SETTING)), 0.001, "the cab's bias")
+
+    PlayerCameraServer.camera_set_mode(PlayerCameraServer.CAMERA_MODE_FREE)
+    await wait_idle_frames(APPLY_FRAMES)
+    assert_almost_eq(sun.directional_shadow_max_distance,
+            float(ProjectSettings.get_setting(SkyEnvironment.SHADOW_SCENERY_MAX_DISTANCE_SETTING)), 0.001, "the scenery's reach")
+    assert_almost_eq(sun.directional_shadow_split_1,
+            float(ProjectSettings.get_setting(SkyEnvironment.SHADOW_SCENERY_SPLIT_SETTINGS[0])), 0.00001, "the scenery's split")
+
+    PlayerServer.player_leave_vehicle()
+    VehicleServer.vehicle_free(vehicle)
+    VehicleServer.controller_free(controller)
+    VehicleServer.cabin_free(cabin)
 
 
 ## The omni and spot lights' shadows (a street lamp's) have a texture quality of their own: their
