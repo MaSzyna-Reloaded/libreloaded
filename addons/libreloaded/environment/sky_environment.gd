@@ -96,8 +96,8 @@ const SHADOW_SCENERY_BIAS: float = 0.5
 ## Godot's own DirectionalLight3D default. The lookup moves by normal_bias times the texel of a
 ## cascade - at 10 it moved 2.6 m in the last one and the shadow of a mast or a person was gone.
 const SHADOW_SCENERY_NORMAL_BIAS: float = 1.0
-## In a cab the first split covers the cab itself - 0.4 m, 5.3 m and 20 m of a 100 m reach
-const SHADOW_CABIN_SPLITS: Array[float] = [0.004, 0.053, 0.2]
+## In a cab the first split covers the cab itself - 1 m, 5 m and 20 m of a 100 m reach
+const SHADOW_CABIN_SPLITS: Array[float] = [0.01, 0.05, 0.2]
 const SHADOW_CABIN_MAX_DISTANCE: float = 100.0
 ## No blur, as the scenery's (SHADOW_SCENERY_BLUR): the normal bias alone keeps the cab off its own
 ## shadow
