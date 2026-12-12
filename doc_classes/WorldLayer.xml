@@ -30,7 +30,7 @@
 			Lines - the wires of power lines.
 		</member>
 		<member name="meshes" type="ArrayMesh[]" setter="set_meshes" getter="get_meshes" default="[]">
-			Geometry, its surfaces named after the game's material they are drawn with or carrying a material of their own.
+			Geometry, its surfaces named after the material they are drawn with ([ReloadedMaterialServer], [code]&lt;scheme&gt;://&lt;path&gt;[/code]) or carrying a material of their own.
 		</member>
 		<member name="models" type="ModelData[]" setter="set_models" getter="get_models" default="[]">
 			Models of whichever model renderer's backend ([member ModelData.rendering_backend]).

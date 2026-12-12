@@ -17,6 +17,7 @@
 
 #include "scenery/SceneryModelPlacement.hpp"
 #include "utils/RIDHash.hpp"
+#include "utils/ReloadedProviderRegistry.hpp"
 
 namespace godot {
     class ModelRenderingBackend;
@@ -89,7 +90,7 @@ namespace godot {
             static ModelRenderingServer *singleton;
 
             /// The registered backends, by name; each one unregisters before it goes
-            HashMap<StringName, ModelRenderingBackend *> backends;
+            ReloadedProviderRegistry backends{"model rendering backend"};
             /// glare_set_material(), handed to every backend, one registered later as well
             Ref<Material> glare_material;
             /// The backend BACKEND_SETTING names, once registered
@@ -184,8 +185,9 @@ namespace godot {
 
             /// A ModelRenderingBackend, by its ObjectID, draws the models of p_name from now on
             void backend_register(const StringName &p_name, uint64_t p_backend_id);
-            /// The backend's instances are forgotten with it
-            void backend_unregister(const StringName &p_name);
+            /// The backend p_backend_id lets the name p_name go, its instances forgotten with it; refused - an
+            /// error - when another backend is registered as p_name
+            void backend_unregister(const StringName &p_name, uint64_t p_backend_id);
             /// The backend registered as p_name, by its ObjectID; 0 for none
             uint64_t backend_get(const StringName &p_name) const;
             PackedStringArray backend_get_list() const;
@@ -193,6 +195,9 @@ namespace godot {
             /// The model of the name of p_provider's (the default backend for none), shared by every
             /// instance of it while it lives
             Ref<Resource> model_load(const StringName &p_provider, const String &p_name);
+            /// The model named <backend>://<name> (ReloadedUri): the model_load() of the backend registered as its
+            /// scheme, of its path; null - warned - for a name of no backend
+            Ref<Resource> model_load_uri(const String &p_uri);
             /// The files of p_provider's model's materials read ahead, on the calling thread; what it
             /// returns holds them until the build has made the materials
             Variant material_preload(
@@ -208,6 +213,11 @@ namespace godot {
             RID instance_register(
                     const StringName &p_provider, const String &p_name, const PackedStringArray &p_skins,
                     const Transform3D &p_transform, float p_range_begin, float p_range_end, const RID &p_scenario);
+            /// instance_register() of the model named <backend>://<name> (model_load_uri()); an invalid RID - warned -
+            /// for a name of no backend
+            RID instance_register_uri(
+                    const String &p_uri, const PackedStringArray &p_skins, const Transform3D &p_transform,
+                    float p_range_begin, float p_range_end, const RID &p_scenario);
             void instance_free(const RID &p_instance);
             /// Builds (or builds again) what the instance draws; instance_built when done
             void instance_build(const RID &p_instance);

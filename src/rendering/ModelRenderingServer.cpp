@@ -33,10 +33,12 @@ namespace godot {
     void ModelRenderingServer::_bind_methods() {
         ClassDB::bind_method(
                 D_METHOD("backend_register", "name", "backend_id"), &ModelRenderingServer::backend_register);
-        ClassDB::bind_method(D_METHOD("backend_unregister", "name"), &ModelRenderingServer::backend_unregister);
+        ClassDB::bind_method(
+                D_METHOD("backend_unregister", "name", "backend_id"), &ModelRenderingServer::backend_unregister);
         ClassDB::bind_method(D_METHOD("backend_get", "name"), &ModelRenderingServer::backend_get);
         ClassDB::bind_method(D_METHOD("backend_get_list"), &ModelRenderingServer::backend_get_list);
         ClassDB::bind_method(D_METHOD("model_load", "provider", "name"), &ModelRenderingServer::model_load);
+        ClassDB::bind_method(D_METHOD("model_load_uri", "uri"), &ModelRenderingServer::model_load_uri);
         ClassDB::bind_method(
                 D_METHOD("material_preload", "provider", "model", "data_path", "skins", "max_texture_size"),
                 &ModelRenderingServer::material_preload);
@@ -48,6 +50,9 @@ namespace godot {
                         "instance_register", "provider", "name", "skins", "transform", "range_begin", "range_end",
                         "scenario"),
                 &ModelRenderingServer::instance_register);
+        ClassDB::bind_method(
+                D_METHOD("instance_register_uri", "uri", "skins", "transform", "range_begin", "range_end", "scenario"),
+                &ModelRenderingServer::instance_register_uri);
         ClassDB::bind_method(D_METHOD("instance_free", "instance"), &ModelRenderingServer::instance_free);
         ClassDB::bind_method(D_METHOD("instance_build", "instance"), &ModelRenderingServer::instance_build);
         ClassDB::bind_method(
@@ -235,8 +240,9 @@ namespace godot {
         ModelRenderingBackend *backend =
                 Object::cast_to<ModelRenderingBackend>(ObjectDB::get_instance(ObjectID(p_backend_id)));
         ERR_FAIL_NULL(backend);
-        ERR_FAIL_COND_MSG(backends.has(p_name), "A model rendering backend is registered already: " + p_name);
-        backends[p_name] = backend;
+        if (!backends.provider_register(p_name, p_backend_id)) {
+            return;
+        }
         backend->glare_set_material(glare_material);
         backend->connect(
                 ModelRenderingBackend::instance_created_signal,
@@ -255,12 +261,11 @@ namespace godot {
         }
     }
 
-    void ModelRenderingServer::backend_unregister(const StringName &p_name) {
-        ModelRenderingBackend **found = backends.getptr(p_name);
-        if (found == nullptr) {
+    void ModelRenderingServer::backend_unregister(const StringName &p_name, const uint64_t p_backend_id) {
+        ModelRenderingBackend *backend = Object::cast_to<ModelRenderingBackend>(backends.provider_get_object(p_name));
+        if (backend == nullptr || !backends.provider_unregister(p_name, p_backend_id)) {
             return;
         }
-        ModelRenderingBackend *backend = *found;
         backend->disconnect(
                 ModelRenderingBackend::instance_created_signal,
                 callable_mp(this, &ModelRenderingServer::_on_instance_created).bind(p_name));
@@ -282,32 +287,26 @@ namespace godot {
         for (const RID &instance: forgotten) {
             instance_backends.erase(instance);
         }
-        backends.erase(p_name);
         if (default_backend == p_name) {
             default_backend = StringName();
         }
     }
 
     uint64_t ModelRenderingServer::backend_get(const StringName &p_name) const {
-        ModelRenderingBackend *const *backend = backends.getptr(p_name);
-        return backend != nullptr ? (*backend)->get_instance_id() : 0;
+        return backends.provider_get(p_name);
     }
 
     PackedStringArray ModelRenderingServer::backend_get_list() const {
-        PackedStringArray result;
-        for (const KeyValue<StringName, ModelRenderingBackend *> &entry: backends) {
-            result.push_back(entry.key);
-        }
-        return result;
+        return backends.provider_get_list();
     }
 
     /// Read on the streaming worker threads as well: the backends are registered as the servers are
     /// made, before any model is loaded
     ModelRenderingBackend *ModelRenderingServer::_get_backend(const StringName &p_provider) const {
         const StringName &name = p_provider.is_empty() ? default_backend : p_provider;
-        ModelRenderingBackend *const *found = backends.getptr(name);
-        ERR_FAIL_NULL_V_MSG(found, nullptr, "No model rendering backend: \"" + name + "\"");
-        return *found;
+        ModelRenderingBackend *backend = Object::cast_to<ModelRenderingBackend>(backends.provider_get_object(name));
+        ERR_FAIL_NULL_V_MSG(backend, nullptr, "No model rendering backend: \"" + name + "\"");
+        return backend;
     }
 
     ModelRenderingBackend *ModelRenderingServer::_get_instance_backend(const RID &p_instance) const {
@@ -316,9 +315,10 @@ namespace godot {
     }
 
     void ModelRenderingServer::_on_instance_created(const RID &p_instance, const StringName &p_backend) {
-        ModelRenderingBackend **found = backends.getptr(p_backend);
-        ERR_FAIL_NULL(found);
-        instance_backends[p_instance] = *found;
+        ModelRenderingBackend *backend =
+                Object::cast_to<ModelRenderingBackend>(backends.provider_get_object(p_backend));
+        ERR_FAIL_NULL(backend);
+        instance_backends[p_instance] = backend;
     }
 
     void ModelRenderingServer::_on_instance_built(const RID &p_instance) {
@@ -358,6 +358,12 @@ namespace godot {
         return backend->model_load(p_name);
     }
 
+    Ref<Resource> ModelRenderingServer::model_load_uri(const String &p_uri) {
+        String path;
+        ModelRenderingBackend *backend = Object::cast_to<ModelRenderingBackend>(backends.provider_resolve(p_uri, path));
+        return backend != nullptr ? backend->model_load(path) : Ref<Resource>();
+    }
+
     Variant ModelRenderingServer::material_preload(
             const StringName &p_provider, const Ref<Resource> &p_model, const String &p_data_path,
             const PackedStringArray &p_skins, const int p_max_texture_size) {
@@ -380,6 +386,16 @@ namespace godot {
         ModelRenderingBackend *backend = _get_backend(p_provider);
         ERR_FAIL_NULL_V(backend, RID());
         return backend->instance_register(p_name, p_skins, p_transform, p_range_begin, p_range_end, p_scenario);
+    }
+
+    RID ModelRenderingServer::instance_register_uri(
+            const String &p_uri, const PackedStringArray &p_skins, const Transform3D &p_transform,
+            const float p_range_begin, const float p_range_end, const RID &p_scenario) {
+        String path;
+        ModelRenderingBackend *backend = Object::cast_to<ModelRenderingBackend>(backends.provider_resolve(p_uri, path));
+        return backend != nullptr
+                       ? backend->instance_register(path, p_skins, p_transform, p_range_begin, p_range_end, p_scenario)
+                       : RID();
     }
 
     void ModelRenderingServer::instance_free(const RID &p_instance) {
@@ -479,8 +495,8 @@ namespace godot {
 
     void ModelRenderingServer::glare_set_material(const Ref<Material> &p_material) {
         glare_material = p_material;
-        for (const KeyValue<StringName, ModelRenderingBackend *> &backend: backends) {
-            backend.value->glare_set_material(p_material);
+        for (const String &name: backends.provider_get_list()) {
+            Object::cast_to<ModelRenderingBackend>(backends.provider_get_object(name))->glare_set_material(p_material);
         }
     }
 
@@ -884,8 +900,9 @@ namespace godot {
 
     /// The backend that drew the head's instance knows it
     RID ModelRenderingServer::signal_head_get_instance(const RID &p_signal_head) const {
-        for (const KeyValue<StringName, ModelRenderingBackend *> &item: backends) {
-            const RID instance = item.value->signal_head_get_instance(p_signal_head);
+        for (const String &name: backends.provider_get_list()) {
+            const RID instance = Object::cast_to<ModelRenderingBackend>(backends.provider_get_object(name))
+                                         ->signal_head_get_instance(p_signal_head);
             if (instance.is_valid()) {
                 return instance;
             }

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="ReloadedMaterialProvider" inherits="RefCounted" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		A source of the materials the world names.
+	</brief_description>
+	<description>
+		The materials of the scheme it is registered as with [ReloadedMaterialServer] ([method ReloadedMaterialServer.provider_register]), each by its path - the rest of its name, [code]&lt;scheme&gt;://&lt;path&gt;[/code]. It delivers materials that exist - one instance a name, as long as it lives - and makes none per request. A plugin's provider derives from this one, overriding [method _material_get] and the rest, and is made, held and registered by whoever has its materials: the plugin's [ReloadedRuntimePlugin], or what mounts a pack of them - the server is handed its ObjectID and holds it until it unregisters. It is asked on any thread: a call outlives an unregistration meanwhile.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="_material_get" qualifiers="virtual const">
+			<return type="Material" />
+			<param index="0" name="path" type="String" />
+			<param index="1" name="options" type="Dictionary" />
+			<description>
+				The material of [param path], null for none. [param options]: [ReloadedMaterialServer]'s, by its [enum ReloadedMaterialServer.Option].
+			</description>
+		</method>
+		<method name="_material_get_texture_length" qualifiers="virtual const">
+			<return type="float" />
+			<param index="0" name="path" type="String" />
+			<description>
+				The length the material's texture covers along a track [lb]m[rb], -1 when it declares none.
+			</description>
+		</method>
+		<method name="_material_get_texture_size" qualifiers="virtual const">
+			<return type="Vector2i" />
+			<param index="0" name="path" type="String" />
+			<description>
+				The size of the material's texture in texels, zero when unknown.
+			</description>
+		</method>
+		<method name="material_get" qualifiers="const">
+			<return type="Material" />
+			<param index="0" name="path" type="String" />
+			<param index="1" name="options" type="Dictionary" />
+			<description>
+				The material of [param path] ([method _material_get]), null for none.
+			</description>
+		</method>
+		<method name="material_get_texture_length" qualifiers="const">
+			<return type="float" />
+			<param index="0" name="path" type="String" />
+			<description>
+				The length the material's texture covers along a track [lb]m[rb] ([method _material_get_texture_length]), -1 when it declares none.
+			</description>
+		</method>
+		<method name="material_get_texture_size" qualifiers="const">
+			<return type="Vector2i" />
+			<param index="0" name="path" type="String" />
+			<description>
+				The size of the material's texture in texels ([method _material_get_texture_size]), zero when unknown.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="weathered" type="bool" setter="set_weathered" getter="get_weathered" default="false">
+			Its materials lay the environment's weather over themselves: [WorldMeshPlacement] lays no snow over them.
+		</member>
+	</members>
+</class>

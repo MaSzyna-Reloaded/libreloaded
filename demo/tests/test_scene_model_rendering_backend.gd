@@ -15,6 +15,8 @@ const POSE_SHIFT:Vector3 = Vector3(0.0, 0.0, 5.0)
 const PLACEMENT_RANGE:float = 50.0
 const CAMERA_AWAY:Vector3 = Vector3(4000.0, 0.0, 0.0)
 const STREAM_TIMEOUT_SEC:float = 5.0
+## Between a URI's scheme - the backend's name - and its path (ReloadedUri)
+const URI_SEPARATOR:String = "://"
 
 var _instance:RID = RID()
 
@@ -43,6 +45,25 @@ func _built_gi_modes(kind:ModelRenderingServer.InstanceKind) -> Array[GeometryIn
     for mesh:Node in attached.find_children("*", "MeshInstance3D", true, false):
         modes.append((mesh as MeshInstance3D).gi_mode)
     return modes
+
+
+func test_a_model_is_found_by_the_uri_of_its_backend() -> void:
+    var uri:String = BACKEND + URI_SEPARATOR + MODEL
+    assert_eq(ReloadedUri.scheme(uri), String(BACKEND), "the backend is the URI's scheme")
+    assert_eq(ModelRenderingServer.model_load_uri(uri), ModelRenderingServer.model_load(BACKEND, MODEL),
+            "the backend's model of the URI's path, the one instance of it")
+    _instance = ModelRenderingServer.instance_register_uri(uri, PackedStringArray(), Transform3D(), 0.0,
+            PLACEMENT_RANGE, RID())
+    assert_true(_instance.is_valid(), "a placement registered by the URI")
+
+
+func test_a_model_of_no_backend_by_its_uri_is_none() -> void:
+    assert_null(ModelRenderingServer.model_load_uri("unknown" + URI_SEPARATOR + MODEL),
+            "a scheme no backend is registered as has no model")
+    assert_push_warning("unknown", "warned of, naming the URI")
+    assert_false(ModelRenderingServer.instance_register_uri(MODEL, PackedStringArray(), Transform3D(), 0.0,
+            PLACEMENT_RANGE, RID()).is_valid(), "a name of no scheme registers nothing")
+    assert_push_warning(MODEL, "warned of, naming the URI")
 
 
 ## The segment from in front of the hull along -Z, through its middle

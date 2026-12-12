@@ -4,41 +4,73 @@
 		The materials the world names.
 	</brief_description>
 	<description>
-		A track's rails and bed and a mesh's surfaces take their materials by the name the data gives them. The core knows no material data: a plugin provides them ([method material_set_provider]); without one nothing is found, and whatever asks draws with its own default.
+		A track's rails and bed and a mesh's surfaces take their materials by the name the data gives them: a URI, [code]&lt;scheme&gt;://&lt;path&gt;[/code], as an asset is named - the scheme the name a [ReloadedMaterialProvider] is registered as ([method provider_register]), the path its own name of the material ([ReloadedUri]). The core knows no material data and has no provider of its own: each plugin registers its own, from its [ReloadedRuntimePlugin], and so does whatever mounts a pack of materials. A provider delivers materials that exist, one instance a name. A name of no scheme, or of one no provider is registered as, has no material - whatever asks draws with its own default - and it is warned of.
 	</description>
 	<tutorials>
 	</tutorials>
 	<methods>
 		<method name="material_get" qualifiers="const">
 			<return type="Material" />
-			<param index="0" name="name" type="String" />
+			<param index="0" name="uri" type="String" />
 			<param index="1" name="options" type="Dictionary" default="{}" />
 			<description>
-				The material of [param name], null when there is none or no provider. [param options]: [code]cull_disabled[/code] (bool) - it draws both faces.
+				The material of [param uri], null when there is none or no provider of its scheme. [param options]: by [enum Option], e.g. [code]{ReloadedMaterialServer.OPTION_CULL_DISABLED: true}[/code].
 			</description>
 		</method>
 		<method name="material_get_texture_length" qualifiers="const">
 			<return type="float" />
-			<param index="0" name="name" type="String" />
+			<param index="0" name="uri" type="String" />
 			<description>
 				The length the material's texture covers along a track [lb]m[rb], -1 when the material declares none.
 			</description>
 		</method>
+		<method name="material_get_weathered" qualifiers="const">
+			<return type="bool" />
+			<param index="0" name="uri" type="String" />
+			<description>
+				Whether the material of [param uri] lays the environment's weather over itself - its provider's [member ReloadedMaterialProvider.weathered]; [WorldMeshPlacement] lays no snow over it then.
+			</description>
+		</method>
 		<method name="material_get_texture_size" qualifiers="const">
 			<return type="Vector2i" />
-			<param index="0" name="name" type="String" />
+			<param index="0" name="uri" type="String" />
 			<description>
 				The size of the material's texture in texels, zero when unknown.
 			</description>
 		</method>
-		<method name="material_set_provider">
-			<return type="void" />
-			<param index="0" name="material" type="Callable" />
-			<param index="1" name="texture_size" type="Callable" />
-			<param index="2" name="texture_length" type="Callable" />
+		<method name="provider_get" qualifiers="const">
+			<return type="int" />
+			<param index="0" name="name" type="StringName" />
 			<description>
-				What finds the materials: [code]material(name, options) -&gt; Material[/code], [code]texture_size(name) -&gt; Vector2i[/code], [code]texture_length(name) -&gt; float[/code].
+				The [ReloadedMaterialProvider] registered as [param name], by its ObjectID; 0 for none.
+			</description>
+		</method>
+		<method name="provider_get_list" qualifiers="const">
+			<return type="PackedStringArray" />
+			<description>
+				The names the providers are registered as.
+			</description>
+		</method>
+		<method name="provider_register">
+			<return type="void" />
+			<param index="0" name="name" type="StringName" />
+			<param index="1" name="provider_id" type="int" />
+			<description>
+				A [ReloadedMaterialProvider], by its ObjectID, supplies the materials of the scheme [param name] from now on. Refused - an error - while another provider is registered as [param name]: a name is one provider's until it unregisters.
+			</description>
+		</method>
+		<method name="provider_unregister">
+			<return type="void" />
+			<param index="0" name="name" type="StringName" />
+			<param index="1" name="provider_id" type="int" />
+			<description>
+				The provider of the ObjectID [param provider_id] lets the name [param name] go: its names have no material any more. Refused - an error - while another provider is registered as [param name]: only the one registered as a name lets it go. A registered provider is held by the server until it is let go.
 			</description>
 		</method>
 	</methods>
+	<constants>
+		<constant name="OPTION_CULL_DISABLED" value="0" enum="Option">
+			The material draws both faces (bool).
+		</constant>
+	</constants>
 </class>
