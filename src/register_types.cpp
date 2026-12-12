@@ -37,6 +37,7 @@
 #include "rendering/ModelRenderingBackend.hpp"
 #include "rendering/ModelRenderingServer.hpp"
 #include "rendering/PlanarMirror3D.hpp"
+#include "rendering/ReloadedMaterialProvider.hpp"
 #include "rendering/ReloadedMaterialServer.hpp"
 #include "rendering/ReloadedModel3D.hpp"
 #include "rendering/SceneModelRenderingBackend.hpp"
@@ -100,6 +101,7 @@
 #include "utils/ProcessMemory.hpp"
 #include "utils/ReloadedProjectSetting.hpp"
 #include "utils/ReloadedTranslationServer.hpp"
+#include "utils/ReloadedUri.hpp"
 #include "utils/Units.hpp"
 #include "utils/UserSettings.hpp"
 #include "utils/UserSettingsProvider.hpp"
@@ -239,6 +241,7 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         GDREGISTER_CLASS(UserSettingsFileProvider);
         GDREGISTER_CLASS(ProcessMemory);
         GDREGISTER_ABSTRACT_CLASS(ReloadedProjectSetting);
+        GDREGISTER_ABSTRACT_CLASS(ReloadedUri);
         GDREGISTER_CLASS(SimulationServer);
         GDREGISTER_CLASS(SimulationRuntime);
         GDREGISTER_CLASS(GameDataServer);
@@ -261,6 +264,7 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         GDREGISTER_CLASS(GltfAnimationExtras);
         GDREGISTER_CLASS(GltfMaterialsVariants);
         GDREGISTER_CLASS(ReloadedMaterialServer);
+        GDREGISTER_CLASS(ReloadedMaterialProvider);
         GDREGISTER_CLASS(ReloadedModel3D);
         GDREGISTER_CLASS(SmokeSource);
         GDREGISTER_CLASS(SmokeServer);
@@ -747,7 +751,8 @@ void uninitialize_libreloaded_module(const ModuleInitializationLevel p_level) {
     }
     if (scene_model_rendering_backend != nullptr) {
         if (model_rendering_server_singleton != nullptr) {
-            model_rendering_server_singleton->backend_unregister(SceneModelRenderingBackend::NAME); // 13b
+            model_rendering_server_singleton->backend_unregister(
+                    SceneModelRenderingBackend::NAME, scene_model_rendering_backend->get_instance_id()); // 13b
         }
         memdelete(scene_model_rendering_backend);
         scene_model_rendering_backend = nullptr;

@@ -6,12 +6,12 @@ class_name WorldMeshPlacement
 ## provider of its world's sectors). Drawn by SceneryMeshRenderingServer as long as its cell is
 ## supplied: the mesh goes with it.
 
-## The snow laid over a surface's own material - a roof's orthophoto, a facade - which has no weather
-## of its own: its next pass. Not in the editor: a tool saving the world's meshes (the scenery
-## importer) would write it into the world's files
+## The snow laid over a surface's material that has no weather of its own - a roof's orthophoto, a
+## material of a pack (ReloadedMaterialProvider.weathered not set): its next pass. Not in the editor:
+## a tool saving the world's meshes would write it into the world's files
 const SNOW_OVERLAY:ShaderMaterial = preload("res://addons/libreloaded/environment/snow_overlay.tres")
-## A surface's normal map, which the snow lies by: a ShaderMaterial's parameter of this name (a
-## facade's), a StandardMaterial3D's normal_texture; SNOW_OVERLAY's own of this name gets it
+## A surface's normal map, which the snow lies by: a ShaderMaterial's parameter of this name, a
+## StandardMaterial3D's normal_texture; SNOW_OVERLAY's own of this name gets it
 const NORMAL_TEXTURE:StringName = &"texture_normal"
 
 var mesh:ArrayMesh
@@ -32,17 +32,20 @@ func _init(placed_mesh:ArrayMesh = null, placed_transform:Transform3D = Transfor
 
 
 ## The placement drawn in `scenario` - the consumer of CONTENT_MESHES (SceneryServer): a surface
-## named after the game's material (ReloadedMaterialServer) gets that material, one with its own (an
-## orthophoto, a facade) keeps it, the environment's snow over it in a game (SNOW_OVERLAY, by its
-## normal map when it has one). Its RID,
+## named after a material (ReloadedMaterialServer, <scheme>://<path>) gets it, one with its own (an
+## orthophoto) keeps it, the environment's snow over either in a game unless the material lays the
+## weather itself (SNOW_OVERLAY, by its normal map when it has one). Its RID,
 ## for SceneryMeshRenderingServer.mesh_free()
 static func create_mesh(placement:WorldMeshPlacement, scenario:RID) -> RID:
     for surface:int in placement.mesh.get_surface_count():
         var material:Material = placement.mesh.surface_get_material(surface)
+        var weathered:bool = false
         if not material:
-            placement.mesh.surface_set_material(surface,
-                    ReloadedMaterialServer.material_get(placement.mesh.surface_get_name(surface)))
-        elif not material.next_pass and not Engine.is_editor_hint():
+            var material_name:String = placement.mesh.surface_get_name(surface)
+            material = ReloadedMaterialServer.material_get(material_name)
+            weathered = material and ReloadedMaterialServer.material_get_weathered(material_name)
+            placement.mesh.surface_set_material(surface, material)
+        if material and not weathered and not material.next_pass and not Engine.is_editor_hint():
             material.next_pass = _snow_overlay(material)
     var mesh_rid:RID = SceneryMeshRenderingServer.mesh_create(placement.mesh, placement.transform, placement.range_end, scenario)
     if placement.decals_received:

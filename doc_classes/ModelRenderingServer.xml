@@ -34,8 +34,9 @@
 		<method name="backend_unregister">
 			<return type="void" />
 			<param index="0" name="name" type="StringName" />
+			<param index="1" name="backend_id" type="int" />
 			<description>
-				Takes the backend [param name] away; its instances are forgotten with it.
+				The backend of the instance id [param backend_id] lets the name [param name] go; its instances are forgotten with it. Refused - an error - while another backend is registered as [param name]: only the one registered as a name lets it go.
 			</description>
 		</method>
 		<method name="glare_set_material">
@@ -205,6 +206,18 @@
 			<description>
 				Registers a placement of the model of [param name] of the backend [param provider] (the default one for none) for streaming instead of building it right away. Nothing is loaded or built until [SceneryStreamingServer]'s camera comes within [param range_end] of the chunk the [param transform] falls into; the instance is cleared again when the camera leaves. [param range_end] of [code]0[/code] (a scenery node that declares no range) means the global draw distance.
 				Without a streaming camera a registered instance is never built. Free it with [method instance_free] like any other instance.
+			</description>
+		</method>
+		<method name="instance_register_uri">
+			<return type="RID" />
+			<param index="0" name="uri" type="String" />
+			<param index="1" name="skins" type="PackedStringArray" />
+			<param index="2" name="transform" type="Transform3D" />
+			<param index="3" name="range_begin" type="float" />
+			<param index="4" name="range_end" type="float" />
+			<param index="5" name="scenario" type="RID" />
+			<description>
+				[method instance_register] of the model named [code]&lt;backend&gt;://&lt;name&gt;[/code] ([ReloadedUri]): the backend registered as its scheme registers its path. An invalid RID, warned of, for a name of no scheme or of one no backend is registered as.
 			</description>
 		</method>
 		<method name="instance_set_channels">
@@ -461,6 +474,13 @@
 			<param index="1" name="name" type="String" />
 			<description>
 				The model of the name of the backend [param provider] (the default one for none), loaded once and shared by every instance of it. The backend finds its file by the name.
+			</description>
+		</method>
+		<method name="model_load_uri">
+			<return type="Resource" />
+			<param index="0" name="uri" type="String" />
+			<description>
+				The model named [code]&lt;backend&gt;://&lt;name&gt;[/code] ([ReloadedUri]): [method model_load] of the backend registered as its scheme, of its path. Null, warned of, for a name of no scheme or of one no backend is registered as.
 			</description>
 		</method>
 		<method name="signal_head_get_instance" qualifiers="const">

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="ReloadedUri" inherits="Object" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The name of a resource the data gives it, taken apart.
+	</brief_description>
+	<description>
+		A resource the data names - a material, a model - is named [code]&lt;scheme&gt;://&lt;path&gt;[/code]: its scheme names whoever provides it, a provider registered with the manager of its kind ([ReloadedMaterialServer], [ModelRenderingServer]), the kind known from where the name stands; its path is that provider's own name of it. A name of an empty scheme, or with no [code]://[/code], is no URI.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="path" qualifiers="static">
+			<return type="String" />
+			<param index="0" name="uri" type="String" />
+			<description>
+				What follows the scheme of [param uri]; [code]""[/code] when it is no URI.
+			</description>
+		</method>
+		<method name="scheme" qualifiers="static">
+			<return type="String" />
+			<param index="0" name="uri" type="String" />
+			<description>
+				The scheme of [param uri]; [code]""[/code] when it is no URI.
+			</description>
+		</method>
+	</methods>
+</class>

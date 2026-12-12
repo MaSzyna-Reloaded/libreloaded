@@ -26,8 +26,8 @@ namespace godot {
             TypedArray<TrackData> tracks;
             TypedArray<TractionData> traction;
             TypedArray<PowerSourceData> power_sources;
-            /* Geometry, its surfaces named after the game's material they are drawn with
-             * (ReloadedMaterialServer) or carrying a material of their own */
+            /* Geometry, its surfaces named after the material they are drawn with (ReloadedMaterialServer:
+             * <scheme>://<path>) or carrying a material of their own */
             TypedArray<ArrayMesh> meshes;
             /* How far the meshes are drawn from [m]; 0: the draw distance */
             double range_end = 0.0;

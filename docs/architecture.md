@@ -305,8 +305,16 @@ empty, the project setting is used.
 | Tracks | a `TrackRenderingBackend` that builds the meshes of tracks | `TrackRenderingServer.backend_register()` | `TrackData.rendering_backend`, or the setting `reloaded/tracks/backend` |
 | Traction | a `TractionRenderingBackend` that builds the meshes of the overhead line | `TractionRenderingServer.backend_register()` | `TractionData.rendering_backend`, or the setting `reloaded/traction/backend` |
 
-Materials are not a backend. A plugin sets one provider of materials and texture sizes with
-`ReloadedMaterialServer.material_set_provider()`.
+Materials are not a backend. A material is named by a URI, `<scheme>://<path>` (`ReloadedUri`):
+its scheme is the name a `ReloadedMaterialProvider` is registered as
+(`ReloadedMaterialServer.provider_register()`), its path that provider's own name of it. A plugin
+registers its provider from its runtime plugin; whoever mounts a pack of materials registers one
+for the pack. A provider delivers materials that exist, one instance a name, and makes none per
+request. A model is reached the same way (`ModelRenderingServer.model_load_uri()`,
+`instance_register_uri()`): the scheme is the backend's name. Both managers keep their providers
+in a `ReloadedProviderRegistry`, a name one provider's until it unregisters - only it, by its
+ObjectID, lets the name go; a `RefCounted` provider is held while registered and through every call
+resolved to it.
 
 The core has its own backends: `SceneModelRenderingBackend` for models, `standard` for tracks and
 `plain` for traction. A backend must unregister itself before it is freed.

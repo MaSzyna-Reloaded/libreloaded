@@ -193,6 +193,13 @@ Our own classes still in GDScript, fixed when their base moves to C++:
 The MaSzyna-specific scripts of `addons/libreloaded/` outside `legacy/` (e.g. `sound/maszyna_*`)
 are still to decide and move (preload/`res://` paths and `.tscn`/`.tres` references follow).
 
+* **Providers by URI on the other registries.** `ReloadedMaterialServer` and
+  `ModelRenderingServer` keep their providers in a `ReloadedProviderRegistry` and resolve
+  `<scheme>://<path>` (`ReloadedUri`); `SceneryServer.provider_register()`,
+  `VehicleCatalogServer.provider_register()`, `TrackRenderingServer.backend_register()` and
+  `TractionRenderingServer.backend_register()` still keep their own map of the same shape, and take
+  no URI. They move onto the registry when a name of theirs is to be a URI.
+
 ## Player and HUD
 
 The game's screens and HUD are the game repository's (`MaSzyna-Reloaded/maszyna-reloaded`), and
