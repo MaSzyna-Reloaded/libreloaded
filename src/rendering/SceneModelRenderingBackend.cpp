@@ -17,6 +17,8 @@
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/geometry3d.hpp>
 #include <godot_cpp/classes/geometry_instance3d.hpp>
+#include <godot_cpp/classes/gltf_document.hpp>
+#include <godot_cpp/classes/gltf_state.hpp>
 #include <godot_cpp/classes/light3d.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/omni_light3d.hpp>
@@ -95,9 +97,41 @@ namespace godot {
         BIND_PROPERTY(SceneModelRenderingBackend, Variant::STRING, model_dir);
     }
 
+    namespace {
+        /* The extensions of a glTF file - a binary one and one of JSON */
+        const char *const GLTF_BINARY_EXTENSION = "glb";
+        const char *const GLTF_EXTENSION = "gltf";
+    } // namespace
+
+    /* A glTF file of no import of its own (a model of a folder outside the project, or of a pack) read
+     * as a scene by GLTFDocument - its extensions registered with it (GltfLightUnits...) making its
+     * nodes as an import does - and packed; kept by its path while it is used, as a loaded one is */
     Ref<Resource> SceneModelRenderingBackend::model_load(const String &p_name) {
-        return ResourceLoader::get_singleton()->load(
-                model_dir.is_empty() ? p_name : model_dir.path_join(p_name), "PackedScene");
+        const String path = model_dir.is_empty() ? p_name : model_dir.path_join(p_name);
+        ResourceLoader *loader = ResourceLoader::get_singleton();
+        const String extension = path.get_extension().to_lower();
+        if ((extension != GLTF_BINARY_EXTENSION && extension != GLTF_EXTENSION) ||
+            loader->exists(path, "PackedScene")) {
+            return loader->load(path, "PackedScene");
+        }
+        if (loader->has_cached(path)) {
+            return loader->get_cached_ref(path);
+        }
+        Ref<GLTFDocument> document;
+        document.instantiate();
+        Ref<GLTFState> state;
+        state.instantiate();
+        ERR_FAIL_COND_V_MSG(
+                document->append_from_file(path, state) != OK, Ref<Resource>(), "Cannot read the glTF " + path);
+        Node *root = document->generate_scene(state);
+        ERR_FAIL_NULL_V_MSG(root, Ref<Resource>(), "Cannot make a scene of the glTF " + path);
+        Ref<PackedScene> scene;
+        scene.instantiate();
+        const Error packed = scene->pack(root);
+        memdelete(root);
+        ERR_FAIL_COND_V_MSG(packed != OK, Ref<Resource>(), "Cannot pack the scene of the glTF " + path);
+        scene->take_over_path(path);
+        return scene;
     }
 
     Variant SceneModelRenderingBackend::material_preload(

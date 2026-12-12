@@ -18,8 +18,9 @@
 
 namespace godot {
     /* Godot's scenes as models (ModelRenderingServer's backend NAME): a model is a PackedScene by its
-     * path (a .tscn, a .scn, an imported .glb) - in its model_dir, of one given (a backend of a folder's
-     * own files, registered under a name of its own) -, a part is a node of it by its path from the scene's
+     * path (a .tscn, a .scn, a .glb or a .gltf - imported, or read as it is: model_load()) - in its
+     * model_dir, of one given (a backend of a folder's own files, registered under a name of its own) -,
+     * a part is a node of it by its path from the scene's
      * root ("Bogie_A/Axle_A1"), or by its name alone where no other node has it. An instance draws
      * the scene's meshes with RenderingServer instances (INSTANCER_OPTIMIZED) or as the scene's own
      * nodes under the attached node (INSTANCER_NODES); a streamed placement (instance_register()) is

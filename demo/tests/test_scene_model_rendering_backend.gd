@@ -1332,3 +1332,48 @@ func test_a_part_repeated_is_drawn_as_many_times_as_given_or_set() -> void:
         ModelRenderingServer.instance_free(_instance)
         _instance = RID()
     DirAccess.remove_absolute(ProjectSettings.globalize_path(REPEAT_MODEL))
+
+
+## A folder outside the project and a glTF model in it of no import of its own - an area light casting shadows - the
+## name a backend of the folder is registered as, and the light's rectangle [m]
+const GLTF_DIR:String = "user://scene_model_gltf"
+const GLTF_MODEL:String = "lamp.gltf"
+const GLTF_BACKEND:StringName = &"scene_model_gltf"
+const GLTF_AREA_SIZE:Vector2 = Vector2(10.2, 1.4)
+
+
+func test_a_gltf_file_of_no_import_is_read_as_a_scene() -> void:
+    var dir:String = ProjectSettings.globalize_path(GLTF_DIR)
+    DirAccess.make_dir_recursive_absolute(dir)
+    var gltf:Dictionary = {
+        "asset": {"version": "2.0"},
+        "extensionsUsed": ["KHR_lights_punctual"],
+        "extensions": {"KHR_lights_punctual": {"lights": [{"type": "point", "intensity": 1300.0}]}},
+        "scene": 0,
+        "scenes": [{"nodes": [0]}],
+        "nodes": [{"name": "Lamp", "extensions": {"KHR_lights_punctual": {"light": 0}},
+                "extras": {"light_shape": "area", "area_size": [GLTF_AREA_SIZE.x, GLTF_AREA_SIZE.y],
+                        "light_shadows": true}}],
+    }
+    var file:FileAccess = FileAccess.open(dir.path_join(GLTF_MODEL), FileAccess.WRITE)
+    file.store_string(JSON.stringify(gltf))
+    file.close()
+    var backend:SceneModelRenderingBackend = SceneModelRenderingBackend.new()
+    backend.model_dir = dir
+    ModelRenderingServer.backend_register(GLTF_BACKEND, backend.get_instance_id())
+
+    var model:PackedScene = ModelRenderingServer.model_load(GLTF_BACKEND, GLTF_MODEL) as PackedScene
+    assert_not_null(model, "read as a scene")
+    if model:
+        var root:Node = model.instantiate()
+        var lamp:AreaLight3D = root.find_child("Lamp", true, false) as AreaLight3D
+        assert_not_null(lamp, "its light made by the extensions registered, as an import makes it")
+        if lamp:
+            assert_eq(lamp.area_size, GLTF_AREA_SIZE, "of its rectangle")
+            assert_true(lamp.shadow_enabled, "casting shadows")
+        root.free()
+        assert_same(ModelRenderingServer.model_load(GLTF_BACKEND, GLTF_MODEL), model, "read once while it is used")
+    ModelRenderingServer.backend_unregister(GLTF_BACKEND, backend.get_instance_id())
+    backend.free()
+    DirAccess.remove_absolute(dir.path_join(GLTF_MODEL))
+    DirAccess.remove_absolute(dir)
