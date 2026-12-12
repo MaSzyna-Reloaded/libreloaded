@@ -8,6 +8,7 @@
 #include "simulation/SimulationServer.hpp"
 #include "utils/ReloadedProjectSetting.hpp"
 #include <godot_cpp/classes/animation_player.hpp>
+#include <godot_cpp/classes/area_light3d.hpp>
 
 #include <godot_cpp/classes/base_material3d.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
@@ -18,6 +19,7 @@
 #include <godot_cpp/classes/geometry_instance3d.hpp>
 #include <godot_cpp/classes/light3d.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
+#include <godot_cpp/classes/omni_light3d.hpp>
 #include <godot_cpp/classes/physics_server3d.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/classes/reflection_probe.hpp>
@@ -89,8 +91,13 @@ namespace godot {
         }
     }
 
+    void SceneModelRenderingBackend::_bind_methods() {
+        BIND_PROPERTY(SceneModelRenderingBackend, Variant::STRING, model_dir);
+    }
+
     Ref<Resource> SceneModelRenderingBackend::model_load(const String &p_name) {
-        return ResourceLoader::get_singleton()->load(p_name, "PackedScene");
+        return ResourceLoader::get_singleton()->load(
+                model_dir.is_empty() ? p_name : model_dir.path_join(p_name), "PackedScene");
     }
 
     Variant SceneModelRenderingBackend::material_preload(
@@ -566,6 +573,22 @@ namespace godot {
                 };
                 light_control.group = String(extras.get(LIGHT_ID_KEY, String()));
                 light_control.timing = _timing_of(extras);
+                // what draws it optimized, as its node is
+                const AreaLight3D *area = Object::cast_to<AreaLight3D>(p_node);
+                if (spot != nullptr) {
+                    light_control.type = RenderingServer::LIGHT_SPOT;
+                } else if (area != nullptr) {
+                    light_control.type = RenderingServer::LIGHT_AREA;
+                    light_control.area_size = area->get_area_size();
+                    light_control.area_normalize_energy = area->is_area_normalizing_energy();
+                } else if (Object::cast_to<OmniLight3D>(p_node) == nullptr) {
+                    light_control.type = RenderingServer::LIGHT_DIRECTIONAL;
+                }
+                for (int param = 0; param < Light3D::PARAM_MAX; ++param) {
+                    light_control.params.push_back(
+                            static_cast<float>(light->get_param(static_cast<Light3D::Param>(param))));
+                }
+                light_control.shadow = light->has_shadow();
                 p_instance.light_controls.push_back(light_control);
             }
             // a reflection probe (the format's reflection_probe), its box about the node
@@ -1213,6 +1236,16 @@ namespace godot {
                         p_instance.transform *
                                 _get_path_transform(p_instance, control.path_names, control.path_transforms));
             }
+            for (int index = 0; index < p_instance.light_instances.size(); ++index) {
+                const LightControl &control = p_instance.light_controls[index];
+                if (!p_instance.light_instances[index].is_valid()) {
+                    continue;
+                }
+                rs->instance_set_transform(
+                        p_instance.light_instances[index],
+                        p_instance.transform *
+                                _get_path_transform(p_instance, control.path_names, control.path_transforms));
+            }
             for (int index = 0; index < p_instance.probe_instances.size(); ++index) {
                 const ProbeControl &control = p_instance.probe_controls[index];
                 rs->instance_set_transform(
@@ -1309,6 +1342,14 @@ namespace godot {
                     p_instance.bodies[index], 0,
                     !p_instance.visible || !_is_path_visible(p_instance, p_instance.shapes[index].path_names));
         }
+        // a static instance's lights (a scenery's lamp) of the scenery's brightness and fog
+        const bool scenery = p_instance.instance_kind == ModelRenderingServer::INSTANCE_KIND_STATIC;
+        const ProjectSettings *settings = ProjectSettings::get_singleton();
+        const float scenery_energy = scenery ? static_cast<float>(settings->get_setting(
+                                                       SCENERY_LIGHT_ENERGY_SETTING, DEFAULT_SCENERY_LIGHT_ENERGY))
+                                             : 1.0F;
+        const float scenery_fog_energy = static_cast<float>(settings->get_setting(
+                SCENERY_LIGHT_VOLUMETRIC_FOG_ENERGY_SETTING, DEFAULT_SCENERY_LIGHT_VOLUMETRIC_FOG_ENERGY));
         if (p_instance.instancer == ModelRenderingServer::INSTANCER_OPTIMIZED) {
             p_instance.drawn_materials.clear();
             for (int index = 0; index < p_instance.meshes.size(); ++index) {
@@ -1349,6 +1390,25 @@ namespace godot {
                         glare, p_instance.visible && lit > 0.0F && _is_path_visible(p_instance, control.path_names));
                 rs->instance_geometry_set_shader_parameter(glare, GLARE_LEVEL_PARAMETER, lit);
             }
+            // the lights at their levels, as built as nodes (below)
+            for (int index = 0; index < p_instance.light_instances.size(); ++index) {
+                const LightControl &control = p_instance.light_controls[index];
+                const float *level = p_instance.light_levels.getptr(control.part);
+                const RID light_instance = p_instance.light_instances[index];
+                if (!light_instance.is_valid() || level == nullptr) {
+                    continue;
+                }
+                const RID light = p_instance.lights[index];
+                rs->light_set_param(
+                        light, RenderingServer::LIGHT_PARAM_ENERGY, control.energy * *level * scenery_energy);
+                if (scenery) {
+                    rs->light_set_param(light, RenderingServer::LIGHT_PARAM_VOLUMETRIC_FOG_ENERGY, scenery_fog_energy);
+                }
+                rs->instance_set_scenario(light_instance, p_instance.scenario);
+                rs->instance_set_visible(
+                        light_instance,
+                        p_instance.visible && *level > 0.0F && _is_path_visible(p_instance, control.path_names));
+            }
             // the reflection probes, shown with their parts
             for (int index = 0; index < p_instance.probe_instances.size(); ++index) {
                 const RID probe = p_instance.probe_instances[index];
@@ -1380,12 +1440,7 @@ namespace godot {
             node->set_visible(_is_part_visible(p_instance, part.key));
         }
         // the lights the channels dim, at their levels - off at 0, a static instance's (a scenery's
-        // lamp) of the scenery's brightness and fog; drawn optimized, a scene's lights are not drawn at all
-        const bool scenery = p_instance.instance_kind == ModelRenderingServer::INSTANCE_KIND_STATIC;
-        const ProjectSettings *settings = ProjectSettings::get_singleton();
-        const float scenery_energy = scenery ? static_cast<float>(settings->get_setting(
-                                                       SCENERY_LIGHT_ENERGY_SETTING, DEFAULT_SCENERY_LIGHT_ENERGY))
-                                             : 1.0F;
+        // lamp) of the scenery's brightness and fog
         for (const LightControl &control: p_instance.light_controls) {
             Light3D *light = Object::cast_to<Light3D>(root->get_node_or_null(NodePath(String(control.part))));
             const float *level = p_instance.light_levels.getptr(control.part);
@@ -1394,10 +1449,7 @@ namespace godot {
             }
             light->set_param(Light3D::PARAM_ENERGY, control.energy * *level * scenery_energy);
             if (scenery) {
-                light->set_param(
-                        Light3D::PARAM_VOLUMETRIC_FOG_ENERGY, settings->get_setting(
-                                                                      SCENERY_LIGHT_VOLUMETRIC_FOG_ENERGY_SETTING,
-                                                                      DEFAULT_SCENERY_LIGHT_VOLUMETRIC_FOG_ENERGY));
+                light->set_param(Light3D::PARAM_VOLUMETRIC_FOG_ENERGY, scenery_fog_energy);
             }
             // hidden with a node above it as well (KHR_node_visibility's hidden subtree)
             light->set_visible(_is_path_visible(p_instance, control.path_names) && *level > 0.0F);
@@ -1469,6 +1521,18 @@ namespace godot {
             }
         }
         p_instance.glare_instances.clear();
+        for (const RID &light_instance: p_instance.light_instances) {
+            if (light_instance.is_valid()) {
+                rs->free_rid(light_instance);
+            }
+        }
+        p_instance.light_instances.clear();
+        for (const RID &light: p_instance.lights) {
+            if (light.is_valid()) {
+                rs->free_rid(light);
+            }
+        }
+        p_instance.lights.clear();
         for (const RID &probe: p_instance.probe_instances) {
             rs->free_rid(probe);
         }
@@ -1789,6 +1853,37 @@ namespace godot {
                 glare->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
                 light->add_child(glare, false, Node::INTERNAL_MODE_BACK);
                 instance->glare_nodes.push_back(ObjectID(glare->get_instance_id()));
+            }
+        }
+        // its lights drawn optimized, as their nodes are: a light and an instance of it each, lit as
+        // their levels say (_apply()); a directional one keeps its place of none
+        if (instance->instancer == ModelRenderingServer::INSTANCER_OPTIMIZED) {
+            RenderingServer *rs = RenderingServer::get_singleton();
+            for (const LightControl &control: instance->light_controls) {
+                RID light;
+                if (control.type == RenderingServer::LIGHT_SPOT) {
+                    light = rs->spot_light_create();
+                } else if (control.type == RenderingServer::LIGHT_AREA) {
+                    light = rs->area_light_create();
+                    rs->light_area_set_size(light, control.area_size);
+                    rs->light_area_set_normalize_energy(light, control.area_normalize_energy);
+                } else if (control.type == RenderingServer::LIGHT_OMNI) {
+                    light = rs->omni_light_create();
+                }
+                if (!light.is_valid()) {
+                    instance->lights.push_back(RID());
+                    instance->light_instances.push_back(RID());
+                    continue;
+                }
+                rs->light_set_color(light, control.color);
+                for (int param = 0; param < control.params.size(); ++param) {
+                    rs->light_set_param(light, static_cast<RenderingServer::LightParam>(param), control.params[param]);
+                }
+                rs->light_set_shadow(light, control.shadow);
+                const RID light_instance = rs->instance_create();
+                rs->instance_set_base(light_instance, light);
+                instance->lights.push_back(light);
+                instance->light_instances.push_back(light_instance);
             }
         }
         // its reflection probes, of the boxes the model gives them

@@ -318,6 +318,9 @@ resolved to it.
 
 The core has its own backends: `SceneModelRenderingBackend` for models, `standard` for tracks and
 `plain` for traction. A backend must unregister itself before it is freed.
+`SceneModelRenderingBackend` reads a model's name as a path; one given a `model_dir` reads it as a
+path in that folder, so a plugin that mounts a folder of scenes (a world's own files) registers one
+of its own under a scheme of its own, and its URIs name no path outside the folder.
 
 Smaller hooks: `ReloadedModel3D._normalize_lights_state()`, a `LazyAudioStream` subclass for the
 plugin's sound files, and a `RailVehicle3D` subclass.

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "macros.hpp"
 #include "rendering/ModelRenderingBackend.hpp"
 #include "rendering/SmokeSource.hpp"
 #include "utils/RIDHash.hpp"
@@ -17,7 +18,8 @@
 
 namespace godot {
     /* Godot's scenes as models (ModelRenderingServer's backend NAME): a model is a PackedScene by its
-     * path (a .tscn, a .scn, an imported .glb), a part is a node of it by its path from the scene's
+     * path (a .tscn, a .scn, an imported .glb) - in its model_dir, of one given (a backend of a folder's
+     * own files, registered under a name of its own) -, a part is a node of it by its path from the scene's
      * root ("Bogie_A/Axle_A1"), or by its name alone where no other node has it. An instance draws
      * the scene's meshes with RenderingServer instances (INSTANCER_OPTIMIZED) or as the scene's own
      * nodes under the attached node (INSTANCER_NODES); a streamed placement (instance_register()) is
@@ -222,6 +224,14 @@ namespace godot {
                     /* Its group (its light_id), and how it is lit (its mode, else its group's) */
                     StringName group;
                     LightTiming timing;
+                    /* What it is drawn as optimized, as its node has it: its type (a directional one is not
+                     * drawn), its parameters (Light3D's, by their index), its shadows, an area light's
+                     * rectangle and whether its energy is kept whatever its size */
+                    RenderingServer::LightType type = RenderingServer::LIGHT_OMNI;
+                    Vector<float> params;
+                    bool shadow = false;
+                    Vector2 area_size;
+                    bool area_normalize_energy = true;
             };
             /* Which state of its light a lens's mesh is (the model format's light_state): drawn always,
              * dimmed by the light's level, or only while it is lit, or only while it is not */
@@ -340,6 +350,10 @@ namespace godot {
                      * both by the lights' order */
                     Vector<RID> glare_instances;
                     Vector<ObjectID> glare_nodes;
+                    /* Its lights built optimized, a RenderingServer light and an instance of it each, by the
+                     * lights' order (none of a directional one); built as nodes, the scene's own */
+                    Vector<RID> lights;
+                    Vector<RID> light_instances;
                     /* Its reflection probes (_read_model()); built optimized, a RenderingServer probe and
                      * an instance of it each; built as nodes, a ReflectionProbe under the probe's node */
                     Vector<ProbeControl> probe_controls;
@@ -418,6 +432,8 @@ namespace godot {
             Ref<Material> glare_material;
             Ref<QuadMesh> glare_mesh;
             int stream_owner = -1;
+            /* The folder its models' names are paths in; none - a name is a path itself */
+            String model_dir;
             /* How many times each model read was changed (its Resource changed signal), by its id: an
              * instance of a model changed since it was read is read again as it is built */
             HashMap<uint64_t, uint64_t> model_versions;
@@ -500,11 +516,15 @@ namespace godot {
             void _stream_clear(const RID &p_instance);
 
         protected:
-            static void _bind_methods() {}
+            static void _bind_methods();
 
         public:
             SceneModelRenderingBackend();
             ~SceneModelRenderingBackend() override;
+
+            /// The folder its models' names are paths in (a world's own files, its backend registered under a
+            /// name of its own); none - a name is a path itself
+            MAKE_GS(String, model_dir);
 
             Ref<Resource> model_load(const String &p_name) override;
             Variant material_preload(
