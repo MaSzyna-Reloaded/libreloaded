@@ -27,7 +27,7 @@ var type: TrackServer.TrackType = TrackServer.TRACK_UNKNOWN
 @export_flags("Destroyed:128") var damage_flag:int = 0
 ## Rail length between joints [m], -1 for a continuous rail
 @export var joint_spacing:float = -1.0
-## What a plugin keeps of its own about the track (TrackServer.track_set_meta())
+## What a plugin keeps of its own about the track (TrackServer.track_set_metadata())
 @export var meta:Dictionary = {}
 @export var friction:float = TrackData.new().friction
 @export var width: float = TrackData.new().width:
@@ -129,7 +129,7 @@ func get_track_data() -> TrackData:
     data.surface = surface
     data.centre_line = centre_line
     data.shoulder = shoulder
-    data.meta = meta
+    data.metadata = meta
     return data
 
 func _get_aabb_points() -> Array[Vector3]:

@@ -22,7 +22,7 @@
 				Creates a [ResourceCache] instance with [member cache_dir] set.
 			</description>
 		</method>
-		<method name="get" qualifiers="const">
+		<method name="cache_get" qualifiers="const">
 			<return type="Resource" />
 			<param index="0" name="path" type="String" />
 			<param index="1" name="hash" type="String" default="&quot;&quot;" />
@@ -67,7 +67,7 @@
 				Packs [param root] and the nodes it owns into a new [PackedScene], from any thread, under the lock of [method resource_save]. Returns [code]null[/code] when the scene cannot be packed.
 			</description>
 		</method>
-		<method name="set" qualifiers="const">
+		<method name="cache_set" qualifiers="const">
 			<return type="void" />
 			<param index="0" name="path" type="String" />
 			<param index="1" name="resource" type="Resource" />

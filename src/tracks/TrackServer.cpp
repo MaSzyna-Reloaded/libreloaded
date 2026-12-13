@@ -100,8 +100,8 @@ namespace godot {
                 &TrackServer::track_set_friction_modifier);
         ClassDB::bind_method(D_METHOD("track_get_group", "track"), &TrackServer::track_get_group);
         ClassDB::bind_method(D_METHOD("track_get_joint_spacing", "track"), &TrackServer::track_get_joint_spacing);
-        ClassDB::bind_method(D_METHOD("track_set_meta", "track", "meta"), &TrackServer::track_set_meta);
-        ClassDB::bind_method(D_METHOD("track_get_meta", "track"), &TrackServer::track_get_meta);
+        ClassDB::bind_method(D_METHOD("track_set_metadata", "track", "metadata"), &TrackServer::track_set_metadata);
+        ClassDB::bind_method(D_METHOD("track_get_metadata", "track"), &TrackServer::track_get_metadata);
         ClassDB::bind_method(D_METHOD("track_set_velocity", "track", "velocity"), &TrackServer::track_set_velocity);
         ClassDB::bind_method(D_METHOD("track_get_velocity", "track"), &TrackServer::track_get_velocity);
         ClassDB::bind_method(D_METHOD("track_axle_entered", "track", "vehicle"), &TrackServer::track_axle_entered);
@@ -966,15 +966,15 @@ namespace godot {
         return track != nullptr ? track->joint_spacing : -1.0;
     }
 
-    void TrackServer::track_set_meta(const RID &p_track, const Dictionary &p_meta) {
+    void TrackServer::track_set_metadata(const RID &p_track, const Dictionary &p_metadata) {
         TrackSegment *track = tracks.getptr(p_track);
         ERR_FAIL_NULL(track);
-        track->meta = p_meta;
+        track->metadata = p_metadata;
     }
 
-    Dictionary TrackServer::track_get_meta(const RID &p_track) const {
+    Dictionary TrackServer::track_get_metadata(const RID &p_track) const {
         const TrackSegment *track = tracks.getptr(p_track);
-        return track != nullptr ? track->meta : Dictionary();
+        return track != nullptr ? track->metadata : Dictionary();
     }
 
     void TrackServer::track_set_velocity(const RID &p_track, const double p_velocity) {

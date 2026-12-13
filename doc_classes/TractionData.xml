@@ -4,7 +4,7 @@
 		One span of the catenary.
 	</brief_description>
 	<description>
-		Where its wires hang, how they are strung and what feeds them. A plugin keeps what is only its own in [member meta] or in a subclass.
+		Where its wires hang, how they are strung and what feeds them. A plugin keeps what is only its own in [member metadata] or in a subclass.
 	</description>
 	<tutorials>
 	</tutorials>
@@ -30,7 +30,7 @@
 		<member name="max_current" type="float" setter="set_max_current" getter="get_max_current" default="0.0">
 			[A].
 		</member>
-		<member name="meta" type="Dictionary" setter="set_meta" getter="get_meta" default="{}">
+		<member name="metadata" type="Dictionary" setter="set_metadata" getter="get_metadata" default="{}">
 			What a plugin keeps of its own about the span.
 		</member>
 		<member name="min_height" type="float" setter="set_min_height" getter="get_min_height" default="0.0">
