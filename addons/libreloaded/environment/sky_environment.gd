@@ -435,7 +435,6 @@ func _ready() -> void:
     _environment.background_mode = Environment.BG_SKY
     _environment.sky = create_sky()
     _environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-    _environment.ambient_light_color = Color.WHITE
     _environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
     _environment.fog_mode = Environment.FOG_MODE_DEPTH
     _environment.fog_light_energy = 0.7
@@ -527,6 +526,12 @@ func apply_configuration() -> void:
 ## Applies the scenery/shadows settings to the backend's directional lights, the cabin/shadows ones
 ## in a cab.
 @abstract func apply_light_configuration() -> void
+
+
+## A backend that blends its own ambient light and fog from its rendered sky time
+## leaves this hook empty.
+func apply_ambient_light_and_fog_color(_day: float) -> void:
+    pass
 
 
 ## The environment's time and date set, not run - the sky jumps to them
@@ -634,19 +639,15 @@ func get_fog_sky_share(fog_distance: float) -> float:
         log(FOG_SKY_FAR / maxf(fog_distance, 0.001)) / log(FOG_SKY_FAR / FOG_SKY_NEAR))
 
 
-## The day's or the night's ambient light, fog light, AgX contrast, adjustments and auto exposure by the
-## height of the sun SimulationServer puts at the environment's place and clock - the ambient energy rising
-## with the square root of the day's share (Skydome.gd:1185, 1211-1214); Skydome sets the ambient colour
-## and energy and the fog's colour too, from the same values
+## Blend the camera and sky contribution by the sun's height. The backend owns
+## the ambient light colour and energy and the fog colour.
 func _apply_day_and_night() -> void:
     var day: float = get_day_share()
     _environment.tonemap_agx_contrast = lerpf(night_tonemap_agx_contrast, day_tonemap_agx_contrast, day)
     _environment.adjustment_brightness = lerpf(night_adjustment_brightness, day_adjustment_brightness, day)
     _environment.adjustment_contrast = lerpf(night_adjustment_contrast, day_adjustment_contrast, day)
     _environment.adjustment_saturation = lerpf(night_adjustment_saturation, day_adjustment_saturation, day)
-    _environment.ambient_light_color = night_ambient_color.lerp(day_ambient_color, day)
-    _environment.fog_light_color = night_fog_color.lerp(day_fog_color, day)
-    _environment.ambient_light_energy = lerpf(night_ambient_energy, day_ambient_energy, sqrt(day))
+    apply_ambient_light_and_fog_color(day)
     _environment.ambient_light_sky_contribution = lerpf(
             night_ambient_sky_contribution, day_ambient_sky_contribution, day)
     _camera_attributes.auto_exposure_scale = lerpf(night_auto_exposure_scale, day_auto_exposure_scale, day)

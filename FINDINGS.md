@@ -528,6 +528,8 @@ anything. Open work belongs in `TODO.md`.
 * A valid RID does not mean its `Node3D` is in the tree. *(09-20 E3D node leaving tree)*
 * The sky and the geometry are fogged by different parameters. An opacity summed from two sources
   is summed where it is set, and unclamped values extrapolate. *(09-21 fogged sky)*
+* A sky backend owns the environment's ambient colour, ambient energy and fog colour. Blending
+  the same fields again from the simulation clock causes twilight flicker. *(12-13 twilight flicker)*
 * An `EditorImportPlugin`'s save extension changes with `_get_resource_type()`. Godot reimports
   on md5, not mtime. *(09-24 .fiz stopped importing)*
 * `global_script_class_cache.cfg` is updated only by an editor scan. Run `--import`. *(09-20

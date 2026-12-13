@@ -94,6 +94,12 @@ func apply_light_configuration() -> void:
     _sky_material.energy_multiplier = lerpf(1.0, SimulationServer.light_level, day)
 
 
+func apply_ambient_light_and_fog_color(day: float) -> void:
+    _environment.ambient_light_color = night_ambient_color.lerp(day_ambient_color, day)
+    _environment.ambient_light_energy = lerpf(night_ambient_energy, day_ambient_energy, sqrt(day))
+    _environment.fog_light_color = night_fog_color.lerp(day_fog_color, day)
+
+
 ## The sun where SimulationServer puts it: the light shines along its -Z, from the sun
 func apply_time_configuration() -> void:
     _sun.basis = Basis(Quaternion(Vector3.BACK, SimulationServer.sun_get_direction()))
