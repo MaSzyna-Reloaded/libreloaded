@@ -4,6 +4,17 @@ The full entries behind the rules in `FINDINGS.md`: the symptom, what proved the
 and the rule. Headings keep their date and title, because comments in the code cite them
 (`see FINDINGS.md, 2026-09-23`). Open work belongs in `TODO.md`, not here.
 
+## 2026-12-13 - Twilight flicker
+
+* **Symptom:** During a clock change, Kartuzy flickered in the editor and game. A 30 fps capture
+  dipped from mean luma 45.56 to 41.32 at frame 313 and from 47.02 to 42.29 at frame 316.
+* **Cause:** The common environment blended ambient and fog colours from simulation time before
+  the sky backend's periodic time update. At its 0.1 s interval Skydome wrote those fields again
+  from its rendered time and cloud cover.
+* **Fix and rule:** The backend owns ambient colour and energy and fog colour. The procedural
+  backend retains the simulation-based blend, while Skydome applies its own. The common
+  environment still blends camera exposure, tone and sky contribution.
+
 ## 2026-11-23 - The cab view at half the frame rate
 
 * **Symptom:** libreloaded#113 - with `reloaded/cabin/improve_shadows_quality` on, the cab view
