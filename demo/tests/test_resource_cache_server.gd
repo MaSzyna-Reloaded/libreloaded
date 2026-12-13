@@ -69,7 +69,7 @@ func test_an_entry_used_in_the_session_stays():
     _write("a.res")
     _write("b.res")
     _start_session()
-    assert_not_null(_cache.get("a.res"))
+    assert_not_null(_cache.cache_get("a.res"))
     _trim_to(_entry_size("a.res"))
     assert_true(FileAccess.file_exists(_path("a.res")), "the entry read in this session should stay")
     assert_false(FileAccess.file_exists(_path("b.res")), "the entry not used should be removed")
@@ -79,14 +79,14 @@ func test_the_last_use_outlives_the_session():
     _write("b.res")
     _start_session()
     OS.delay_msec(WRITE_INTERVAL_MSEC)
-    assert_not_null(_cache.get("a.res"))
+    assert_not_null(_cache.cache_get("a.res"))
     _start_session()
     _trim_to(_entry_size("a.res"))
     assert_true(FileAccess.file_exists(_path("a.res")), "the entry read last session should stay")
     assert_false(FileAccess.file_exists(_path("b.res")), "the entry written before it should go")
 
 func test_an_entry_goes_with_its_hash_and_its_files_beside_it():
-    _cache.set("c.res", Resource.new(), "hash")
+    _cache.cache_set("c.res", Resource.new(), "hash")
     var beside:String = _cache.get_file_path("c")
     DirAccess.make_dir_recursive_absolute(beside)
     FileAccess.open(beside.path_join("chunk.bin"), FileAccess.WRITE).store_string("chunk")
@@ -99,7 +99,7 @@ func test_an_entry_goes_with_its_hash_and_its_files_beside_it():
 
 
 func _write(path:String) -> void:
-    _cache.set(path, Resource.new())
+    _cache.cache_set(path, Resource.new())
     OS.delay_msec(WRITE_INTERVAL_MSEC)
 
 ## Nothing written so far counts as used in it

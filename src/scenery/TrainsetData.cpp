@@ -5,13 +5,15 @@ namespace godot {
         BIND_PROPERTY(TrainsetData, Variant::STRING, track_name);
         BIND_PROPERTY(TrainsetData, Variant::FLOAT, offset);
         // the resource's own name (resource_name), bound as the property name too: Resource's own
-        // accessors, bound as this class's (godot-cpp binds a method to the class it is of)
+        // accessors, bound as this class's under names of their own - 4.8 refuses to bind set_name
+        // and get_name again, and godot-cpp finds a property's accessors only among its own bindings
         ClassDB::bind_method(
-                D_METHOD("set_name", "name"), static_cast<void (TrainsetData::*)(const String &)>(&Resource::set_name));
-        ClassDB::bind_method(D_METHOD("get_name"), static_cast<String (TrainsetData::*)() const>(&Resource::get_name));
+                D_METHOD("_set_name", "name"),
+                static_cast<void (TrainsetData::*)(const String &)>(&Resource::set_name));
+        ClassDB::bind_method(D_METHOD("_get_name"), static_cast<String (TrainsetData::*)() const>(&Resource::get_name));
         ADD_PROPERTY(
-                PropertyInfo(Variant::STRING, "name", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT), "set_name",
-                "get_name");
+                PropertyInfo(Variant::STRING, "name", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT), "_set_name",
+                "_get_name");
         BIND_PROPERTY(TrainsetData, Variant::STRING, timetable);
         BIND_PROPERTY(TrainsetData, Variant::FLOAT, velocity);
         BIND_PROPERTY_W_HINT_RES_ARRAY(

@@ -7,7 +7,7 @@
 
 namespace godot {
     /* One span of the catenary: where its wires hang, how they are strung and what feeds them. A
-     * plugin keeps what is only its own in meta or in a subclass. */
+     * plugin keeps what is only its own in metadata or in a subclass. */
     class TractionData : public Resource {
             GDCLASS(TractionData, Resource)
 
@@ -38,7 +38,7 @@ namespace godot {
             /* The span it runs beside, by its name */
             String parallel;
             /* What a plugin keeps of its own about the span */
-            Dictionary meta;
+            Dictionary metadata;
             /* The name of the TractionRenderingServer backend that draws the span; empty for the
              * default one (TractionRenderingServer.RENDERING_BACKEND_SETTING) */
             StringName rendering_backend;
@@ -64,7 +64,7 @@ namespace godot {
             MAKE_GS_NR(bool, visible);
             MAKE_GS(StringName, rendering_backend);
             MAKE_GS(String, parallel);
-            MAKE_GS(Dictionary, meta);
+            MAKE_GS(Dictionary, metadata);
 
             /// A copy of the span moved by p_offset
             Ref<TractionData> translated(const Vector3 &p_offset) const;
