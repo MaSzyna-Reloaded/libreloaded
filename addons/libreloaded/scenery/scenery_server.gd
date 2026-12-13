@@ -439,13 +439,14 @@ static func build_track(track_data:TrackData, world_3d:World3D, looks:Dictionary
 ## A model of a scenery registered with ModelRenderingServer under [param model_name] - its
 ## ModelData.model, or what its provider makes of it - and drawn in [param world_3d], its lights as
 ## the data gives them (ModelData.lights_state, lights_colors), its repeated part's copies and its
-## channels too (ModelData.repeat_count, channels)
+## channels too (ModelData.repeat_count, channels). Its scale stretches it along its own axes, as a Node3D's does:
+## a turned model shortened along its length, not skewed
 static func build_model(model_data:ModelData, model_name:String, world_3d:World3D) -> RID:
     var model_rid:RID = ModelRenderingServer.instance_register(
         model_data.rendering_backend,
         model_name,
         model_data.skins,
-        Transform3D(Basis.from_euler(model_data.rotation).scaled(model_data.scale), model_data.position),
+        Transform3D(Basis.from_euler(model_data.rotation) * Basis.from_scale(model_data.scale), model_data.position),
         model_data.range_min,
         model_data.range_max,
         world_3d.scenario,

@@ -86,7 +86,7 @@ static func append_layer_items(layer:WorldLayer, offset:Vector3, cell:Vector2i, 
                 placement.rendering_backend = model.rendering_backend
                 placement.model = model.model
                 placement.skins = model.skins
-                placement.transform = Transform3D(Basis.from_euler(model.rotation), position)
+                placement.transform = Transform3D(Basis.from_euler(model.rotation) * Basis.from_scale(model.scale), position)
                 placement.range_min = model.range_min
                 placement.range_max = model.range_max
                 placement.lights_state = model.lights_state
