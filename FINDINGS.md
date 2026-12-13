@@ -202,6 +202,9 @@ anything. Open work belongs in `TODO.md`.
 * A shadow's normal bias is texel x `shadow_normal_bias` per cascade: compute it against the
   thinnest caster before tuning; two shadowed directional lights halve the atlas. *(09-27 thin
   station objects lost their sun shadows)*
+* A directional light's depth bias is `shadow_bias` / 100 x the cascade's whole depth range
+  (`2r + pancake`, `3r + pancake` with 0007): compute it in metres per cascade before raising it.
+  *(12-13 the sun's shadows began a metre off their casters' feet)*
 * A shadow softened by the light's angular size costs by the texels it spans: never on a light
   with dense cascades (the cab light); measure such a light by pass. *(11-23 the cab view at half
   the frame rate)*

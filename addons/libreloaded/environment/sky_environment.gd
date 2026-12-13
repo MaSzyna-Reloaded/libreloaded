@@ -89,10 +89,12 @@ const SHADOW_SCENERY_MODE: DirectionalLight3D.ShadowMode = DirectionalLight3D.SH
 const SHADOW_SCENERY_SPLITS: Array[float] = [0.01, 0.125, 0.5]
 const SHADOW_SCENERY_MAX_DISTANCE: float = 1000.0
 ## No blur: above 0 Godot softens the sun's shadow by its angular size, and a caster at the top of a
-## split's range spreads that over the whole map - the shadow goes pale. Without blur Godot takes no
-## depth bias either (it scales the bias by the blur), only the normal bias
+## split's range spreads that over the whole map - the shadow goes pale
 const SHADOW_SCENERY_BLUR: float = 0.0
-const SHADOW_SCENERY_BIAS: float = 0.5
+## Godot's own DirectionalLight3D default. Godot takes the bias as a share of a cascade's whole depth
+## range (bias / 100 x the range, x the blur when above 1), hundreds of metres past the first
+## cascade - at 0.5 it was over a metre there, and a fence's shadow began a metre off its foot
+const SHADOW_SCENERY_BIAS: float = 0.1
 ## Godot's own DirectionalLight3D default. The lookup moves by normal_bias times the texel of a
 ## cascade - at 10 it moved 2.6 m in the last one and the shadow of a mast or a person was gone.
 const SHADOW_SCENERY_NORMAL_BIAS: float = 1.0
