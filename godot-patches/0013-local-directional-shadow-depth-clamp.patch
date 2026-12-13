@@ -1,8 +1,8 @@
 diff --git a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
-index 1359ab1..5cc5ad5 100644
+index f2a070b..e20a847 100644
 --- a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
 +++ b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
-@@ -485,6 +485,7 @@ void RenderForwardClustered::_render_list_template(RenderingDevice::DrawListID p
+@@ -495,6 +495,7 @@ void RenderForwardClustered::_render_list_template(RenderingDevice::DrawListID p
  
  		pipeline_key.framebuffer_format_id = framebuffer_format;
  		pipeline_key.wireframe = p_params->force_wireframe;
@@ -10,7 +10,7 @@ index 1359ab1..5cc5ad5 100644
  		pipeline_key.ubershader = 0;
  
  		bool emulate_point_size = shader->uses_point_size && scene_shader.emulate_point_size;
-@@ -2850,7 +2851,15 @@ void RenderForwardClustered::_render_shadow_append(RID p_framebuffer, const Page
+@@ -2952,7 +2953,15 @@ void RenderForwardClustered::_render_shadow_append(RID p_framebuffer, const Page
  	if (viewport_size == Size2()) {
  		viewport_size = screen_size;
  	}
@@ -27,7 +27,7 @@ index 1359ab1..5cc5ad5 100644
  
  	if (get_debug_draw_mode() == RSE::VIEWPORT_DEBUG_DRAW_DISABLE_LOD) {
  		scene_data.screen_mesh_lod_threshold = 0.0;
-@@ -2889,6 +2898,7 @@ void RenderForwardClustered::_render_shadow_append(RID p_framebuffer, const Page
+@@ -2991,6 +3000,7 @@ void RenderForwardClustered::_render_shadow_append(RID p_framebuffer, const Page
  		shadow_pass.framebuffer = p_framebuffer;
  		shadow_pass.clear_depth = p_begin || p_clear_region;
  		shadow_pass.rect = p_rect;
@@ -35,7 +35,7 @@ index 1359ab1..5cc5ad5 100644
  
  		shadow_pass.uniform_buffer_index = uniform_buffer_index;
  
-@@ -2917,6 +2927,7 @@ void RenderForwardClustered::_render_shadow_end() {
+@@ -3019,6 +3029,7 @@ void RenderForwardClustered::_render_shadow_end() {
  
  	for (SceneState::ShadowPass &shadow_pass : scene_state.shadow_passes) {
  		RenderListParameters render_list_parameters(render_list[RENDER_LIST_SECONDARY].elements.ptr() + shadow_pass.element_from, render_list[RENDER_LIST_SECONDARY].element_info.ptr() + shadow_pass.element_from, shadow_pass.element_count, shadow_pass.flip_cull, shadow_pass.pass_mode, 0, true, false, shadow_pass.rp_uniform_set, false, Vector2(), shadow_pass.lod_distance_multiplier, shadow_pass.screen_mesh_lod_threshold, 1, shadow_pass.element_from);
@@ -43,7 +43,7 @@ index 1359ab1..5cc5ad5 100644
  		_render_list_with_draw_list(&render_list_parameters, shadow_pass.framebuffer, shadow_pass.clear_depth ? RD::DRAW_CLEAR_DEPTH : RD::DRAW_DEFAULT_ALL, Vector<Color>(), 0.0f, 0, shadow_pass.rect);
  	}
  
-@@ -4819,6 +4830,11 @@ void RenderForwardClustered::_mesh_compile_pipelines_for_surface(const SurfacePi
+@@ -4956,6 +4967,11 @@ void RenderForwardClustered::_mesh_compile_pipelines_for_surface(const SurfacePi
  		pipeline_key.framebuffer_format_id = _get_shadow_atlas_framebuffer_format_for_pipeline(use_16_bits);
  		_mesh_compile_pipeline_for_surface(p_surface.shader_shadow, p_surface.mesh_surface_shadow, true, p_surface.instanced, p_source, pipeline_key, r_pipeline_pairs);
  
@@ -56,18 +56,18 @@ index 1359ab1..5cc5ad5 100644
  			pipeline_key.version = SceneShaderForwardClustered::PIPELINE_VERSION_DEPTH_PASS_DP;
  			_mesh_compile_pipeline_for_surface(p_surface.shader_shadow, p_surface.mesh_surface_shadow, true, p_surface.instanced, p_source, pipeline_key, r_pipeline_pairs);
 diff --git a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h
-index be97ee2..0270bfc 100644
+index aff29be..ed21d70 100644
 --- a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h
 +++ b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h
-@@ -236,6 +236,7 @@ private:
+@@ -237,6 +237,7 @@ private:
  		RD::FramebufferFormatID framebuffer_format = 0;
  		uint32_t element_offset = 0;
  		bool use_directional_soft_shadow = false;
 +		bool depth_clamp = false;
  		SceneShaderForwardClustered::ShaderSpecialization base_specialization = {};
+ 		bool use_material_feedback = false;
  
- 		RenderListParameters(GeometryInstanceSurfaceDataCache **p_elements, RenderElementInfo *p_element_info, int p_element_count, bool p_reverse_cull, PassMode p_pass_mode, uint32_t p_color_pass_flags, bool p_no_gi, bool p_use_directional_soft_shadows, RID p_render_pass_uniform_set, bool p_force_wireframe = false, const Vector2 &p_uv_offset = Vector2(), float p_lod_distance_multiplier = 0.0, float p_screen_mesh_lod_threshold = 0.0, uint32_t p_view_count = 1, uint32_t p_element_offset = 0, SceneShaderForwardClustered::ShaderSpecialization p_base_specialization = {}) {
-@@ -436,6 +437,7 @@ private:
+@@ -450,6 +451,7 @@ private:
  			Rect2i rect;
  			bool clear_depth;
  			bool flip_cull;
@@ -76,7 +76,7 @@ index be97ee2..0270bfc 100644
  			uint32_t uniform_buffer_index;
  		};
 diff --git a/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp b/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
-index 44a97f3..96bc3ad 100644
+index ab3a4a9..ebb191b 100644
 --- a/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
 +++ b/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
 @@ -427,6 +427,7 @@ void SceneShaderForwardClustered::ShaderData::_create_pipeline(PipelineKey p_pip
@@ -88,10 +88,10 @@ index 44a97f3..96bc3ad 100644
  	RD::PipelineMultisampleState multisample_state;
  	multisample_state.sample_count = RD::get_singleton()->framebuffer_format_get_texture_samples(p_pipeline_key.framebuffer_format_id, 0);
 diff --git a/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.h b/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.h
-index a9d7889..c6f0134 100644
+index 7f9a049..63cd19a 100644
 --- a/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.h
 +++ b/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.h
-@@ -198,6 +198,9 @@ public:
+@@ -200,6 +200,9 @@ public:
  			ShaderSpecialization shader_specialization = {};
  			uint32_t wireframe = false;
  			uint32_t ubershader = false;
@@ -101,7 +101,7 @@ index a9d7889..c6f0134 100644
  
  			uint32_t hash() const {
  				uint32_t h = hash_murmur3_one_64(vertex_format_id);
-@@ -211,6 +214,7 @@ public:
+@@ -213,6 +216,7 @@ public:
  				h = hash_murmur3_one_32(shader_specialization.packed_2, h);
  				h = hash_murmur3_one_32(wireframe, h);
  				h = hash_murmur3_one_32(ubershader, h);
