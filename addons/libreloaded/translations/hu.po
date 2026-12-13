@@ -236,3 +236,16 @@ msgstr "Idő sebessége"
 
 msgid "Pause"
 msgstr "Szünet"
+
+# The settings' pages (settings_ui/)
+msgid "Advanced"
+msgstr "Speciális"
+
+msgid "Custom"
+msgstr "Egyéni"
+
+msgid "Reset to default"
+msgstr "Alapértelmezés visszaállítása"
+
+msgid "No limit"
+msgstr ""

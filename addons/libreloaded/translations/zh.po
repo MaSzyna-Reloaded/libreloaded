@@ -236,3 +236,16 @@ msgstr "时间流速"
 
 msgid "Pause"
 msgstr "暂停"
+
+# The settings' pages (settings_ui/)
+msgid "Advanced"
+msgstr "高级"
+
+msgid "Custom"
+msgstr "自定义"
+
+msgid "Reset to default"
+msgstr "恢复默认值"
+
+msgid "No limit"
+msgstr ""

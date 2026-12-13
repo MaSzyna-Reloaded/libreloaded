@@ -235,4 +235,16 @@ msgid "Time Speed"
 msgstr ""
 
 msgid "Pause"
+
+# The settings' pages (settings_ui/)
+msgid "Advanced"
+msgstr ""
+
+msgid "Custom"
+msgstr ""
+
+msgid "Reset to default"
+msgstr ""
+
+msgid "No limit"
 msgstr ""

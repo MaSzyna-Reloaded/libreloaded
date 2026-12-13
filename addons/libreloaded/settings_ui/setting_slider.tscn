@@ -1,0 +1,68 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/libreloaded/settings_ui/setting_slider.gd" id="1_slider"]
+
+[node name="SettingSlider" type="PanelContainer"]
+mouse_filter = 1
+theme_type_variation = &"SettingItem"
+script = ExtResource("1_slider")
+
+[node name="Lines" type="VBoxContainer" parent="."]
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"SettingLines"
+
+[node name="Title" type="Label" parent="Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SettingTitle"
+autowrap_mode = 3
+
+[node name="Line" type="HBoxContainer" parent="Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"SettingLine"
+
+[node name="Slider" type="HSlider" parent="Lines/Line"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SettingSlider"
+scrollable = false
+
+[node name="ValueField" type="LineEdit" parent="Lines/Line"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(60, 0)
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 1
+theme_type_variation = &"SettingValueField"
+alignment = 2
+select_all_on_focus = true
+
+[node name="Unit" type="Label" parent="Lines/Line"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(24, 0)
+layout_mode = 2
+theme_type_variation = &"SettingUnit"
+
+[node name="ResetButton" type="Button" parent="Lines/Line"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(24, 0)
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 0
+tooltip_text = "Reset to default"
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SettingResetButton"
+icon_alignment = 1
+
+[connection signal="value_changed" from="Lines/Line/Slider" to="." method="_on_slider_value_changed"]
+[connection signal="text_submitted" from="Lines/Line/ValueField" to="." method="_on_value_field_text_submitted"]
+[connection signal="focus_exited" from="Lines/Line/ValueField" to="." method="_on_value_field_focus_exited"]
+[connection signal="pressed" from="Lines/Line/ResetButton" to="." method="restore_default"]

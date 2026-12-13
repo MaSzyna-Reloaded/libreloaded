@@ -16,6 +16,9 @@
 * libsimulator: the MaSzyna-independent core (servers, vehicles, player, HUD state) split out of
   libmaszyna - planned and tracked in `LIBMASZYNA_SPLIT.md` (libreloaded and the libmaszyna
   plugin).
+* `user_settings/`'s check button and drop-down show a `UserSettings` value as the settings' rows of
+  `settings_ui/` do, saving it at once - a second road beside the rows. Their users (an editor dock
+  of a plugin, an application's general settings) are to move onto the rows, and the two scripts go.
 
 ## libmaszyna split - outside the LS index
 

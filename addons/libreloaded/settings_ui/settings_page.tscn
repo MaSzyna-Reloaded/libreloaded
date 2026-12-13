@@ -1,0 +1,34 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/libreloaded/settings_ui/settings_page.gd" id="1_page"]
+
+[node name="SettingsPage" type="ScrollContainer"]
+size_flags_horizontal = 3
+horizontal_scroll_mode = 0
+script = ExtResource("1_page")
+
+[node name="Content" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SettingsRows"
+
+[node name="Rows" type="VBoxContainer" parent="Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SettingsRows"
+
+[node name="Advanced" type="FoldableContainer" parent="Content"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_type_variation = &"SettingAdvanced"
+folded = true
+title = "Advanced"
+
+[node name="AdvancedRows" type="VBoxContainer" parent="Content/Advanced"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SettingsRows"
+
+[connection signal="folding_changed" from="Content/Advanced" to="." method="_on_advanced_folding_changed"]
