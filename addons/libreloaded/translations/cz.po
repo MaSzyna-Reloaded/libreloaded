@@ -160,3 +160,16 @@ msgstr "Stanice"
 
 msgid "Show"
 msgstr "Zobrazit"
+
+# The settings' pages (settings_ui/)
+msgid "Advanced"
+msgstr "Pokročilé"
+
+msgid "Custom"
+msgstr "Vlastní"
+
+msgid "Reset to default"
+msgstr "Obnovit výchozí"
+
+msgid "No limit"
+msgstr ""

@@ -160,3 +160,16 @@ msgstr "Stacje"
 
 msgid "Show"
 msgstr "Pokaż"
+
+# The settings' pages (settings_ui/)
+msgid "Advanced"
+msgstr "Zaawansowane"
+
+msgid "Custom"
+msgstr "Własna"
+
+msgid "Reset to default"
+msgstr "Przywróć domyślną"
+
+msgid "No limit"
+msgstr "Bez ograniczenia"

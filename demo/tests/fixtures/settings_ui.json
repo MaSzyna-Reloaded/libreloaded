@@ -1,0 +1,71 @@
+{
+    "sections": [
+        {
+            "title": "Tests settings UI",
+            "settings": [
+                {
+                    "title": "Switch",
+                    "store": "user",
+                    "section": "tests_settings_ui",
+                    "key": "switch",
+                    "type": "bool",
+                    "default": true
+                },
+                {
+                    "title": "Level",
+                    "store": "user",
+                    "section": "tests_settings_ui",
+                    "key": "level",
+                    "type": "int",
+                    "hint": "enum",
+                    "hint_string": "Off:0,Low:1,High:2",
+                    "default": 1,
+                    "depends_on": "switch"
+                },
+                {
+                    "title": "Distance",
+                    "store": "user",
+                    "section": "tests_settings_ui",
+                    "key": "distance",
+                    "type": "float",
+                    "hint": "range",
+                    "hint_string": "0,1000,10,suffix:m",
+                    "default": 100.0,
+                    "advanced": true,
+                    "restart_required": true
+                },
+                {
+                    "title": "Elsewhere",
+                    "store": "project",
+                    "key": "reloaded/tests/settings_ui_elsewhere",
+                    "type": "float",
+                    "hint": "range",
+                    "hint_string": "0,10,1",
+                    "default": 5.0
+                },
+                {
+                    "title": "Unknown",
+                    "store": "project",
+                    "key": "reloaded/tests/settings_ui_unknown",
+                    "type": "bool"
+                }
+            ]
+        }
+    ],
+    "presets": [
+        {
+            "name": "tests_settings_ui_low",
+            "title": "Tests low",
+            "values": {
+                "tests_settings_ui": {"switch": false, "level": 0, "distance": 50.0}
+            }
+        },
+        {
+            "name": "tests_settings_ui_high",
+            "title": "Tests high",
+            "values": {
+                "tests_settings_ui": {"switch": true, "level": 2, "distance": 500.0}
+            }
+        }
+    ]
+}
