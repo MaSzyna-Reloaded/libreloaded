@@ -5251,3 +5251,26 @@ lighting or the trainset.
   each, as PCF does. Omni and spot lights keep Godot's formula, right for a point light.
 * **Rule:** Godot's soft directional shadow is a point light's PCSS with a whole-split blend;
   before tuning a blur or a bias, check the patched engine is the one running.
+
+## 2026-12-13 The sun's shadows began a metre off their casters' feet
+
+* **Symptom:**
+  - A fence's sun shadow was whole and dark, but it began about a metre from the fence: the
+    ground along its foot stayed lit. Only next to the camera did faint stripes of the shadow
+    reach closer. With contact shadows on, they filled part of the gap and the shadow looked cut.
+* **Proof:**
+  - Godot's directional depth bias is `shadow_bias / 100 x bias_scale x max(blur, 1)`
+    (`light_storage.cpp`), and `bias_scale` is the cascade's whole depth range
+    (`renderer_scene_cull.cpp`): `2r + pancake`, `3r + pancake` with
+    `godot-patches/0007-119867-tighter-directional-shadowmap-draw-rect.patch`. From the second
+    cascade on (10 m to 125 m of the scenery's 1 km) that range is hundreds of metres, so the
+    scenery's bias of 0.5 (`SHADOW_SCENERY_BIAS`) came out at a metre or more.
+  - A caster's point lower than about `bias x sin(sun's elevation)` casts nothing, which leaves a
+    strip about `bias x cos(elevation)` wide along its foot. The faint stripes near the camera were
+    the first cascade (bias a few tens of centimetres) blending into the second.
+  - The game run with `reloaded/scenery/shadows/bias=0.1` (`override.cfg`) showed the shadow
+    reaching the fence's foot.
+* **Fix:** `SHADOW_SCENERY_BIAS` 0.5 -> 0.1, Godot's own default. The 0.5 dates from a blur of 0.6
+  and other splits (d7c8f29).
+* **Rule:** a directional light's depth bias is a share of each cascade's depth range: compute it
+  in metres per cascade before choosing a value.
