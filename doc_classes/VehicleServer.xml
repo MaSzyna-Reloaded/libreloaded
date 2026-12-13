@@ -229,7 +229,7 @@
 			<return type="Dictionary" />
 			<param index="0" name="vehicle" type="RID" />
 			<description>
-				Everything [param vehicle] publishes, by name, in one [Dictionary]. Expensive on purpose: a console, a test or a diagnostic asks for it, never a per-frame reader - those take the component that owns the value ([method vehicle_component_get]). Cached until the next step or command.
+				Everything [param vehicle] publishes, by name, in one [Dictionary]. Expensive on purpose: a console, a test or a diagnostic asks for it, never a per-frame reader - those take the component that owns the value ([method vehicle_component_get]). Cached until the next step or command; every call returns a copy of the cache, which a caller may change freely.
 			</description>
 		</method>
 		<method name="vehicle_exists" qualifiers="const">
