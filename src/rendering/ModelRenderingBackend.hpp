@@ -196,5 +196,8 @@ namespace godot {
             /// The channels the instance tells of itself, the backend their one author, {channel: value}
             /// (a light group's light.<light_id>); none of a backend of no such channels
             virtual Dictionary instance_get_own_channels(const RID &p_instance) const;
+            /// The lights it has made in the RenderingServer for its instances, a Dictionary each of
+            /// ModelRenderingServer's LIGHT_* keys but LIGHT_BACKEND; none of a backend of no such lights
+            virtual TypedArray<Dictionary> light_get_list() const;
     };
 } // namespace godot

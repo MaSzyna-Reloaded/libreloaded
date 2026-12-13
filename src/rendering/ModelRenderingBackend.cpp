@@ -66,6 +66,7 @@ namespace godot {
                 &ModelRenderingBackend::instance_get_interactive_parts);
         ClassDB::bind_method(
                 D_METHOD("instance_get_own_channels", "instance"), &ModelRenderingBackend::instance_get_own_channels);
+        ClassDB::bind_method(D_METHOD("light_get_list"), &ModelRenderingBackend::light_get_list);
         ClassDB::bind_method(D_METHOD("glare_set_material", "material"), &ModelRenderingBackend::glare_set_material);
         ClassDB::bind_method(
                 D_METHOD("instance_set_part_visible", "instance", "part", "visible"),
@@ -204,6 +205,10 @@ namespace godot {
     }
 
     Dictionary ModelRenderingBackend::instance_get_own_channels(const RID & /* p_instance */) const {
+        return {};
+    }
+
+    TypedArray<Dictionary> ModelRenderingBackend::light_get_list() const {
         return {};
     }
 } // namespace godot

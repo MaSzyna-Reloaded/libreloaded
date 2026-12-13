@@ -1075,6 +1075,71 @@ func test_a_scenery_s_lamp_is_of_the_scenery_s_brightness_and_a_vehicle_s_of_its
     DirAccess.remove_absolute(ProjectSettings.globalize_path(LIGHT_GROUPS_MODEL))
 
 
+## The lights the backend made in the RenderingServer, as ModelRenderingServer lists them: of an
+## instance built optimized - where they stand, lit or out, their shadows, energy and range as set -,
+## none of one built as nodes (its lights are the tree's Light3D nodes)
+const LISTED_LAMP_ENERGY:float = 0.5
+const LISTED_LAMP_RANGE:float = 12.0
+const LISTED_PLACE:Vector3 = Vector3(10.0, 0.0, 0.0)
+const LISTED_LAMP_ORIGIN:Vector3 = Vector3(0.0, 3.0, 0.0)
+
+
+func test_the_lights_made_are_listed_as_set() -> void:
+    var root:Node3D = Node3D.new()
+    var lamp:SpotLight3D = SpotLight3D.new()
+    lamp.name = "Lamp"
+    lamp.light_energy = LISTED_LAMP_ENERGY
+    lamp.spot_range = LISTED_LAMP_RANGE
+    lamp.shadow_enabled = true
+    lamp.position = LISTED_LAMP_ORIGIN
+    root.add_child(lamp)
+    lamp.owner = root
+    # the light of the surroundings is 0-1: a threshold below it never lit
+    var night:OmniLight3D = OmniLight3D.new()
+    night.name = "Night"
+    night.set_meta(&"extras", {"light_mode": "daylight", "light_threshold": -1.0})
+    root.add_child(night)
+    night.owner = root
+    var scene:PackedScene = PackedScene.new()
+    scene.pack(root)
+    root.free()
+    assert_eq(ResourceSaver.save(scene, LIGHT_GROUPS_MODEL), OK)
+    var model:Resource = ModelRenderingServer.model_load(BACKEND, LIGHT_GROUPS_MODEL)
+    var scenario:RID = get_tree().root.world_3d.scenario
+    _instance = ModelRenderingServer.instance_create(BACKEND, model, ModelRenderingServer.INSTANCER_OPTIMIZED,
+            ModelRenderingServer.INSTANCE_KIND_DYNAMIC)
+    ModelRenderingServer.instance_set_scenario(_instance, scenario)
+    ModelRenderingServer.instance_set_transform(_instance, Transform3D(Basis(), LISTED_PLACE))
+    ModelRenderingServer.instance_build(_instance)
+    var listed:Dictionary = {}
+    for light:Dictionary in ModelRenderingServer.light_get_list():
+        if light["instance"] == _instance:
+            listed[light["light"]] = light
+
+    assert_eq(listed.keys().size(), 2, "both of its lights")
+    var spot:Dictionary = listed.get("Lamp", {})
+    assert_eq(spot.get("backend"), String(BACKEND), "of its backend")
+    assert_eq(spot.get("model"), LIGHT_GROUPS_MODEL, "of its model")
+    assert_eq(spot.get("type"), RenderingServer.LIGHT_SPOT, "a spot")
+    assert_eq(spot.get("scenario"), scenario, "in the instance's scenario")
+    assert_eq(spot.get("position"), LISTED_PLACE + LISTED_LAMP_ORIGIN, "where its node stands in the scenario")
+    assert_true(spot.get("visible", false), "lit, of no mode")
+    assert_true(spot.get("shadow", false), "casting shadows as its node")
+    assert_almost_eq(float(spot.get("energy", 0.0)), LISTED_LAMP_ENERGY, 0.001, "a vehicle's lamp its own energy")
+    assert_almost_eq(float(spot.get("range", 0.0)), LISTED_LAMP_RANGE, 0.001, "its range")
+    var omni:Dictionary = listed.get("Night", {})
+    assert_eq(omni.get("type"), RenderingServer.LIGHT_OMNI, "an omni")
+    assert_false(omni.get("visible", true), "out above its threshold")
+    assert_false(omni.get("shadow", true), "no shadows")
+    var attached:Node3D = Node3D.new()
+    add_child_autofree(attached)
+    ModelRenderingServer.instance_attach_object_instance_id(_instance, attached.get_instance_id())
+    ModelRenderingServer.instance_set_instancer(_instance, ModelRenderingServer.INSTANCER_NODES)
+    assert_false(ModelRenderingServer.light_get_list().any(
+            func(light:Dictionary) -> bool: return light["instance"] == _instance), "none built as nodes")
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(LIGHT_GROUPS_MODEL))
+
+
 ## A model of a sound of a channel (the model format's sound_control): a bell played as `play` says
 const SOUND_MODEL:String = "user://scene_model_sound.scn"
 const SOUND_CHANNEL:String = "bell.level"

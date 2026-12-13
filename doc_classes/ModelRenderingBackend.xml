@@ -375,6 +375,12 @@
 				The world's channels - its clock's, [code]clock.second[/code], [code]clock.minute[/code], [code]clock.hour12[/code], [code]clock.hour24[/code] - [param instance] reads where the channels its owner sets ([method instance_set_channels]) give none; [ModelRenderingServer] tells them as they change. The base does nothing.
 			</description>
 		</method>
+		<method name="light_get_list" qualifiers="const">
+			<return type="Dictionary[]" />
+			<description>
+				What [method ModelRenderingServer.light_get_list] asks of the backend: the lights it has made in the [RenderingServer] for its instances, a [Dictionary] each of the keys that method names but [code]backend[/code]. The base gives none.
+			</description>
+		</method>
 		<method name="material_preload">
 			<return type="Variant" />
 			<param index="0" name="model" type="Resource" />

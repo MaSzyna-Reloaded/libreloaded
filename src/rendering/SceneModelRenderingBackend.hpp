@@ -497,6 +497,9 @@ namespace godot {
             Node3D *_sound_holder();
             ObjectID sound_holder;
             static bool _is_path_visible(const InstanceData &p_instance, const Vector<StringName> &p_names);
+            /* What a light's energy is drawn times: a static instance's (a scenery's lamp) the scenery's
+             * brightness (SCENERY_LIGHT_ENERGY_SETTING), 1 of another */
+            static float _light_energy_scale(const InstanceData &p_instance);
             /* What is drawn over the mesh: the instance's overlay, else its part's of the part it is of */
             Ref<Material> _get_mesh_overlay(const InstanceData &p_instance, const MeshPart &p_mesh) const;
             /* The nearest hit of the segment on the instance's visible meshes, posed - of the part at
@@ -598,5 +601,6 @@ namespace godot {
             Dictionary instance_get_own_channels(const RID &p_instance) const override;
             void instance_set_part_rotation_control(
                     const RID &p_instance, const StringName &p_part, const Dictionary &p_control) override;
+            TypedArray<Dictionary> light_get_list() const override;
     };
 } // namespace godot

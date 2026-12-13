@@ -457,6 +457,12 @@
 				Visibility of an [constant INSTANCER_OPTIMIZED] instance.
 			</description>
 		</method>
+		<method name="light_get_list" qualifiers="const">
+			<return type="Dictionary[]" />
+			<description>
+				The lights every backend has made in the [RenderingServer] for its instances, a [Dictionary] each: [code]backend[/code] - the backend's name -, [code]instance[/code] - the instance of the model it is of -, [code]model[/code] - the model's name -, [code]light[/code] - its name in the model -, [code]type[/code] - its [enum RenderingServer.LightType] -, [code]scenario[/code] and [code]position[/code] - where it stands there -, [code]visible[/code] - shown now -, [code]shadow[/code] - casting shadows -, [code]energy[/code] and [code]range[/code] [lb]m[rb] as set. None of an instance built as a node tree ([constant INSTANCER_NODES]): its lights are [Light3D] nodes of the tree. A read alone, for diagnostics.
+			</description>
+		</method>
 		<method name="material_preload">
 			<return type="Variant" />
 			<param index="0" name="provider" type="StringName" />

@@ -80,6 +80,22 @@ namespace godot {
             static constexpr uint32_t DEFAULT_BODY_LAYER = 1U << 1U;
             static constexpr uint32_t DEFAULT_INTERIOR_LAYER = 1U << 2U;
 
+            /// A light a backend has made in the RenderingServer (light_get_list()), its keys: the
+            /// backend's name, the instance of the model it is of, the model's name, its name in the model,
+            /// its RenderingServer.LightType, the scenario and the position it stands at there, whether it
+            /// is shown now, whether it casts shadows, its energy and its range [m] as set
+            static constexpr const char *LIGHT_BACKEND = "backend";
+            static constexpr const char *LIGHT_INSTANCE = "instance";
+            static constexpr const char *LIGHT_MODEL = "model";
+            static constexpr const char *LIGHT_NAME = "light";
+            static constexpr const char *LIGHT_TYPE = "type";
+            static constexpr const char *LIGHT_SCENARIO = "scenario";
+            static constexpr const char *LIGHT_POSITION = "position";
+            static constexpr const char *LIGHT_VISIBLE = "visible";
+            static constexpr const char *LIGHT_SHADOW = "shadow";
+            static constexpr const char *LIGHT_ENERGY = "energy";
+            static constexpr const char *LIGHT_RANGE = "range";
+
             static const char *instance_built_signal;
             /// A built instance has been cleared by its backend, and is not built until it is built again
             static const char *instance_cleared_signal;
@@ -191,6 +207,10 @@ namespace godot {
             /// The backend registered as p_name, by its ObjectID; 0 for none
             uint64_t backend_get(const StringName &p_name) const;
             PackedStringArray backend_get_list() const;
+            /// The lights every backend has made in the RenderingServer for its instances, a Dictionary
+            /// each (LIGHT_BACKEND...); none of the lights of the node trees built (INSTANCER_NODES): they
+            /// are Light3D nodes of the tree
+            TypedArray<Dictionary> light_get_list() const;
 
             /// The model of the name of p_provider's (the default backend for none), shared by every
             /// instance of it while it lives

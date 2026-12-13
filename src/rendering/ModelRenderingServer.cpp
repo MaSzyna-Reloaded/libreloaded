@@ -37,6 +37,7 @@ namespace godot {
                 D_METHOD("backend_unregister", "name", "backend_id"), &ModelRenderingServer::backend_unregister);
         ClassDB::bind_method(D_METHOD("backend_get", "name"), &ModelRenderingServer::backend_get);
         ClassDB::bind_method(D_METHOD("backend_get_list"), &ModelRenderingServer::backend_get_list);
+        ClassDB::bind_method(D_METHOD("light_get_list"), &ModelRenderingServer::light_get_list);
         ClassDB::bind_method(D_METHOD("model_load", "provider", "name"), &ModelRenderingServer::model_load);
         ClassDB::bind_method(D_METHOD("model_load_uri", "uri"), &ModelRenderingServer::model_load_uri);
         ClassDB::bind_method(
@@ -298,6 +299,20 @@ namespace godot {
 
     PackedStringArray ModelRenderingServer::backend_get_list() const {
         return backends.provider_get_list();
+    }
+
+    TypedArray<Dictionary> ModelRenderingServer::light_get_list() const {
+        TypedArray<Dictionary> lights;
+        for (const String &name: backends.provider_get_list()) {
+            const TypedArray<Dictionary> backend_lights =
+                    Object::cast_to<ModelRenderingBackend>(backends.provider_get_object(name))->light_get_list();
+            for (int index = 0; index < backend_lights.size(); ++index) {
+                Dictionary light = backend_lights[index];
+                light[LIGHT_BACKEND] = name;
+                lights.push_back(light);
+            }
+        }
+        return lights;
     }
 
     /// Read on the streaming worker threads as well: the backends are registered as the servers are

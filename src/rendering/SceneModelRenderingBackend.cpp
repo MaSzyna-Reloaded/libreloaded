@@ -1379,9 +1379,7 @@ namespace godot {
         // a static instance's lights (a scenery's lamp) of the scenery's brightness and fog
         const bool scenery = p_instance.instance_kind == ModelRenderingServer::INSTANCE_KIND_STATIC;
         const ProjectSettings *settings = ProjectSettings::get_singleton();
-        const float scenery_energy = scenery ? static_cast<float>(settings->get_setting(
-                                                       SCENERY_LIGHT_ENERGY_SETTING, DEFAULT_SCENERY_LIGHT_ENERGY))
-                                             : 1.0F;
+        const float scenery_energy = _light_energy_scale(p_instance);
         const float scenery_fog_energy = static_cast<float>(settings->get_setting(
                 SCENERY_LIGHT_VOLUMETRIC_FOG_ENERGY_SETTING, DEFAULT_SCENERY_LIGHT_VOLUMETRIC_FOG_ENERGY));
         if (p_instance.instancer == ModelRenderingServer::INSTANCER_OPTIMIZED) {
@@ -2450,6 +2448,50 @@ namespace godot {
         const InstanceData *instance = instances.getptr(p_instance);
         ERR_FAIL_NULL_V(instance, {});
         return instance->interactive_parts.duplicate(true);
+    }
+
+    float SceneModelRenderingBackend::_light_energy_scale(const InstanceData &p_instance) {
+        if (p_instance.instance_kind != ModelRenderingServer::INSTANCE_KIND_STATIC) {
+            return 1.0F;
+        }
+        return static_cast<float>(ProjectSettings::get_singleton()->get_setting(
+                SCENERY_LIGHT_ENERGY_SETTING, DEFAULT_SCENERY_LIGHT_ENERGY));
+    }
+
+    /// The lights of the instances built optimized, as _apply() has set them - a directional one none
+    TypedArray<Dictionary> SceneModelRenderingBackend::light_get_list() const {
+        TypedArray<Dictionary> lights;
+        for (const KeyValue<RID, InstanceData> &item: instances) {
+            const InstanceData &instance = item.value;
+            const float energy_scale = _light_energy_scale(instance);
+            for (int index = 0; index < instance.light_instances.size(); ++index) {
+                const LightControl &control = instance.light_controls[index];
+                if (control.type == RenderingServer::LIGHT_DIRECTIONAL) {
+                    continue;
+                }
+                const float *level = instance.light_levels.getptr(control.part);
+                const float lit = level != nullptr ? *level : 0.0F;
+                Dictionary light;
+                light[ModelRenderingServer::LIGHT_INSTANCE] = item.key;
+                light[ModelRenderingServer::LIGHT_MODEL] = instance.model_path.is_empty() && instance.model.is_valid()
+                                                                   ? instance.model->get_path()
+                                                                   : instance.model_path;
+                light[ModelRenderingServer::LIGHT_NAME] = control.part;
+                light[ModelRenderingServer::LIGHT_TYPE] = static_cast<int>(control.type);
+                light[ModelRenderingServer::LIGHT_SCENARIO] = instance.scenario;
+                light[ModelRenderingServer::LIGHT_POSITION] =
+                        (instance.transform *
+                         _get_path_transform(instance, control.path_names, control.path_transforms))
+                                .origin;
+                light[ModelRenderingServer::LIGHT_VISIBLE] =
+                        instance.visible && lit > 0.0F && _is_path_visible(instance, control.path_names);
+                light[ModelRenderingServer::LIGHT_SHADOW] = control.shadow;
+                light[ModelRenderingServer::LIGHT_ENERGY] = control.energy * lit * energy_scale;
+                light[ModelRenderingServer::LIGHT_RANGE] = control.params[RenderingServer::LIGHT_PARAM_RANGE];
+                lights.push_back(light);
+            }
+        }
+        return lights;
     }
 
     /// Its light groups' levels (_pose_channels()), by their channels
