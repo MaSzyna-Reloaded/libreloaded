@@ -296,6 +296,22 @@ $(GODOT_BIN)/godot.linuxbsd.%.double.x86_64: | $(GODOT_SOURCE_DIR) linux-sdk-ima
 	    c_compiler_launcher=ccache cpp_compiler_launcher=ccache import_env_vars=HOME,CCACHE_DIR,CCACHE_BASEDIR'
 
 
+# The editors' release template - the Scenery, Assets and Vehicles Editors' exports take it: the release template
+# with the block texture compressors built in (betsy: S3TC and BPTC on a local RenderingDevice, its
+# betsy_export_templates option, modules/betsy/config.py). A release has none, and Image.compress needs one: etcpak's
+# S3TC is TOOLS_ENABLED only (modules/etcpak/register_types.cpp:41). Built beside the game's release template, which
+# stays as it is: scons' extra_suffix names it apart. GODOT_SCRIPT_ENCRYPTION_KEY, when set, is baked into it as the
+# engine's SCRIPT_AES256_ENCRYPTION_KEY (core/SCsub reads that name only): the editors' exports encrypt their PCK with
+# the same key, and an unencrypted PCK runs on the template all the same. Phony, so scons is run on every request and
+# a changed key is built in
+EDITORS_TEMPLATE:=$(GODOT_BIN)/godot.linuxbsd.template_release.double.x86_64.editors
+.PHONY: $(EDITORS_TEMPLATE)
+$(EDITORS_TEMPLATE): | $(GODOT_SOURCE_DIR) linux-sdk-image
+	$(LINUX_SDK_RUN) sh -c 'cd $(GODOT_SOURCE_DIR) && SCRIPT_AES256_ENCRYPTION_KEY=$$GODOT_SCRIPT_ENCRYPTION_KEY \
+	    $(GODOT_SCONS) platform=linuxbsd arch=x86_64 target=template_release betsy_export_templates=yes extra_suffix=editors \
+	    c_compiler_launcher=ccache cpp_compiler_launcher=ccache import_env_vars=HOME,CCACHE_DIR,CCACHE_BASEDIR'
+
+
 # Direct3D 12 is not supported by the project, so the template is built without it and needs none
 # of its SDK
 $(GODOT_BIN)/godot.windows.%.double.x86_64.exe: | $(GODOT_SOURCE_DIR)
