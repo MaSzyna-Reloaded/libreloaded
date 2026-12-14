@@ -1,7 +1,8 @@
 extends GutTest
 
-## VehicleCatalogServer: the providers' vehicles by kind, a vehicle built, freed and read by its own
-## provider, and the liveries - the provider's and the player's, which the catalogue keeps
+## VehicleCatalogServer: the providers' vehicles and types of vehicle by kind, a vehicle built, freed
+## and read by its own provider, the player's search by each vehicle's provider, and the liveries -
+## the provider's and the player's, which the catalogue keeps
 
 const PROVIDER:StringName = &"test_catalog"
 const OTHER_PROVIDER:StringName = &"test_catalog_other"
@@ -9,6 +10,10 @@ const LIVERIES_DIRECTORY:String = "user://test_vehicle_catalog_liveries"
 const VEHICLE:String = "test/wagon"
 const PROVIDER_LIVERY:String = "red"
 const PLAYER_LIVERY:String = "mine"
+## The test provider's type of its vehicle and the name of its vehicle in its livery
+const MANUFACTURER_DESIGNATION:String = "Wagon-1a"
+const DESIGNATIONS:PackedStringArray = ["Fals", "Falns"]
+const VEHICLE_NAME:String = "Red wagon"
 ## The side view the test provider shows of its vehicle, and its width between the couplers [px]
 const SIDE_VIEW:Texture2D = preload("res://icon.svg")
 const COUPLING_WIDTH:float = 120.0
@@ -30,6 +35,27 @@ class TestProvider extends VehicleCatalogProvider:
             info.category = category
             vehicles.append(info)
         return vehicles
+
+    func class_list(p_category:VehicleInfo.VehicleCategory) -> Array[VehicleClass]:
+        var classes:Array[VehicleClass] = []
+        if p_category == category:
+            var vehicle_class:VehicleClass = VehicleClass.new()
+            vehicle_class.vehicle_provider = name
+            vehicle_class.manufacturer_designation = MANUFACTURER_DESIGNATION
+            vehicle_class.designations = DESIGNATIONS
+            vehicle_class.category = category
+            vehicle_class.vehicles.append(vehicle_of(PROVIDER_LIVERY))
+            classes.append(vehicle_class)
+        return classes
+
+    ## Its vehicle in [param livery], named for the player
+    func vehicle_of(livery:String) -> VehicleData:
+        var vehicle:VehicleData = VehicleData.new()
+        vehicle.vehicle_provider = name
+        vehicle.vehicle = vehicle_name
+        vehicle.livery = livery
+        vehicle.name = VEHICLE_NAME
+        return vehicle
 
     func livery_list(_vehicle:VehicleInfo) -> Array[VehicleLivery]:
         var livery:VehicleLivery = VehicleLivery.new()
@@ -106,6 +132,35 @@ func test_lists_the_vehicles_of_a_kind_of_every_provider() -> void:
     assert_eq(freight.filter(func(info:VehicleInfo) -> bool: return info.vehicle_provider == PROVIDER).size(), 1)
     assert_eq(freight.filter(func(info:VehicleInfo) -> bool: return info.vehicle_provider == OTHER_PROVIDER).size(), 0)
     assert_eq(passenger.filter(func(info:VehicleInfo) -> bool: return info.vehicle_provider == OTHER_PROVIDER).size(), 1)
+
+
+func test_lists_the_types_of_vehicle_of_a_kind_of_every_provider() -> void:
+    var freight:Array[VehicleClass] = VehicleCatalogServer.class_list(VehicleInfo.VehicleCategory.FREIGHT_CAR).filter(
+            func(vehicle_class:VehicleClass) -> bool: return vehicle_class.vehicle_provider == PROVIDER)
+
+    assert_eq(freight.size(), 1)
+    assert_eq(freight[0].manufacturer_designation, MANUFACTURER_DESIGNATION)
+    assert_eq(freight[0].designations, DESIGNATIONS)
+    assert_eq(freight[0].vehicles.size(), 1)
+    assert_eq(freight[0].vehicles[0].livery, PROVIDER_LIVERY)
+    assert_eq(VehicleCatalogServer.class_list(VehicleInfo.VehicleCategory.PASSENGER_CAR).filter(
+            func(vehicle_class:VehicleClass) -> bool: return vehicle_class.vehicle_provider == OTHER_PROVIDER
+    ).size(), 1)
+
+
+func test_a_search_keeps_the_vehicles_whose_name_or_livery_holds_it_in_their_order() -> void:
+    var red:VehicleData = _provider.vehicle_of(PROVIDER_LIVERY)
+    var mine:VehicleData = _other.vehicle_of(PLAYER_LIVERY)
+    var lost:VehicleData = _provider.vehicle_of(PLAYER_LIVERY)
+    lost.vehicle_provider = &"no_such_provider"
+    var vehicles:Array[VehicleData] = [red, mine, lost]
+
+    assert_eq(VehicleCatalogServer.vehicle_search(vehicles, ""), [red, mine] as Array[VehicleData],
+            "every vehicle for no query, none of a provider not there")
+    assert_eq(VehicleCatalogServer.vehicle_search(vehicles, "MINE"), [mine] as Array[VehicleData], "by its livery")
+    assert_eq(VehicleCatalogServer.vehicle_search(vehicles, "red wag"), [red, mine] as Array[VehicleData],
+            "by its name")
+    assert_eq(VehicleCatalogServer.vehicle_search(vehicles, "blue"), [] as Array[VehicleData])
 
 
 func test_a_vehicle_is_built_freed_and_read_by_its_own_provider() -> void:

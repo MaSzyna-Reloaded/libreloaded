@@ -13,6 +13,24 @@ func vehicle_list(_category:VehicleInfo.VehicleCategory) -> Array[VehicleInfo]:
     return none
 
 
+## The provider's types of vehicle of [param category], each with its vehicles in every livery of
+## the type
+func class_list(_category:VehicleInfo.VehicleCategory) -> Array[VehicleClass]:
+    var none:Array[VehicleClass] = []
+    return none
+
+
+## Those of [param vehicles] - the provider's own - that the player's search [param query] finds, in
+## their order: those whose name or livery holds the query, in any case; every one for an empty query
+func vehicle_search(vehicles:Array[VehicleData], query:String) -> Array[VehicleData]:
+    var text:String = query.strip_edges().to_lower()
+    # String.contains() finds no empty text in any name
+    if not text:
+        return vehicles.duplicate()
+    return vehicles.filter(func(vehicle:VehicleData) -> bool:
+        return vehicle.name.to_lower().contains(text) or vehicle.livery.to_lower().contains(text))
+
+
 ## The provider's own liveries of [param vehicle], one of its vehicle_list()
 func livery_list(_vehicle:VehicleInfo) -> Array[VehicleLivery]:
     var none:Array[VehicleLivery] = []
