@@ -285,6 +285,9 @@ namespace godot {
                      * (_update_trainset()) */
                     RID head;
                     TrainsetType type = TRAINSET_TYPE_NONE;
+                    /* The length of its vehicles end to end [m], recomputed with its vehicles
+                     * (_update_trainset()) - not on a read */
+                    double length = 0.0;
                     /* Which way each of its vehicles faces: true where its front faces the
                      * trainset's end rather than its head (vehicle_is_reversed_in_trainset()). Kept
                      * as it was until _update_trainset() works it out again - the way the trainset
@@ -673,6 +676,9 @@ namespace godot {
             TypedArray<RID> trainset_list() const;
             /* The mass of its vehicles now, their loads included [kg] */
             double trainset_get_mass(const RID &p_trainset) const;
+            /* The length of its vehicles end to end [m]: their own lengths summed, as they were when
+             * its vehicles last changed */
+            double trainset_get_length(const RID &p_trainset) const;
             /* The trainset the vehicle is in, RID() for one never stood on a track - no trainset is
              * made of vehicles off the tracks, coupled or not */
             RID vehicle_get_trainset(const RID &p_vehicle) const;

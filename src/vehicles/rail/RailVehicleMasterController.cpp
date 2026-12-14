@@ -1,6 +1,8 @@
 #include "RailVehicleMasterController.hpp"
 
 namespace godot {
+    const char *RailVehicleMasterController::distance_counter_cleared_signal = "distance_counter_cleared";
+
     void RailVehicleMasterController::_bind_methods() {
         ClassDB::bind_method(
                 D_METHOD("set_main_position_count", "value"), &RailVehicleMasterController::set_main_position_count);
@@ -72,6 +74,7 @@ namespace godot {
         ClassDB::bind_method(
                 D_METHOD("distance_counter_activate", "pressed"),
                 &RailVehicleMasterController::distance_counter_activate);
+        ADD_SIGNAL(MethodInfo(distance_counter_cleared_signal));
     }
 
     void RailVehicleMasterController::_register_commands() {
@@ -102,6 +105,8 @@ namespace godot {
         p_state["tachometer_speed_jump"] = get_tachometer_speed_jump();
         p_state["tachometer_clock_speed"] = get_tachometer_clock_speed();
         p_state["distance_counter"] = get_distance_counter();
+        // whether it counts - what its lamp in the cab shows
+        p_state["distance_counter_enabled"] = get_distance_counter() >= 0.0;
     }
 
     void RailVehicleMasterController::set_main_position_count(const int p_value) {

@@ -220,6 +220,13 @@
 				Returns the head of [param trainset] - always an end vehicle: the vehicle with a driving cab in command or occupied by a driver at an end (the latest when both are), else the one vehicle with a driving cab at an end, else the end nearer a vehicle with a driving cab inside, else the way the trainset faced before. Recomputed whenever its vehicles, their cabs or their configuration change; [code]RID()[/code] for a trainset of no vehicles.
 			</description>
 		</method>
+		<method name="trainset_get_length" qualifiers="const">
+			<return type="float" />
+			<param index="0" name="trainset" type="RID" />
+			<description>
+				Returns the length of [param trainset]'s vehicles end to end [m] - their [member VehicleController.dimensions_length] summed. Kept with the trainset and recomputed whenever its vehicles change, never on a read.
+			</description>
+		</method>
 		<method name="trainset_get_mass" qualifiers="const">
 			<return type="float" />
 			<param index="0" name="trainset" type="RID" />
