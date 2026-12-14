@@ -80,6 +80,8 @@ namespace godot {
 
             /* Pressed starts the distance counter anew */
             virtual void distance_counter_activate(bool p_pressed) = 0;
+            /* The distance counter went off by itself, its task done - the train ran its own length */
+            static const char *distance_counter_cleared_signal;
 
             void _fill_state_dictionary(Dictionary &p_state) const override;
     };

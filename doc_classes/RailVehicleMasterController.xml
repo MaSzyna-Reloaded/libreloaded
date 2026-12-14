@@ -115,4 +115,11 @@
 			[code]Cntrl.MaxTachoSpeed[/code] [km/h]: the top of the speed recorder's dial. 0 takes the vehicle's maximum velocity plus 5%.
 		</member>
 	</members>
+	<signals>
+		<signal name="distance_counter_cleared">
+			<description>
+				Emitted as the distance counter goes off by itself, its task done: the train has run its own length since it was started ([method RailVehicleServer.trainset_get_length]). Not emitted when it goes off for want of power. Its state shows [code]distance_counter_enabled[/code] - [code]true[/code] while it counts - for a lamp to follow.
+			</description>
+		</signal>
+	</signals>
 </class>

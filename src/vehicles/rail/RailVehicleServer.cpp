@@ -129,6 +129,7 @@ namespace godot {
         ClassDB::bind_method(
                 D_METHOD("trainset_is_player_drivable", "trainset"), &RailVehicleServer::trainset_is_player_drivable);
         ClassDB::bind_method(D_METHOD("trainset_get_mass", "trainset"), &RailVehicleServer::trainset_get_mass);
+        ClassDB::bind_method(D_METHOD("trainset_get_length", "trainset"), &RailVehicleServer::trainset_get_length);
         ClassDB::bind_method(D_METHOD("vehicle_get_trainset", "vehicle"), &RailVehicleServer::vehicle_get_trainset);
         ClassDB::bind_method(D_METHOD("vehicle_is_standing", "vehicle"), &RailVehicleServer::vehicle_is_standing);
         ClassDB::bind_method(D_METHOD("vehicle_is_preparable", "vehicle"), &RailVehicleServer::vehicle_is_preparable);
@@ -599,6 +600,12 @@ namespace godot {
             }
         }
         return mass;
+    }
+
+    double RailVehicleServer::trainset_get_length(const RID &p_trainset) const {
+        const Trainset *trainset = trainsets.getptr(p_trainset);
+        ERR_FAIL_NULL_V(trainset, 0.0);
+        return trainset->length;
     }
 
     TypedArray<RID> RailVehicleServer::trainset_list() const {
@@ -1963,6 +1970,14 @@ namespace godot {
             trainset->reversed.insert(line[index], reversed[index]);
         }
         trainset->type = count > 0 ? classifier->classify(ordered) : TRAINSET_TYPE_NONE;
+        trainset->length = 0.0;
+        for (const RID &vehicle: line) {
+            const VehiclePlacement *placement = vehicles.getptr(vehicle);
+            const RailVehicleController *controller = placement != nullptr ? _get_controller(*placement) : nullptr;
+            if (controller != nullptr) {
+                trainset->length += controller->get_dimensions_length();
+            }
+        }
         const RID head = count > 0 ? line[0] : RID();
         if (head != trainset->head) {
             trainset->head = head;
