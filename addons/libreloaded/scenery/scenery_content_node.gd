@@ -49,6 +49,11 @@ const SceneryEditor = preload("res://addons/libreloaded/editor/scenery_toolbar/s
 ## TrainsetData.get_arranged_members(). The scenery cache holds what the scenery declares; this
 ## only replaces it for this load. Empty: the trainsets as declared.
 @export var trainset_override:Array[TrainsetMemberData] = []
+## The date and time the player chose the scenario to start at for this load (the scenery
+## selector), as Time.get_datetime_dict_from_system() writes one: "year", "month", "day", "hour"
+## and "minute". It replaces the start_time and the day of the year the scenery declares. Empty:
+## as the scenery declares them.
+@export var start_datetime_override:Dictionary = {}
 
 ## Off by default: loaded content gets no owner and stays unselectable in the editor (matches
 ## the model nodes' own default). A plugin's editor tool switches it on to make the content
@@ -462,12 +467,14 @@ func _apply_environment_declarations() -> void:
     if not environment_node:
         return
     environment_node.use_system_time = false
-    environment_node.current_time = start_time
-    if day_of_year_defined:
-        var date:Dictionary = (
-            Time.get_date_dict_from_system() if day_of_year <= 0
-            else _date_from_day_of_year(day_of_year, environment_node.year))
-        environment_node.use_system_time = false
+    var start:Dictionary = start_datetime_override
+    if start:
+        environment_node.current_time = start["hour"] + float(start["minute"]) / Units.MINUTES_PER_HOUR
+        environment_node.set_date(start["year"], start["month"], start["day"])
+    else:
+        environment_node.current_time = start_time
+    if day_of_year_defined and not start:
+        var date:Dictionary = date_from_day_of_year(day_of_year, environment_node.year)
         environment_node.day = date["day"]
         environment_node.month = date["month"]
     if temperature_defined:
@@ -501,7 +508,11 @@ func _precipitation_from_overcast(value:float) -> float:
     return PRECIPITATION_MEDIUM
 
 
-func _date_from_day_of_year(year_day:int, year:int) -> Dictionary:
+## The date of a day of the year declared by a scenery ("year", "month", "day"), 1 being the 1st
+## of January of `year`; 0 or less is today's date
+static func date_from_day_of_year(year_day:int, year:int) -> Dictionary:
+    if year_day <= 0:
+        return Time.get_date_dict_from_system()
     var new_year:int = Time.get_unix_time_from_datetime_dict({"year": year, "month": 1, "day": 1})
     return Time.get_date_dict_from_unix_time(new_year + (year_day - 1) * Units.SECONDS_PER_DAY)
 
