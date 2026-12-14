@@ -21,3 +21,8 @@ var image_path:String = ""
 ## The trainsets it declares, as it declares them - their vehicles' ids, names and drivers
 ## (TrainsetData.get_arranged_members() pairs a trainset arranged otherwise with them)
 var trainsets:Array[TrainsetData] = []
+## The scenario clock it starts at, hours, as SceneryContentNode.start_time reads it from the scenery
+var start_time:float = SceneryContentNode.START_TIME_DEFAULT
+## The date it starts at ("year", "month", "day"), as SceneryContentNode.date_from_day_of_year()
+## gives the day of the year it declares; empty when it declares none - the environment keeps its own
+var start_date:Dictionary = {}
