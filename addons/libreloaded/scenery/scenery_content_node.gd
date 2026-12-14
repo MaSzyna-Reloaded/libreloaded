@@ -54,6 +54,11 @@ const SceneryEditor = preload("res://addons/libreloaded/editor/scenery_toolbar/s
 ## and "minute". It replaces the start_time and the day of the year the scenery declares. Empty:
 ## as the scenery declares them.
 @export var start_datetime_override:Dictionary = {}
+## Whether the player chose the weather for this load (the scenery selector): weather_override's
+## preset (EnvironmentNode.apply_weather_preset()) replaces the cloud cover and the precipitation
+## the scenery declares. Off: as the scenery declares them.
+@export var weather_overridden:bool = false
+@export var weather_override:SimulationServer.Weather = SimulationServer.WEATHER_CLEAR
 
 ## Off by default: loaded content gets no owner and stays unselectable in the editor (matches
 ## the model nodes' own default). A plugin's editor tool switches it on to make the content
@@ -480,7 +485,9 @@ func _apply_environment_declarations() -> void:
     if temperature_defined:
         environment_node.temperature = temperature
     _apply_fog()
-    if overcast_defined:
+    if weather_overridden:
+        environment_node.apply_weather_preset(weather_override)
+    elif overcast_defined:
         environment_node.cloudiness = clampf(overcast, 0.0, 1.0)
         environment_node.precipitation = _precipitation_from_overcast(overcast)
 

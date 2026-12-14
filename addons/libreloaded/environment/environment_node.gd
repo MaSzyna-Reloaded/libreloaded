@@ -121,10 +121,13 @@ const MAX_SIMULATION_SPEED: float = 100.0
 ## SimulationServer's: the rails' grip follows it (simulation_get_weather_friction_factor())
 @export var weather: SimulationServer.Weather = SimulationServer.WEATHER_CLEAR:
     set(value):
-        if not value == weather:
-            SimulationServer.weather = value
-            _dirty_weather_preset = is_node_ready()
-            _dirty_visuals = true
+        if value == weather:
+            return
+        if is_node_ready():
+            apply_weather_preset(value)
+            return
+        SimulationServer.weather = value
+        _dirty_visuals = true
     get:
         return SimulationServer.weather
 
@@ -235,6 +238,15 @@ func update() -> void:
 func set_date(next_year: int, next_month: int, next_day: int) -> void:
     SimulationServer.date_set(next_year, next_month, next_day)
     _dirty_time = true
+
+
+## The weather and its preset's precipitation, cloud cover, fog density and wind
+## (WEATHER_PRESETS), even when the weather is that one already - a scenario started in a weather
+## chosen for it
+func apply_weather_preset(p_weather: SimulationServer.Weather) -> void:
+    SimulationServer.weather = p_weather
+    _dirty_weather_preset = true
+    _dirty_visuals = true
 
 
 ## The light level of the free spotlights' glare (types/free_spotlight_glare.gdshader)
