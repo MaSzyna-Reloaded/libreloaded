@@ -200,3 +200,28 @@ A fix of our own that is no pull request is named `<order>-local-<what it fixes>
   full size whatever the budget. Without streaming enabled, or with the Compatibility renderer,
   the texture loads the best level allowed once. No file format is known to the class; a plain
   Godot has no such class at all, and a caller checks `ClassDB.class_exists()` first
+* `0015-115027-native-motion-blur.patch` - godotengine/godot#115027 at
+  `8183952e89a7093477cf0e3447497cc4a0fd635b`, hand-adapted to 4.8-stable after patches
+  `0001` through `0014`: Forward+'s native, depth-aware motion blur. It separates object motion,
+  camera translation and camera rotation, applies a soft activation threshold, dilates dominant
+  velocities by tile and reconstructs the blur with depth tests instead of smearing the whole
+  colour buffer. It also keeps previous mesh and particle transforms for their motion vectors.
+  `SkyEnvironment` enables it with a half-frame shutter, half of the object motion, 0.3 of the
+  camera's movement and none of its rotation, so wheels, vehicles crossing the view and the ground
+  passing by blur while turning the camera stays sharp. The player can turn the feature off and
+  adjust these four levels
+* `0016-local-motion-blur-double-precision.patch` - on `0015-...`: a fix to the original pull
+  request godotengine/godot#115027 itself, not to its adaptation here; it applies to the pull
+  request's own head as it is, and goes once the pull request has it. The pull request's preprocess
+  shader does not know double precision builds. It read the previous frame's camera 16 bytes off and took
+  the negated camera origin as it is, so the camera's own motion came out as object motion and the
+  ground near the camera blurred at speed. The shader is now compiled with `USE_DOUBLE_PRECISION`
+  and takes the camera's movement between the frames from both parts of the split origins
+* `0017-local-motion-blur-relative-motion.patch` - on `0016-...`: another fix to the original pull
+  request godotengine/godot#115027 itself. It scaled an object's own motion and the camera's movement
+  separately and added them back, so where the two cancel out - a moving vehicle's interior around
+  the camera riding in it - turning the camera blurred the interior at the object strength with both
+  camera multipliers at zero, and where they add up - an oncoming vehicle seen from a moving one -
+  lower camera multipliers took the blur off the passing vehicle. Now a surface that moves in the
+  world is blurred by its whole motion relative to the camera at the object multiplier, a static one
+  at the camera movement multiplier, and the camera's rotation only ever at its own

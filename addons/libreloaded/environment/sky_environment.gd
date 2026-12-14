@@ -30,6 +30,18 @@ const FILM_GRAIN_SHADER: Shader = preload("film_grain.gdshader")
 const FILM_GRAIN_LAYER: int = -1
 const FILM_GRAIN_ENABLED_DEFAULT: bool = false
 const FILM_GRAIN_INTENSITY_DEFAULT: float = 0.12
+## Motion blur lasts half the frame and is made by what moves in the world and by the ground passing
+## by; turning the camera adds none
+const MOTION_BLUR_ENABLED_DEFAULT: bool = true
+const MOTION_BLUR_INTENSITY_DEFAULT: float = 0.5
+const MOTION_BLUR_OBJECT_MULTIPLIER_DEFAULT: float = 0.5
+const MOTION_BLUR_CAMERA_MOVEMENT_MULTIPLIER_DEFAULT: float = 0.3
+const MOTION_BLUR_CAMERA_ROTATION_MULTIPLIER_DEFAULT: float = 0.0
+## No dead zone: the engine compares the threshold with the motion already scaled by the player's
+## settings, so any threshold leaves a low setting without effect. The smoothing, a percentage of the
+## screen's height, only must not be zero - the engine divides by it
+const MOTION_BLUR_ACTIVATION_THRESHOLD: float = 0.0
+const MOTION_BLUR_ACTIVATION_SMOOTHING: float = 0.1
 
 const SHADOW_SCENERY_ENABLED_SETTING: StringName = &"reloaded/scenery/shadows/enabled"
 const SHADOW_SCENERY_MODE_SETTING: StringName = &"reloaded/scenery/shadows/mode"
@@ -567,6 +579,24 @@ func _apply_environment_configuration() -> void:
     if RenderingServer.has_method(&"camera_attributes_set_auto_exposure_low_percent"):
         RenderingServer.call(&"camera_attributes_set_auto_exposure_low_percent",
                 _camera_attributes.get_rid(), auto_exposure_low_percent)
+    # By name: the properties are only in Godot built with godot-patches/0015-115027-native-motion-
+    # blur.patch. The resource hands them to the RenderingServer itself
+    if &"motion_blur_enabled" in _camera_attributes:
+        _camera_attributes.set(&"motion_blur_enabled", bool(UserSettings.get_setting(
+                "render", "motion_blur_enabled", MOTION_BLUR_ENABLED_DEFAULT)))
+        _camera_attributes.set(&"motion_blur_intensity", float(UserSettings.get_setting(
+                "render", "motion_blur_intensity", MOTION_BLUR_INTENSITY_DEFAULT)))
+        _camera_attributes.set(&"motion_blur_velocity_multiplier_object",
+                float(UserSettings.get_setting("render", "motion_blur_object_multiplier",
+                        MOTION_BLUR_OBJECT_MULTIPLIER_DEFAULT)))
+        _camera_attributes.set(&"motion_blur_velocity_multiplier_camera_movement",
+                float(UserSettings.get_setting("render", "motion_blur_camera_movement_multiplier",
+                        MOTION_BLUR_CAMERA_MOVEMENT_MULTIPLIER_DEFAULT)))
+        _camera_attributes.set(&"motion_blur_velocity_multiplier_camera_rotation",
+                float(UserSettings.get_setting("render", "motion_blur_camera_rotation_multiplier",
+                        MOTION_BLUR_CAMERA_ROTATION_MULTIPLIER_DEFAULT)))
+        _camera_attributes.set(&"motion_blur_activation_threshold", MOTION_BLUR_ACTIVATION_THRESHOLD)
+        _camera_attributes.set(&"motion_blur_activation_smoothing", MOTION_BLUR_ACTIVATION_SMOOTHING)
     _environment.sdfgi_energy = sdfgi_energy
     _environment.sdfgi_bounce_feedback = sdfgi_bounce_feedback
     _environment.glow_enabled = bool(UserSettings.get_setting("render", "glow_enabled", true))
