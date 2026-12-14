@@ -2,8 +2,9 @@
 extends Node
 
 ## The rolling stock the game has: the vehicles of each provider (provider_register()) by their kind,
-## their liveries - the provider's and the player's own, which it keeps - and a vehicle built of what
-## a VehicleData says, by the provider the vehicle is the one of (VehicleData.vehicle_provider).
+## their types (VehicleClass) and the player's search of them, their liveries - the provider's and
+## the player's own, which it keeps - and a vehicle built of what a VehicleData says, by the provider
+## the vehicle is the one of (VehicleData.vehicle_provider).
 
 ## The provider a vehicle of no provider named is the one of, by its name
 const PROVIDER_SETTING:String = "reloaded/vehicles/provider"
@@ -53,6 +54,37 @@ func vehicle_list(category:VehicleInfo.VehicleCategory) -> Array[VehicleInfo]:
     for provider_name:StringName in _providers:
         vehicles.append_array(_get_provider(provider_name).vehicle_list(category))
     return vehicles
+
+
+## The types of vehicle of [param category] of every provider, each with its vehicles in every
+## livery of the type (VehicleCatalogProvider.class_list())
+func class_list(category:VehicleInfo.VehicleCategory) -> Array[VehicleClass]:
+    var classes:Array[VehicleClass] = []
+    for provider_name:StringName in _providers:
+        classes.append_array(_get_provider(provider_name).class_list(category))
+    return classes
+
+
+## Those of [param vehicles] that the player's search [param query] finds, in their order - each
+## searched by its own provider (VehicleCatalogProvider.vehicle_search()); none of a provider that is
+## not there
+func vehicle_search(vehicles:Array[VehicleData], query:String) -> Array[VehicleData]:
+    var by_provider:Dictionary[StringName, Array] = {}
+    for vehicle:VehicleData in vehicles:
+        var provider_name:StringName = _get_provider_name(vehicle)
+        if not by_provider.has(provider_name):
+            by_provider[provider_name] = []
+        by_provider[provider_name].append(vehicle)
+    var found:Dictionary[VehicleData, bool] = {}
+    for provider_name:StringName in by_provider:
+        var provider:VehicleCatalogProvider = _get_provider(provider_name)
+        if not provider:
+            continue
+        var searched:Array[VehicleData] = []
+        searched.assign(by_provider[provider_name])
+        for vehicle:VehicleData in provider.vehicle_search(searched, query):
+            found[vehicle] = true
+    return vehicles.filter(func(vehicle:VehicleData) -> bool: return found.has(vehicle))
 
 
 ## A vehicle of [param vehicle], drawn in the world of the scene node [param scene_node_id], built by
