@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Fetch the double precision Godot built by libreloaded's .github/workflows/godot-engine.yml instead
-# of building it - from libreloaded's release in any repository, a plugin's or a game's CI included
-# (GODOT_RELEASE_REPOSITORY names another repository's release). The files
+# Fetch the double precision Godot of the Makefile's GODOT_BUILD - the release of
+# MaSzyna-Reloaded/godot-reloaded, which alone builds it - in any repository, a plugin's or a game's
+# CI included (GODOT_RELEASE_REPOSITORY names another repository's release). The files
 # land in the Makefile's $(GODOT_BIN), exactly where its engine rules would put them, so nothing is
 # rebuilt; the editor is installed as godot-double and the templates where the export looks them up.
 #
@@ -10,12 +10,11 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="$(make -s -C "$REPO_DIR" godot-version)"
-# the version and the godot-patches the engine is built with; the templates are looked up by the version
-BUILD="$(make -s -C "$REPO_DIR" godot-build)"
-TAG="godot-$BUILD-double"
-REPOSITORY="${GODOT_RELEASE_REPOSITORY:-MaSzyna-Reloaded/libreloaded}"
-GODOT_BIN="$(make -s -C "$REPO_DIR" godot-bin)"
+VERSION="$(MAKEFLAGS= make -s --no-print-directory -C "$REPO_DIR" godot-version)"
+# the release of godot-reloaded, <version>-<commit>; the templates are looked up by the version
+TAG="$(MAKEFLAGS= make -s --no-print-directory -C "$REPO_DIR" godot-build)"
+REPOSITORY="${GODOT_RELEASE_REPOSITORY:-MaSzyna-Reloaded/godot-reloaded}"
+GODOT_BIN="$(MAKEFLAGS= make -s --no-print-directory -C "$REPO_DIR" godot-bin)"
 BIN_DIR="${BIN_DIR:-$HOME/.local/bin}"
 TEMPLATES_DIR="$HOME/.local/share/godot/export_templates/$VERSION.stable.double"
 
@@ -58,7 +57,7 @@ for file in "${FILES[@]}"; do
     target="${INSTALL[$file]:?unknown file: $file}"
     if [ ! -f "$GODOT_BIN/$file" ]; then
         fetch_release_file "$file" \
-            || { echo "::error::$TAG has no $file - run the godot-engine workflow of $REPOSITORY by hand" >&2; exit 1; }
+            || { echo "::error::$REPOSITORY's release $TAG has no $file - is its release workflow done?" >&2; exit 1; }
     fi
     install -D -m 755 "$GODOT_BIN/$file" "$target"
     echo "$file -> $target"

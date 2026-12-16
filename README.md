@@ -115,13 +115,35 @@ coding rules are in `AGENTS.md` and `CODE_STYLE.md`.
 - `build`: tests and the library for each platform, on pull requests.
 - `style-check`: clang-format and clang-tidy, on pull requests.
 - `docs`: builds the site, and publishes it on GitHub Pages from `main`.
-- `godot-engine`: Godot does not publish double precision builds, so this workflow builds the
-  editor and the export templates once per engine build (`GODOT_BUILD` in the `Makefile`: the
-  version and the fixes of Godot in `godot-patches/`). They are published as the release
-  `godot-<build>-double` of this repository. `build` and `style-check` call it first: it ends at
-  the check when the release is there and builds it when it is missing, so a pull request that
-  bumps Godot or adds a patch builds its engine itself. `ci/fetch-godot.sh` installs them, in this
-  repository's CI and in the CI of plugins and games.
+
+## Engine
+
+Godot publishes no double precision build, and the one the library is built for carries fixes
+Godot has not released yet. It is built by
+[godot-reloaded](https://github.com/MaSzyna-Reloaded/godot-reloaded) alone - its engine modules and
+patches, its toolchains, its release workflow - and published there as the release
+`<version>-<commit>`. libreloaded only names the release it uses (`GODOT_BUILD` in the `Makefile`)
+and fetches its editor and export templates (`ci/fetch-godot.sh`, `make $(make -s
+godot-bin)/<file>`) - in this repository's CI and in the CI of plugins and games. A new engine is a
+commit of godot-reloaded, its release published, and `GODOT_BUILD` moved to it.
+
+What libreloaded calls of it, always by name, so that a plain Godot's editor still compiles and
+runs the scripts:
+
+* `RenderingServer.camera_attributes_set_auto_exposure_low_percent()` (godot-reloaded's
+  `patches/0003-local-auto-exposure-metering.patch`) - `SkyEnvironment`'s
+  `auto_exposure_low_percent`: raised, a cab's window frame or a dark wagon near the camera does
+  not brighten the picture
+* `RenderingServer.instance_light_set_shadow_cascade_anchor()` (`patches/0010-local-directional-
+  shadow-cascade-anchor.patch`) - `SkyEnvironment.set_shadow_cascade_anchor()`, the one place that
+  forwards a point to it; a sky backend that knows what a vehicle is decides what to send and when
+* `CameraAttributes`' motion blur properties (`patches/0015-115027-native-motion-blur.patch`) -
+  `SkyEnvironment` turns it on with a half-frame shutter, half of the object motion, 0.3 of the
+  camera's movement and none of its rotation, so wheels, vehicles crossing the view and the ground
+  passing by blur while turning the camera stays sharp; the player can turn it off and adjust the
+  four levels
+* `RuntimeStreamedTexture2D` (godot-reloaded's module `reloaded_texture_streaming`) - a texture
+  read at run time streamed as an imported one; a caller checks `ClassDB.class_exists()` first
 
 The Linux release library is built in the Docker image `ghcr.io/maszyna-reloaded/linux-sdk`. The
 image is tagged with a hash of `ci/docker/linux-sdk/Dockerfile`. When the Dockerfile changes, CI

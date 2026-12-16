@@ -311,8 +311,9 @@ const FOG_NIGHT_DISTANCE_FACTOR_DEFAULT: float = 0.4255
 
 ## The share of the picture's darkest pixels, in percent, the exposure is not measured by
 ## (RenderingServer.camera_attributes_set_auto_exposure_low_percent(),
-## godot-patches/0003-local-auto-exposure-metering.patch): raised, a cab's window frame or a dark
-## wagon near the camera does not brighten the picture; a plain Godot keeps it and leaves it out
+## godot-reloaded's patches/0003-local-auto-exposure-metering.patch): raised, a cab's window
+## frame or a dark wagon near the camera does not brighten the picture; a plain Godot keeps it and
+## leaves it out
 @export_range(0.0, 89.0, 0.1, "suffix:%") var auto_exposure_low_percent: float = 10.0:
     set(value):
         auto_exposure_low_percent = value
@@ -574,13 +575,13 @@ func _apply_environment_configuration() -> void:
     _environment.sdfgi_enabled = bool(UserSettings.get_setting("render", "sdfgi_enabled", true))
     _camera_attributes.auto_exposure_enabled = auto_exposure_enabled
     _camera_attributes.auto_exposure_speed = auto_exposure_speed
-    # By name: the method is only in Godot built with godot-patches/0003-local-auto-exposure-
-    # metering.patch, and a plain Godot's editor must still compile and run this script
+    # By name: the method is only in Godot built with godot-reloaded's patches/0003-local-auto-
+    # exposure-metering.patch, and a plain Godot's editor must still compile and run this script
     if RenderingServer.has_method(&"camera_attributes_set_auto_exposure_low_percent"):
         RenderingServer.call(&"camera_attributes_set_auto_exposure_low_percent",
                 _camera_attributes.get_rid(), auto_exposure_low_percent)
-    # By name: the properties are only in Godot built with godot-patches/0015-115027-native-motion-
-    # blur.patch. The resource hands them to the RenderingServer itself
+    # By name: the properties are only in Godot built with godot-reloaded's patches/0015-115027-
+    # native-motion-blur.patch. The resource hands them to the RenderingServer itself
     if &"motion_blur_enabled" in _camera_attributes:
         _camera_attributes.set(&"motion_blur_enabled", bool(UserSettings.get_setting(
                 "render", "motion_blur_enabled", MOTION_BLUR_ENABLED_DEFAULT)))
@@ -750,12 +751,13 @@ func get_shadow_atlas_size() -> int:
 
 ## Pins every cascade of world_light's shadow to a world-space point that travels together with
 ## whatever it is meant to shadow up close (RenderingServer.
-## instance_light_set_shadow_cascade_anchor(), godot-patches/0010-local-directional-shadow-
-## cascade-anchor.patch): a point moving together with it then never crosses a texel-grid line from
-## travel alone, so its shadow does not pop while it does - a curve or a pitch still can, the same
-## way a free-look camera's own rotation does. [param enabled] false returns to the plain camera
-## frustum centroid every cascade reads by default. By name, as the other patch-only calls here
-## are, so a plain Godot's editor still compiles and runs this script with nothing to anchor to.
+## instance_light_set_shadow_cascade_anchor(), godot-reloaded's patches/0010-local-directional-
+## shadow-cascade-anchor.patch): a point moving together with it then never crosses a texel-grid
+## line from travel alone, so its shadow does not pop while it does - a curve or a pitch still can,
+## the same way a free-look camera's own rotation does. [param enabled] false returns to the plain
+## camera frustum centroid every cascade reads by default. By name, as the other patch-only calls
+## here are, so a plain Godot's editor still compiles and runs this script with nothing to anchor
+## to.
 func set_shadow_cascade_anchor(world_light: DirectionalLight3D, origin: Vector3, enabled: bool) -> void:
     if RenderingServer.has_method(&"instance_light_set_shadow_cascade_anchor"):
         RenderingServer.call(&"instance_light_set_shadow_cascade_anchor",
