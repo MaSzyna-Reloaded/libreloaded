@@ -113,7 +113,15 @@
 			<param index="0" name="vehicle" type="RID" />
 			<param index="1" name="position" type="Vector3" />
 			<description>
-				The end of [param vehicle] nearer to [param position] (world), as the walk mode's commands pick it (ABuScanNearestObject, Train.cpp:6213).
+				The end of [param vehicle] nearer to [param position] (world), as the walk mode's commands pick it.
+			</description>
+		</method>
+		<method name="coupler_get_position" qualifiers="const">
+			<return type="Vector3" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="end" type="int" enum="RailVehicleController.CouplerEnd" />
+			<description>
+				Where the [param end] of [param vehicle] stands (world): half the vehicle's length ahead of or behind its centre. [code]Vector3()[/code] for a vehicle that is not a rail vehicle.
 			</description>
 		</method>
 		<method name="coupler_is_automatic" qualifiers="const">

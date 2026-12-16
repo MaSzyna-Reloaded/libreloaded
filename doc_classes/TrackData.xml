@@ -54,7 +54,7 @@
 		<member name="metadata" type="Dictionary" setter="set_metadata" getter="get_metadata" default="{}">
 			What a plugin keeps of its own about the segment; handed to [TrackServer] with it.
 		</member>
-		<member name="name" type="String" setter="set_name" getter="get_name" default="&quot;&quot;">
+		<member name="name" type="String" setter="_set_name" getter="_get_name" default="&quot;&quot;">
 			Its name - the resource's own ([member Resource.resource_name]).
 		</member>
 		<member name="rendering_backend" type="StringName" setter="set_rendering_backend" getter="get_rendering_backend" default="&amp;&quot;&quot;">

@@ -27,7 +27,7 @@
 		<member name="model" type="String" setter="set_model" getter="get_model" default="&quot;&quot;">
 			The model's name; the backend of [member rendering_backend] finds its file.
 		</member>
-		<member name="name" type="String" setter="set_name" getter="get_name" default="&quot;&quot;">
+		<member name="name" type="String" setter="_set_name" getter="_get_name" default="&quot;&quot;">
 			The placement's name - the resource's own ([member Resource.resource_name]) - empty for none; a signal head is registered under it.
 		</member>
 		<member name="position" type="Vector3" setter="set_position" getter="get_position" default="Vector3(0, 0, 0)">

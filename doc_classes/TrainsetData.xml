@@ -36,7 +36,7 @@
 		<member name="members" type="TrainsetMemberData[]" setter="set_members" getter="get_members" default="[]">
 			Its vehicles and how they stand, front first.
 		</member>
-		<member name="name" type="String" setter="set_name" getter="get_name" default="&quot;&quot;">
+		<member name="name" type="String" setter="_set_name" getter="_get_name" default="&quot;&quot;">
 			Its name - the resource's own ([member Resource.resource_name]); empty for a vehicle outside a trainset.
 		</member>
 		<member name="offset" type="float" setter="set_offset" getter="get_offset" default="0.0">

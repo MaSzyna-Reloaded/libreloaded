@@ -172,11 +172,11 @@ func instantiate_compiled(
 ## The trainsets and their vehicles, through the servers - no node for either
 ## (VehicleCatalogServer, RailVehicleServer): every vehicle is built, then each trainset stands its
 ## vehicles on its track and couples them (trainset_place(), "endtrainset"), and only then the
-## drivers are given their orders - what a driver does first is sent along the couplers
-## (simulationstateserializer.cpp:818-848). The drivers think with [param driver_implementation]
-## (DriverServer.implementation_register(); empty for none), and [param trainset_placed]
-## (trainset_data, driver), when given, gives the driver of a trainset standing its orders. Every
-## track is registered by now.
+## drivers are given their orders - what a driver does first is sent along the couplers. The
+## drivers think with [param driver_implementation] (DriverServer.implementation_register(); empty
+## for none), and [param trainset_placed] (trainset_data, trainset, driver), when given, is called
+## for every trainset as it stands: the provider sets up its vehicles and gives its driver - an
+## empty RID when it has none - its orders. Every track is registered by now.
 static func instantiate_trainsets(
     root:SceneryContentNode, trainsets:Array[TrainsetData], driver_implementation:StringName,
     trainset_placed:Callable = Callable()
@@ -276,8 +276,8 @@ static func instantiate_trainsets(
                 trainset_driver = driver.get_person()
                 DriverServer.driver_attach_implementation(trainset_driver, driver_implementation)
         # the trainset's orders go to its driver - of several, the one furthest along
-        if trainset_driver.is_valid() and trainset_placed.is_valid():
-            trainset_placed.call(trainset_data, trainset_driver)
+        if trainset_placed.is_valid():
+            trainset_placed.call(trainset_data, trainset, trainset_driver)
     root.load_progress.emit(1.0, SceneryContentNode.LoadStage.VEHICLES, "")
 
 

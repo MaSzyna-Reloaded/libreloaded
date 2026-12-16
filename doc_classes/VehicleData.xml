@@ -30,7 +30,7 @@
 		<member name="load_name" type="String" setter="set_load_name" getter="get_load_name" default="&quot;&quot;">
 			What it carries.
 		</member>
-		<member name="name" type="String" setter="set_name" getter="get_name" default="&quot;&quot;">
+		<member name="name" type="String" setter="_set_name" getter="_get_name" default="&quot;&quot;">
 			Its name for the player to read - the resource's own ([member Resource.resource_name]); none shows the [member vehicle_id].
 		</member>
 		<member name="vehicle" type="String" setter="set_vehicle" getter="get_vehicle" default="&quot;&quot;">

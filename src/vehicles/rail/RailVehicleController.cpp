@@ -161,6 +161,12 @@ namespace godot {
         BIND_PROPERTY_W_HINT(
                 RailVehicleController, Variant::INT, unit_coupling, PROPERTY_HINT_FLAGS, coupling_flags_hint());
         BIND_PROPERTY(RailVehicleController, Variant::STRING, type_name);
+        BIND_PROPERTY(RailVehicleController, Variant::BOOL, front_end_signals_fitted, "end_signals");
+        BIND_PROPERTY(RailVehicleController, Variant::BOOL, rear_end_signals_fitted, "end_signals");
+        ClassDB::bind_method(
+                D_METHOD("get_end_signals_enabled", "end"), &RailVehicleController::get_end_signals_enabled);
+        ClassDB::bind_method(D_METHOD("end_signals", "end", "enabled"), &RailVehicleController::end_signals);
+        ClassDB::bind_method(D_METHOD("end_signals_toggle", "end"), &RailVehicleController::end_signals_toggle);
         BIND_PROPERTY(RailVehicleController, Variant::STRING, load_name);
         BIND_PROPERTY(RailVehicleController, Variant::FLOAT, load_amount);
         BIND_PROPERTY(RailVehicleController, Variant::FLOAT, reduced_mass);
@@ -277,6 +283,8 @@ namespace godot {
                 "second_controller_decrease", callable_mp(this, &RailVehicleController::second_controller_decrease));
         register_command("direction_increase", callable_mp(this, &RailVehicleController::direction_increase));
         register_command("direction_decrease", callable_mp(this, &RailVehicleController::direction_decrease));
+        register_command("end_signals", callable_mp(this, &RailVehicleController::end_signals));
+        register_command("end_signals_toggle", callable_mp(this, &RailVehicleController::end_signals_toggle));
     }
 
     void RailVehicleController::_unregister_commands() {
@@ -297,6 +305,8 @@ namespace godot {
         unregister_command("second_controller_decrease");
         unregister_command("direction_increase");
         unregister_command("direction_decrease");
+        unregister_command("end_signals");
+        unregister_command("end_signals_toggle");
     }
 
     /* The vehicle's own state only - what it may or may not have, each component fills itself
@@ -314,6 +324,12 @@ namespace godot {
         p_state["coupler_stretched"] = get_coupler_stretched();
         p_state["compartment_lights_enabled"] = get_compartment_lights_enabled();
         p_state["compartment_lights_active"] = get_compartment_lights_active();
+        p_state["end_signals_front_enabled"] = get_end_signals_enabled(COUPLER_END_FRONT);
+        p_state["end_signals_rear_enabled"] = get_end_signals_enabled(COUPLER_END_REAR);
+    }
+
+    void RailVehicleController::end_signals_toggle(const CouplerEnd p_end) {
+        end_signals(p_end, !get_end_signals_enabled(p_end));
     }
 
     void RailVehicleController::_set_coupler_adapter_fitted_model(const CouplerEnd p_end, const String &p_model) {
