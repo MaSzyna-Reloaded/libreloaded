@@ -1,8 +1,8 @@
 @tool
 extends Node
 
-## The rolling stock the game has: the vehicles of each provider (provider_register()) by their kind,
-## their types (VehicleClass) and the player's search of them, their liveries - the provider's and
+## The rolling stock the game has: the vehicles of each provider (provider_register()) of the
+## categories their provider names, their types (VehicleClass) and the player's search of them, their liveries - the provider's and
 ## the player's own, which it keeps - and a vehicle built of what a VehicleData says, by the provider
 ## the vehicle is the one of (VehicleData.vehicle_provider).
 
@@ -48,20 +48,20 @@ func provider_get_list() -> PackedStringArray:
     return PackedStringArray(_providers.keys())
 
 
-## The vehicles of [param category] of every provider
-func vehicle_list(category:VehicleInfo.VehicleCategory) -> Array[VehicleInfo]:
+## The vehicles of every provider
+func vehicle_list() -> Array[VehicleInfo]:
     var vehicles:Array[VehicleInfo] = []
     for provider_name:StringName in _providers:
-        vehicles.append_array(_get_provider(provider_name).vehicle_list(category))
+        vehicles.append_array(_get_provider(provider_name).vehicle_list())
     return vehicles
 
 
-## The types of vehicle of [param category] of every provider, each with its vehicles in every
+## The types of vehicle of every provider, in each provider's order, each with its vehicles in every
 ## livery of the type (VehicleCatalogProvider.class_list())
-func class_list(category:VehicleInfo.VehicleCategory) -> Array[VehicleClass]:
+func class_list() -> Array[VehicleClass]:
     var classes:Array[VehicleClass] = []
     for provider_name:StringName in _providers:
-        classes.append_array(_get_provider(provider_name).class_list(category))
+        classes.append_array(_get_provider(provider_name).class_list())
     return classes
 
 

@@ -32,7 +32,7 @@
   (`:3110-3128`); libmaszyna finds the submodel (`maszyna_rail_vehicle_3d_instancer.gd:203-205`), and
   a `.scn` `dynamic`'s trailing destination is not read (`maszyna_node_dynamic_importer.gd:69`).
 * **Subcategories of the catalogue's vehicles** - a task of its own (operator, 2026-10-19): a set of
-  its own for each `VehicleInfo.VehicleCategory`, mapped by the provider (MaSzyna: a carriage's
+  its own for each `VehicleInfo.category` a provider names, mapped by it (a plugin's: a carriage's
   series letter - `E` open, `Z` tank, `S`/`R` flat, `G`/`H` covered, `I` refrigerated, `B`/`*`
   seating, `W` sleeping); MaSzyna's codes do not leave libmaszyna.
 * **A player's liveries are not drawn** - for the future, not part of the split (operator,

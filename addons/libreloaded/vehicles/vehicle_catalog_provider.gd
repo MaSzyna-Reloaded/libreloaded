@@ -7,15 +7,15 @@ class_name VehicleCatalogProvider
 ## the core's terms, and builds a vehicle of what a VehicleData says. A plugin's provider derives from
 ## this one and is made and registered by the plugin's ReloadedRuntimePlugin.
 
-## The provider's vehicles of [param category]
-func vehicle_list(_category:VehicleInfo.VehicleCategory) -> Array[VehicleInfo]:
+## The provider's vehicles, each of its category (VehicleInfo.category)
+func vehicle_list() -> Array[VehicleInfo]:
     var none:Array[VehicleInfo] = []
     return none
 
 
-## The provider's types of vehicle of [param category], each with its vehicles in every livery of
-## the type
-func class_list(_category:VehicleInfo.VehicleCategory) -> Array[VehicleClass]:
+## The provider's types of vehicle, each of its category and with its vehicles in every livery of
+## the type, in the provider's order
+func class_list() -> Array[VehicleClass]:
     var none:Array[VehicleClass] = []
     return none
 
