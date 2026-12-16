@@ -33,7 +33,7 @@
 		<member name="max_output_current" type="float" setter="set_max_output_current" getter="get_max_output_current" default="0.0">
 			[A].
 		</member>
-		<member name="name" type="String" setter="set_name" getter="get_name" default="&quot;&quot;">
+		<member name="name" type="String" setter="_set_name" getter="_get_name" default="&quot;&quot;">
 			Its name - the resource's own ([member Resource.resource_name]).
 		</member>
 		<member name="nominal_voltage" type="float" setter="set_nominal_voltage" getter="get_nominal_voltage" default="0.0">

@@ -604,8 +604,10 @@ namespace godot {
             String coupler_get_adapter_model(const RID &p_vehicle, RailVehicleController::CouplerEnd p_end) const;
             /* Whether an end couples as an automatic coupler, its adapter's or its own */
             bool coupler_is_automatic(const RID &p_vehicle, RailVehicleController::CouplerEnd p_end) const;
-            /* The end of the vehicle nearer to p_position (world), as the walk mode's commands pick it
-             * (ABuScanNearestObject, Train.cpp:6213) */
+            /* Where an end of the vehicle stands (world): half the vehicle's length ahead of or behind
+             * its centre */
+            Vector3 coupler_get_position(const RID &p_vehicle, RailVehicleController::CouplerEnd p_end) const;
+            /* The end of the vehicle nearer to p_position (world), as the walk mode's commands pick it */
             RailVehicleController::CouplerEnd
             coupler_get_nearest(const RID &p_vehicle, const Vector3 &p_position) const;
             /* The couplings an end and the neighbour beyond it can join (RailVehicleController::

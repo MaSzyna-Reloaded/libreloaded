@@ -226,6 +226,8 @@ namespace godot {
         ClassDB::bind_method(
                 D_METHOD("coupler_is_automatic", "vehicle", "end"), &RailVehicleServer::coupler_is_automatic);
         ClassDB::bind_method(
+                D_METHOD("coupler_get_position", "vehicle", "end"), &RailVehicleServer::coupler_get_position);
+        ClassDB::bind_method(
                 D_METHOD("coupler_get_nearest", "vehicle", "position"), &RailVehicleServer::coupler_get_nearest);
         ClassDB::bind_method(
                 D_METHOD("coupler_get_joinable_flags", "vehicle", "end"),
@@ -1221,19 +1223,27 @@ namespace godot {
         return controller != nullptr ? controller->get_coupler_adapter_fitted_model(p_end) : String();
     }
 
-    RailVehicleController::CouplerEnd
-    RailVehicleServer::coupler_get_nearest(const RID &p_vehicle, const Vector3 &p_position) const {
+    Vector3
+    RailVehicleServer::coupler_get_position(const RID &p_vehicle, const RailVehicleController::CouplerEnd p_end) const {
         const VehiclePlacement *placement = vehicles.getptr(p_vehicle);
         const RailVehicleController *controller = placement != nullptr ? _get_controller(*placement) : nullptr;
         const VehicleServer *vehicle_server = VehicleServer::get_instance();
-        ERR_FAIL_NULL_V(controller, RailVehicleController::COUPLER_END_FRONT);
-        ERR_FAIL_NULL_V(vehicle_server, RailVehicleController::COUPLER_END_FRONT);
+        ERR_FAIL_NULL_V(controller, Vector3());
+        ERR_FAIL_NULL_V(vehicle_server, Vector3());
         const Transform3D transform = vehicle_server->vehicle_get_transform(p_vehicle);
         // vehicles face -Z; the front coupler is half the length ahead of the centre
         const Vector3 half_length = transform.basis.get_column(2).normalized() *
                                     static_cast<real_t>(0.5 * controller->get_dimensions_length());
-        return p_position.distance_squared_to(transform.origin - half_length) <=
-                               p_position.distance_squared_to(transform.origin + half_length)
+        return p_end == RailVehicleController::COUPLER_END_FRONT ? transform.origin - half_length
+                                                                 : transform.origin + half_length;
+    }
+
+    RailVehicleController::CouplerEnd
+    RailVehicleServer::coupler_get_nearest(const RID &p_vehicle, const Vector3 &p_position) const {
+        return p_position.distance_squared_to(
+                       coupler_get_position(p_vehicle, RailVehicleController::COUPLER_END_FRONT)) <=
+                               p_position.distance_squared_to(
+                                       coupler_get_position(p_vehicle, RailVehicleController::COUPLER_END_REAR))
                        ? RailVehicleController::COUPLER_END_FRONT
                        : RailVehicleController::COUPLER_END_REAR;
     }

@@ -282,6 +282,13 @@ namespace godot {
             /* The fitted adapter's length added to the end and its height over the rail [m] */
             virtual double get_coupler_adapter_fitted_length(CouplerEnd p_end) const = 0;
             virtual double get_coupler_adapter_fitted_height(CouplerEnd p_end) const = 0;
+            /* The end signal plates hung at an end: whether they are up, and put up or taken down
+             * (the end_signals command) */
+            virtual bool get_end_signals_enabled(CouplerEnd p_end) const = 0;
+            virtual void end_signals(CouplerEnd p_end, bool p_enabled) = 0;
+            /* The plates of an end put up when they are down, otherwise taken down (the
+             * end_signals_toggle command) */
+            void end_signals_toggle(CouplerEnd p_end);
 
         protected:
             /* The track under the vehicle, as RailVehicleServer last handed it down */
@@ -329,6 +336,10 @@ namespace godot {
             double sand_capacity = 0.0;
             double heating_power = 0.0;
             double light_power = 0.0;
+            /* Whether each end has end signal plates to hang - both, unless whoever builds the
+             * vehicle knows better */
+            bool front_end_signals_fitted = true;
+            bool rear_end_signals_fitted = true;
 
 
         public:
@@ -340,6 +351,8 @@ namespace godot {
             MAKE_GS(double, sand_capacity);
             MAKE_GS(double, heating_power);
             MAKE_GS(double, light_power);
+            MAKE_GS(bool, front_end_signals_fitted);
+            MAKE_GS(bool, rear_end_signals_fitted);
     };
 } // namespace godot
 

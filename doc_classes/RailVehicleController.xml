@@ -117,6 +117,21 @@
 				Decrease direction by one step
 			</description>
 		</method>
+		<method name="end_signals">
+			<return type="void" />
+			<param index="0" name="end" type="int" enum="RailVehicleController.CouplerEnd" />
+			<param index="1" name="enabled" type="bool" />
+			<description>
+				The end signal plates of the vehicle's [param end] put up or taken down by [param enabled]. Sent as the [code]end_signals[/code] command. The plates are no lamp: any rail vehicle can hang them, whether it has lights or not.
+			</description>
+		</method>
+		<method name="end_signals_toggle">
+			<return type="void" />
+			<param index="0" name="end" type="int" enum="RailVehicleController.CouplerEnd" />
+			<description>
+				The end signal plates of the vehicle's [param end] put up when they are down, otherwise taken down. Sent as the [code]end_signals_toggle[/code] command, e.g. by the player on foot beside the end.
+			</description>
+		</method>
 		<method name="find_rail_components" qualifiers="const">
 			<return type="VehicleComponent[]" />
 			<param index="0" name="type" type="int" enum="RailVehicleComponentType.Type" />
@@ -194,6 +209,13 @@
 			<return type="int" enum="VehicleController.Direction" />
 			<description>
 				The vehicle's own direction: the reverser times the active cab ([code]DirAbsolute[/code], [code]Mover.cpp:669[/code]).
+			</description>
+		</method>
+		<method name="get_end_signals_enabled" qualifiers="const">
+			<return type="bool" />
+			<param index="0" name="end" type="int" enum="RailVehicleController.CouplerEnd" />
+			<description>
+				Whether the end signal plates are up at the vehicle's [param end]. State keys [code]end_signals_front_enabled[/code] and [code]end_signals_rear_enabled[/code].
 			</description>
 		</method>
 		<method name="get_mass_reduced" qualifiers="const">
@@ -323,6 +345,9 @@
 		<member name="coupler_adapter_model" type="String" setter="set_coupler_adapter_model" getter="get_coupler_adapter_model" default="&quot;tabor/polsprzeg&quot;">
 			[code]coupleradapter:[/code] - the model of that adapter, under [code]models/[/code].
 		</member>
+		<member name="front_end_signals_fitted" type="bool" setter="set_front_end_signals_fitted" getter="get_front_end_signals_fitted" default="true">
+			Whether the vehicle's front end has end signal plates to hang; [code]true[/code] by default. Set by whoever builds the vehicle from what its model has; a driver signalling the end of a train hangs plates only where they are fitted. See [member rear_end_signals_fitted].
+		</member>
 		<member name="heating_power" type="float" setter="set_heating_power" getter="get_heating_power" default="0.0">
 			[code]Param.HeatingP[/code]
 			Power drawn for heating, in kW.
@@ -337,6 +362,9 @@
 		</member>
 		<member name="load_name" type="String" setter="set_load_name" getter="get_load_name" default="&quot;&quot;">
 			What the vehicle carries when the scenery places it ([code]loadtype[/code] of a [code]dynamic[/code]). The simulation reads more than cargo out of it: [code]pantstate[/code] is how scenery starts a locomotive with its pantographs already up.
+		</member>
+		<member name="rear_end_signals_fitted" type="bool" setter="set_rear_end_signals_fitted" getter="get_rear_end_signals_fitted" default="true">
+			Whether the vehicle's rear end has end signal plates to hang, as [member front_end_signals_fitted] does for the front end.
 		</member>
 		<member name="reduced_mass" type="float" setter="set_reduced_mass" getter="get_reduced_mass" default="0.0">
 			[code]Param.Mred[/code]

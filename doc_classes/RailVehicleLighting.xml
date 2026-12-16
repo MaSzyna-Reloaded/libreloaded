@@ -201,8 +201,18 @@
 				The cab's light switch [param light] - the MMD label's suffix, e.g. [code]"upper"[/code], [code]"left"[/code], [code]"leftend"[/code], [code]"rearupper"[/code] - flipped; which end it lights follows the active cab ([code]upperlight_sw:[/code] and the rest).
 			</description>
 		</method>
+		<method name="redmarkers_toggle">
+			<return type="void" />
+			<param index="0" name="end" type="int" enum="RailVehicleController.CouplerEnd" />
+			<description>
+				Both red markers of the vehicle's [param end] put out when both are lit, otherwise both lit. Sent as the [code]redmarkers_toggle[/code] command, e.g. by the player on foot beside the end.
+			</description>
+		</method>
 	</methods>
 	<members>
+		<member name="front_redmarkers_fitted" type="bool" setter="set_front_redmarkers_fitted" getter="get_front_redmarkers_fitted" default="true">
+			Whether the vehicle's front end has red markers; [code]true[/code] by default. Set by whoever builds the vehicle from what its model has; a driver signalling the end of a train shows red markers where they are fitted, and the end signal plates ([method RailVehicleController.end_signals]) where they are not. See [member rear_redmarkers_fitted].
+		</member>
 		<member name="head_light_color" type="Color" setter="set_head_light_color" getter="get_head_light_color" default="Color(1, 1, 1, 1)">
 			Color of the headlights
 		</member>
@@ -229,6 +239,9 @@
 		</member>
 		<member name="lights_wrap_selector" type="bool" setter="set_lights_wrap_selector" getter="get_lights_wrap_selector" default="false">
 			If true, rotating the selector past the last position will return to the first position. If false, it will stop at the last position.
+		</member>
+		<member name="rear_redmarkers_fitted" type="bool" setter="set_rear_redmarkers_fitted" getter="get_rear_redmarkers_fitted" default="true">
+			Whether the vehicle's rear end has red markers, as [member front_redmarkers_fitted] does for the front end.
 		</member>
 	</members>
 	<signals>

@@ -68,7 +68,7 @@
 		</method>
 	</methods>
 	<members>
-		<member name="lazy_loading" type="bool" setter="set_lazy_loading" getter="get_lazy_loading" default="true">
+		<member name="lazy_loading" type="bool" setter="set_lazy_loading" getter="get_lazy_loading" default="false">
 			Read when the loader is created from the project setting [code]reloaded/resources/lazy_loading[/code], and [code]true[/code] whatever it says with the [code]--enable-lazy-loading[/code] command-line switch. A change takes effect on the keys registered after it; a key registered already keeps its mode.
 		</member>
 	</members>

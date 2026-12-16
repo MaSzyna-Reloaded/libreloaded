@@ -16,6 +16,8 @@ namespace godot {
                 RailVehicleLighting, Variant::ARRAY, lights_list, "lights", PROPERTY_HINT_TYPE_STRING,
                 "RailVehicleLightListItem");
         BIND_PROPERTY(RailVehicleLighting, Variant::INT, instrument_type);
+        BIND_PROPERTY(RailVehicleLighting, Variant::BOOL, front_redmarkers_fitted, "redmarkers");
+        BIND_PROPERTY(RailVehicleLighting, Variant::BOOL, rear_redmarkers_fitted, "redmarkers");
         ClassDB::bind_method(
                 D_METHOD("increase_light_selector_position"), &RailVehicleLighting::increase_light_selector_position);
         ClassDB::bind_method(
@@ -23,6 +25,7 @@ namespace godot {
         ClassDB::bind_method(D_METHOD("light", "light", "enabled"), &RailVehicleLighting::light);
         ClassDB::bind_method(D_METHOD("light_is_enabled", "light"), &RailVehicleLighting::light_is_enabled);
         ClassDB::bind_method(D_METHOD("light_switch", "light", "enabled"), &RailVehicleLighting::light_switch);
+        ClassDB::bind_method(D_METHOD("redmarkers_toggle", "end"), &RailVehicleLighting::redmarkers_toggle);
         ClassDB::bind_method(D_METHOD("headlights_dim", "enabled"), &RailVehicleLighting::headlights_dim);
         ClassDB::bind_method(D_METHOD("get_headlights_dimmed"), &RailVehicleLighting::get_headlights_dimmed);
         ClassDB::bind_method(D_METHOD("get_any_light_enabled"), &RailVehicleLighting::get_any_light_enabled);
@@ -93,6 +96,7 @@ namespace godot {
                 callable_mp(this, &RailVehicleLighting::decrease_light_selector_position));
         register_command("light", callable_mp(this, &RailVehicleLighting::light));
         register_command("light_switch", callable_mp(this, &RailVehicleLighting::light_switch));
+        register_command("redmarkers_toggle", callable_mp(this, &RailVehicleLighting::redmarkers_toggle));
         register_command("headlights_dim", callable_mp(this, &RailVehicleLighting::headlights_dim));
         VehicleComponent::_register_commands();
     }
@@ -102,6 +106,7 @@ namespace godot {
         unregister_command("decrease_light_selector_position");
         unregister_command("light");
         unregister_command("light_switch");
+        unregister_command("redmarkers_toggle");
         unregister_command("headlights_dim");
         VehicleComponent::_unregister_commands();
     }

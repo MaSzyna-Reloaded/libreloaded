@@ -75,6 +75,10 @@ namespace godot {
             double head_light_high_beam_dimmed_multiplier = 2.5;
             double head_light_high_beam_normal_multiplier = 2.8;
             int instrument_type = 0;
+            /* Whether each end has red markers - both, unless whoever builds the vehicle knows
+             * better */
+            bool front_redmarkers_fitted = true;
+            bool rear_redmarkers_fitted = true;
 
         public:
             MAKE_GS(bool, lights_wrap_selector);
@@ -85,6 +89,8 @@ namespace godot {
             MAKE_GS(double, head_light_high_beam_dimmed_multiplier);
             MAKE_GS(double, head_light_high_beam_normal_multiplier);
             MAKE_GS(int, instrument_type);
+            MAKE_GS(bool, front_redmarkers_fitted);
+            MAKE_GS(bool, rear_redmarkers_fitted);
             virtual TypedArray<RailVehicleLightListItem> get_lights_list() = 0;
             virtual void set_lights_list(const TypedArray<RailVehicleLightListItem> &p_list) = 0;
             virtual void increase_light_selector_position() = 0;
@@ -95,12 +101,10 @@ namespace godot {
             /* Whether any lamp is lit at either end (iLights[front] != 0 || iLights[rear] != 0) - what
              * an instrument light of the head lights follows (Train.cpp:9570) */
             virtual bool get_any_light_enabled() const = 0;
-            // Direct per-light override, independent of the selector/"light programator"
-            // (LightsPos + light_position_list) system above - sets/clears a single bit of
-            // iLights directly, for debugging/testing individual bulbs regardless of what the
-            // programator would normally compute. p_light matches the short name half of this
-            // class's own state keys (state key = "lights_" + p_light + "_enabled"): e.g.
-            // "front_headlight_left", "rear_redmarker_right".
+            // Direct per-light override, independent of the light selector above - lights or puts
+            // out one lamp of one end, whatever the selector would set. p_light matches the short
+            // name half of this class's own state keys (state key = "lights_" + p_light +
+            // "_enabled"): e.g. "front_headlight_left", "rear_redmarker_right".
             virtual void light(const String &p_light, bool p_enabled) = 0;
             // Whether the lamp light() names is lit, by the same name
             virtual bool light_is_enabled(const String &p_light) const = 0;
@@ -111,5 +115,7 @@ namespace godot {
             // override for debugging). p_light is the MMD label's own suffix, e.g. "upper",
             // "left", "leftend", "rearupper", "rearleftend".
             virtual void light_switch(const String &p_light, bool p_enabled) = 0;
+            // The red markers of one end: both put out when both are lit, otherwise both lit
+            virtual void redmarkers_toggle(RailVehicleController::CouplerEnd p_end) = 0;
     };
 } // namespace godot

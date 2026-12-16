@@ -75,6 +75,8 @@ const FOLLOW_JUMP_DISTANCE_DEFAULT:float = 1000.0
 ## shorter reach (SceneryStreamingServer's draw distance, #47) [m]
 const FAR_DISTANCE_SETTING:StringName = &"reloaded/scenery/far_distance"
 const FAR_DISTANCE_DEFAULT:float = 20000.0
+## How far from the walker the end of a train must stand for its end signals to be within reach [m]
+const END_SIGNALS_REACH:float = 10.0
 
 func _ready() -> void:
     sfx_player.bank = sfx_bank
@@ -232,10 +234,9 @@ func _input(event):
         PlayerCameraServer.camera_cycle_follow_view()
 
 ## Walk mode: the brake releaser, the manual brake and coupling act on the vehicle nearest to the
-## player - TTrain::OnCommand_independentbrakebailoff (Train.cpp:1580-1595),
-## OnCommand_manualbrakeincrease/decrease (Train.cpp:1809-1837) via find_nearest_consist_vehicle(),
-## OnCommand_nearestcarcouplingincrease/disconnect (Train.cpp:6207-6249) at its nearest coupler.
-## Taken here, so the occupied cab does not act on the same key as well.
+## player, coupling at its nearest coupler; the end signals and the red markers at the nearest end
+## of a train, when the walker stands by it. Taken here, so the occupied cab does not act on the
+## same key as well.
 func _walk_mode_input(event:InputEvent) -> void:
     if event.is_action_pressed("brake_release", false, true):
         _released_vehicle = _find_nearest_vehicle()
@@ -258,6 +259,10 @@ func _walk_mode_input(event:InputEvent) -> void:
         _send_to_nearest_coupler("coupler_adapter_attach")
     elif event.is_action_pressed("coupler_adapter_remove", false, true):
         _send_to_nearest_coupler("coupler_adapter_remove")
+    elif event.is_action_pressed("end_signals_toggle", false, true):
+        _send_to_nearest_trainset_end("end_signals_toggle")
+    elif event.is_action_pressed("redmarkers_toggle", false, true):
+        _send_to_nearest_trainset_end("redmarkers_toggle")
     else:
         return
     get_viewport().set_input_as_handled()
@@ -275,6 +280,32 @@ func _send_to_nearest_coupler(command:String) -> void:
     if RailVehicleServer.vehicle_is_attached(vehicle):
         VehicleServer.vehicle_send_command(
                 vehicle, command, RailVehicleServer.coupler_get_nearest(vehicle, free_view.global_position))
+
+
+## A command of the end of a train nearest to the walker - the leading end of a trainset's first
+## vehicle or the trailing end of its last one - when it stands within END_SIGNALS_REACH
+func _send_to_nearest_trainset_end(command:String) -> void:
+    var position:Vector3 = free_view.global_position
+    var nearest:RID = RID()
+    var nearest_end:RailVehicleController.CouplerEnd = RailVehicleController.COUPLER_END_FRONT
+    var nearest_distance:float = END_SIGNALS_REACH
+    for trainset:RID in RailVehicleServer.trainset_list():
+        var vehicles:Array[RID] = RailVehicleServer.trainset_get_vehicles(trainset)
+        if not vehicles:
+            continue
+        for leading:bool in [true, false]:
+            var vehicle:RID = vehicles[0] if leading else vehicles[-1]
+            var reversed:bool = (RailVehicleServer.trainset_vehicle_get_direction(vehicle)
+                    == TrackServer.DIRECTION_REVERSED)
+            var end:RailVehicleController.CouplerEnd = (RailVehicleController.COUPLER_END_REAR
+                    if leading == reversed else RailVehicleController.COUPLER_END_FRONT)
+            var distance:float = position.distance_to(RailVehicleServer.coupler_get_position(vehicle, end))
+            if distance <= nearest_distance:
+                nearest_distance = distance
+                nearest = vehicle
+                nearest_end = end
+    if nearest.is_valid():
+        VehicleServer.vehicle_send_command(nearest, command, nearest_end)
 
 
 ## TTrain::find_nearest_consist_vehicle() (Train.cpp:1023) scans up to 1500 m for the vehicle
