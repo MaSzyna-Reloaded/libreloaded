@@ -40,14 +40,12 @@ CMAKE_GODOTCPP_API_VERSION=4.8
 # versioned; CMakeLists.txt binds it anyway (FORCE)
 CMAKE_GODOTCPP_PRECISION=double
 CMAKE_GODOTCPP_API_FILE=$(CURDIR)/extension_api.json
-# The engine the library is built for - a game exporting with it has to use exactly this one, since
-# the export looks its template up by this version
-GODOT_VERSION:=4.8
-# Fixes of Godot's not released yet, which the engine is built with: godot-patches/*.patch, applied
-# in name order to the clone (godot-patches/README.md). The engine's build - its directory, its
-# release - is named after them as well, so a patch added is a new engine everywhere it is fetched
-GODOT_PATCHES:=$(sort $(wildcard $(CURDIR)/godot-patches/*.patch))
-GODOT_BUILD:=$(GODOT_VERSION)$(if $(GODOT_PATCHES),-$(shell cat $(GODOT_PATCHES) | sha256sum | cut -c1-8))
+# The engine the library is built for: a release of MaSzyna-Reloaded/godot-reloaded, which builds
+# Godot in double precision with its modules and patches - <version>-<commit>, moved here to take a
+# newer one. A game exporting with it has to use exactly this one, since the export looks its
+# template up by the version
+GODOT_BUILD:=4.8-861681da
+GODOT_VERSION:=$(firstword $(subst -, ,$(GODOT_BUILD)))
 
 # glibc is only forward compatible: a library or template linked against a rolling distribution's
 # glibc (2.43-2.44 here) refuses to start on anything older - Ubuntu 22.04/24.04, Debian 12, Mint.
@@ -65,26 +63,19 @@ LINUX_SDK_OWN_MOUNT:=$(if $(filter $(LINUX_SDK_MOUNT)/%,$(CURDIR)/.),,-v $(CURDI
 LINUX_SDK_PLUGIN_DIRS=$(filter-out $(LINUX_SDK_MOUNT)/% $(CURDIR)/%,$(filter /%,$(subst ;, ,$(LIBRELOADED_PLUGINS))))
 LINUX_SDK_PLUGIN_MOUNTS=$(foreach dir,$(LINUX_SDK_PLUGIN_DIRS),-v $(dir):$(dir))
 # The host's ccache directory, mounted, so the container's builds reuse and fill the same cache; the
-# checkouts are mounted at their own paths, so the same base directory holds in the container (the
-# engines' own, LINUX_SDK_ENGINE_MOUNT, comes after it and overrides it)
+# checkouts are mounted at their own paths, so the same base directory holds in the container
 CCACHE_DIR?=$(HOME)/.cache/ccache
 # A container runs under Docker's init (tini), which hands Ctrl+C on to the whole process group of
 # its command: the command itself, as PID 1, would ignore it and keep the container running
 DOCKER_RUN:=docker run --rm --init -e TINI_KILL_PROCESS_GROUP=1
 LINUX_SDK_RUN=mkdir -p $(CCACHE_DIR) && $(BUILD_LOCK) $(DOCKER_RUN) --user $(shell id -u):$(shell id -g) \
-    -v $(LINUX_SDK_MOUNT):$(LINUX_SDK_MOUNT) $(LINUX_SDK_OWN_MOUNT) $(LINUX_SDK_PLUGIN_MOUNTS) -e CCACHE_BASEDIR=$(HOME) $(LINUX_SDK_ENGINE_MOUNT) -w $(CURDIR) -v $(CCACHE_DIR):/ccache -e CCACHE_DIR=/ccache \
+    -v $(LINUX_SDK_MOUNT):$(LINUX_SDK_MOUNT) $(LINUX_SDK_OWN_MOUNT) $(LINUX_SDK_PLUGIN_MOUNTS) -e CCACHE_BASEDIR=$(HOME) -w $(CURDIR) -v $(CCACHE_DIR):/ccache -e CCACHE_DIR=/ccache \
     -e CMAKE_C_COMPILER_LAUNCHER=ccache -e CMAKE_CXX_COMPILER_LAUNCHER=ccache $(LINUX_SDK_IMAGE)
-# The engines are built outside the checkout, one directory for every checkout of this machine - a
-# game's vendor/libreloaded, a plugin's, this one - so each engine build is cloned and built once;
-# make -s godot-bin says where its files are. Building one, a checkout takes the engines' lock
-# instead of its own, and the Linux SDK mounts them (LINUX_SDK_ENGINE_MOUNT)
+# The engine's files are fetched outside the checkout, one directory for every engine of this
+# machine - a game's vendor/libreloaded, a plugin's, this one - so each is downloaded once;
+# make -s godot-bin says where they are
 GODOT_BUILDS_DIR?=$(HOME)/.cache/godot-builds
-GODOT_BUILD_LOCK=mkdir -p $(GODOT_BUILDS_DIR) && flock $(GODOT_BUILDS_DIR)/.build.lock
-GODOT_SOURCE_DIR:=$(GODOT_BUILDS_DIR)/build-godot-$(GODOT_BUILD)
-GODOT_BIN:=$(GODOT_SOURCE_DIR)/bin
-GODOT_SCONS=scons precision=double production=yes -j$(CMAKE_BUILD_JOBS)
-LINUX_TEMPLATE:=$(GODOT_BIN)/godot.linuxbsd.template_release.double.x86_64
-ANDROID_TEMPLATES:=$(GODOT_BIN)/android_release.apk $(GODOT_BIN)/android_debug.apk
+GODOT_BIN:=$(GODOT_BUILDS_DIR)/build-godot-$(GODOT_BUILD)/bin
 
 #Helper for CLion so it would see generated bindings
 generate-bindings: $(CMAKE_GODOTCPP_API_FILE)
@@ -247,62 +238,25 @@ linux-sdk-run: linux-sdk-image
 	$(LINUX_SDK_RUN) $(LINUX_SDK_COMMAND)
 
 
-# patched before it takes its name: a clone a patch failed on is not taken for the engine's source;
-# a checkout that waited for the lock finds the clone another one made
-$(GODOT_SOURCE_DIR):
-	$(GODOT_BUILD_LOCK) sh -c 'test -d $@ || { rm -rf $@.tmp \
-	    && git clone --depth 1 --branch $(GODOT_VERSION)-stable https://github.com/godotengine/godot.git $@.tmp \
-	    $(if $(GODOT_PATCHES),&& git -C $@.tmp apply $(GODOT_PATCHES)) && mv $@.tmp $@; }'
-
-
-# Godot publishes no double precision build, so the engine is built here, once per engine version.
-# CI does it in .github/workflows/godot-engine.yml and every other run fetches the result into
-# $(GODOT_BIN) with ci/fetch-godot.sh, which is what keeps these rules from firing there.
+# The engine is built by godot-reloaded alone; a checkout only fetches the files of its release
+# (ci/fetch-godot.sh). The CI does it before every run that needs Godot
 godot-version:
 	@echo $(GODOT_VERSION)
 
 
-# The engine's build: its version and its patches (GODOT_BUILD) - the release godot-<build>-double
+# The engine's build: the release of godot-reloaded it is (GODOT_BUILD)
 godot-build:
 	@echo $(GODOT_BUILD)
 
 
-# Where the engine's build puts its files (GODOT_BIN) - what a game installs its templates from,
-# and ci/fetch-godot.sh fetches into
+# Where the engine's files are fetched to (GODOT_BIN) - what a game installs its templates from
 godot-bin:
 	@echo $(GODOT_BIN)
 
 
-# The engine's files are built under the engines' lock, the Linux ones with the engines mounted into
-# the SDK and through ccache (scons' compiler launchers, given the environment ccache needs - scons
-# passes none on by itself), its paths taken relative to the engines' directory so that another
-# engine build hits the same cache
-$(GODOT_BIN)/%: BUILD_LOCK=$(GODOT_BUILD_LOCK)
-$(GODOT_BIN)/%: LINUX_SDK_ENGINE_MOUNT=-v $(GODOT_BUILDS_DIR):$(GODOT_BUILDS_DIR) -e CCACHE_BASEDIR=$(GODOT_BUILDS_DIR)
-
-
-# The editor too is built in the SDK - the host's own is linked against the host's glibc, and this
-# one runs on the CI runner as well. The editor is linked without LTO: it is the tool the game is
-# made and exported with, and LTO's link of it takes most of its build; the templates keep it
-$(GODOT_BIN)/godot.linuxbsd.%.double.x86_64: | $(GODOT_SOURCE_DIR) linux-sdk-image
-	$(LINUX_SDK_RUN) sh -c 'cd $(GODOT_SOURCE_DIR) && $(GODOT_SCONS) platform=linuxbsd arch=x86_64 target=$* \
-	    $(if $(filter editor,$*),lto=none) \
-	    c_compiler_launcher=ccache cpp_compiler_launcher=ccache import_env_vars=HOME,CCACHE_DIR,CCACHE_BASEDIR'
-
-
-# Direct3D 12 is not supported by the project, so the template is built without it and needs none
-# of its SDK
-$(GODOT_BIN)/godot.windows.%.double.x86_64.exe: | $(GODOT_SOURCE_DIR)
-	$(BUILD_LOCK) sh -c 'cd $(GODOT_SOURCE_DIR) && $(GODOT_SCONS) platform=windows arch=x86_64 target=$* d3d12=no'
-
-
-# The export presets do not use a gradle build, so the export takes the ready APKs; scons puts the
-# native libraries where gradle packs them from. Needs ANDROID_HOME and a JDK 17. Built without
-# the Swappy frame pacing library, which scons refuses to build without otherwise.
-$(ANDROID_TEMPLATES) &: | $(GODOT_SOURCE_DIR)
-	$(BUILD_LOCK) sh -c 'cd $(GODOT_SOURCE_DIR) && $(GODOT_SCONS) platform=android arch=arm64 target=template_release swappy=no \
-	    && $(GODOT_SCONS) platform=android arch=arm64 target=template_debug swappy=no \
-	    && cd platform/android/java && ./gradlew generateGodotTemplates'
+# A file of the engine's release, fetched and installed where Godot looks it up
+$(GODOT_BIN)/%:
+	ci/fetch-godot.sh $*
 
 
 # The site of DOCS_SOURCE - libreloaded or a plugin of LIBRELOADED_PLUGINS: its docs/ and the

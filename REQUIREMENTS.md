@@ -17,10 +17,10 @@ Docker); `make linux-sdk-image-push` publishes a changed Dockerfile's image.
 
 ## Engine
 
-Godot 4.8, double precision (`godot-double`): libreloaded's `GODOT_VERSION` with the fixes in
-`godot-patches/`, built once by libreloaded's CI and published as its release
-`godot-<build>-double` (editor and export templates), which the other repositories fetch
-(`ci/fetch-godot.sh`). Single precision builds -
+Godot 4.8, double precision (`godot-double`): the release of
+[godot-reloaded](https://github.com/MaSzyna-Reloaded/godot-reloaded) named by libreloaded's
+`GODOT_BUILD` - Godot with its engine modules and patches, editor and export templates - which
+every repository fetches (`ci/fetch-godot.sh`). Single precision builds -
 Godot's own, Terrain3D's own - do not load.
 
 ## Windows binaries
