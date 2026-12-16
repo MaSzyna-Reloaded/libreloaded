@@ -12,7 +12,15 @@ var vehicle_provider:StringName = &""
 var manufacturer_designation:String = ""
 ## What carriers number the type as ("SM42"); empty when none is known
 var designations:PackedStringArray = []
-var category:VehicleInfo.VehicleCategory = VehicleInfo.VehicleCategory.OTHER
+## What kind of vehicle the type is, as its provider says (VehicleInfo.category)
+var category:String = ""
+## The category's names for the player, by language code (VehicleInfo.category_lang)
+var category_lang:Dictionary[String, String] = {}
 ## A vehicle in each livery of the class, made by its provider - as a trainset takes it - and named
 ## for the player to read
 var vehicles:Array[VehicleData] = []
+
+
+## The category's name in the player's language (VehicleInfo.category_name_of())
+func category_name() -> String:
+    return VehicleInfo.category_name_of(category, category_lang)

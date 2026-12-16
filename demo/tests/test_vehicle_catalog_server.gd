@@ -1,8 +1,9 @@
 extends GutTest
 
-## VehicleCatalogServer: the providers' vehicles and types of vehicle by kind, a vehicle built, freed
-## and read by its own provider, the player's search by each vehicle's provider, and the liveries -
-## the provider's and the player's, which the catalogue keeps
+## VehicleCatalogServer: the providers' vehicles and types of vehicle of the categories they name, a
+## category's name in the player's language, a vehicle built, freed and read by its own provider, the
+## player's search by each vehicle's provider, and the liveries - the provider's and the player's,
+## which the catalogue keeps
 
 const PROVIDER:StringName = &"test_catalog"
 const OTHER_PROVIDER:StringName = &"test_catalog_other"
@@ -14,38 +15,42 @@ const PLAYER_LIVERY:String = "mine"
 const MANUFACTURER_DESIGNATION:String = "Wagon-1a"
 const DESIGNATIONS:PackedStringArray = ["Fals", "Falns"]
 const VEHICLE_NAME:String = "Red wagon"
+## The test providers' categories, and the names of the first
+const CATEGORY:String = "freight_cars"
+const OTHER_CATEGORY:String = "passenger_cars"
+const CATEGORY_LANG:Dictionary[String, String] = {
+    "en": "Freight cars", "pt": "Vagões", "pt_BR": "Vagões de carga",
+}
 ## The side view the test provider shows of its vehicle, and its width between the couplers [px]
 const SIDE_VIEW:Texture2D = preload("res://icon.svg")
 const COUPLING_WIDTH:float = 120.0
 
 
-## Vehicles of one kind, liveries of its own, and the vehicles it made
+## Vehicles of one category, liveries of its own, and the vehicles it made
 class TestProvider extends VehicleCatalogProvider:
-    var category:VehicleInfo.VehicleCategory = VehicleInfo.VehicleCategory.FREIGHT_CAR
+    var category:String = CATEGORY
     var vehicle_name:String = VEHICLE
     var made:Dictionary[RID, VehicleData] = {}
     var freed:Array[RID] = []
 
-    func vehicle_list(p_category:VehicleInfo.VehicleCategory) -> Array[VehicleInfo]:
-        var vehicles:Array[VehicleInfo] = []
-        if p_category == category:
-            var info:VehicleInfo = VehicleInfo.new()
-            info.vehicle_provider = name
-            info.vehicle = vehicle_name
-            info.category = category
-            vehicles.append(info)
+    func vehicle_list() -> Array[VehicleInfo]:
+        var info:VehicleInfo = VehicleInfo.new()
+        info.vehicle_provider = name
+        info.vehicle = vehicle_name
+        info.category = category
+        info.category_lang = CATEGORY_LANG
+        var vehicles:Array[VehicleInfo] = [info]
         return vehicles
 
-    func class_list(p_category:VehicleInfo.VehicleCategory) -> Array[VehicleClass]:
-        var classes:Array[VehicleClass] = []
-        if p_category == category:
-            var vehicle_class:VehicleClass = VehicleClass.new()
-            vehicle_class.vehicle_provider = name
-            vehicle_class.manufacturer_designation = MANUFACTURER_DESIGNATION
-            vehicle_class.designations = DESIGNATIONS
-            vehicle_class.category = category
-            vehicle_class.vehicles.append(vehicle_of(PROVIDER_LIVERY))
-            classes.append(vehicle_class)
+    func class_list() -> Array[VehicleClass]:
+        var vehicle_class:VehicleClass = VehicleClass.new()
+        vehicle_class.vehicle_provider = name
+        vehicle_class.manufacturer_designation = MANUFACTURER_DESIGNATION
+        vehicle_class.designations = DESIGNATIONS
+        vehicle_class.category = category
+        vehicle_class.category_lang = CATEGORY_LANG
+        vehicle_class.vehicles.append(vehicle_of(PROVIDER_LIVERY))
+        var classes:Array[VehicleClass] = [vehicle_class]
         return classes
 
     ## Its vehicle in [param livery], named for the player
@@ -85,17 +90,19 @@ var _provider:TestProvider
 var _other:TestProvider
 var _previous_liveries_directory:Variant
 var _previous_provider:Variant
+var _previous_locale:String
 
 
 func before_each() -> void:
     _previous_liveries_directory = ProjectSettings.get_setting(VehicleCatalogServer.LIVERIES_DIRECTORY_SETTING)
     _previous_provider = ProjectSettings.get_setting(VehicleCatalogServer.PROVIDER_SETTING)
+    _previous_locale = TranslationServer.get_locale()
     ProjectSettings.set_setting(VehicleCatalogServer.LIVERIES_DIRECTORY_SETTING, LIVERIES_DIRECTORY)
     _provider = TestProvider.new()
     _provider.name = PROVIDER
     _other = TestProvider.new()
     _other.name = OTHER_PROVIDER
-    _other.category = VehicleInfo.VehicleCategory.PASSENGER_CAR
+    _other.category = OTHER_CATEGORY
     VehicleCatalogServer.provider_register(PROVIDER, _provider.get_instance_id())
     VehicleCatalogServer.provider_register(OTHER_PROVIDER, _other.get_instance_id())
 
@@ -110,11 +117,12 @@ func after_each() -> void:
         DirAccess.remove_absolute(directory.path_join(file))
     ProjectSettings.set_setting(VehicleCatalogServer.LIVERIES_DIRECTORY_SETTING, _previous_liveries_directory)
     ProjectSettings.set_setting(VehicleCatalogServer.PROVIDER_SETTING, _previous_provider)
+    TranslationServer.set_locale(_previous_locale)
 
 
-## The test provider's vehicle, among the freight cars of every provider registered
+## The test provider's vehicle, among the vehicles of every provider registered
 func _vehicle_info() -> VehicleInfo:
-    return VehicleCatalogServer.vehicle_list(VehicleInfo.VehicleCategory.FREIGHT_CAR).filter(
+    return VehicleCatalogServer.vehicle_list().filter(
             func(info:VehicleInfo) -> bool: return info.vehicle_provider == PROVIDER)[0]
 
 
@@ -125,27 +133,48 @@ func _player_livery(livery_name:String, base:String) -> VehicleLivery:
     return livery
 
 
-func test_lists_the_vehicles_of_a_kind_of_every_provider() -> void:
-    var freight:Array[VehicleInfo] = VehicleCatalogServer.vehicle_list(VehicleInfo.VehicleCategory.FREIGHT_CAR)
-    var passenger:Array[VehicleInfo] = VehicleCatalogServer.vehicle_list(VehicleInfo.VehicleCategory.PASSENGER_CAR)
+func test_lists_the_vehicles_of_every_provider_of_its_category() -> void:
+    var vehicles:Array[VehicleInfo] = VehicleCatalogServer.vehicle_list()
+    var own:Array[VehicleInfo] = vehicles.filter(
+            func(info:VehicleInfo) -> bool: return info.vehicle_provider == PROVIDER)
+    var other:Array[VehicleInfo] = vehicles.filter(
+            func(info:VehicleInfo) -> bool: return info.vehicle_provider == OTHER_PROVIDER)
 
-    assert_eq(freight.filter(func(info:VehicleInfo) -> bool: return info.vehicle_provider == PROVIDER).size(), 1)
-    assert_eq(freight.filter(func(info:VehicleInfo) -> bool: return info.vehicle_provider == OTHER_PROVIDER).size(), 0)
-    assert_eq(passenger.filter(func(info:VehicleInfo) -> bool: return info.vehicle_provider == OTHER_PROVIDER).size(), 1)
+    assert_eq(own.size(), 1)
+    assert_eq(own[0].category, CATEGORY)
+    assert_eq(other.size(), 1)
+    assert_eq(other[0].category, OTHER_CATEGORY)
 
 
-func test_lists_the_types_of_vehicle_of_a_kind_of_every_provider() -> void:
-    var freight:Array[VehicleClass] = VehicleCatalogServer.class_list(VehicleInfo.VehicleCategory.FREIGHT_CAR).filter(
+func test_lists_the_types_of_vehicle_of_every_provider_of_its_category() -> void:
+    var classes:Array[VehicleClass] = VehicleCatalogServer.class_list()
+    var own:Array[VehicleClass] = classes.filter(
             func(vehicle_class:VehicleClass) -> bool: return vehicle_class.vehicle_provider == PROVIDER)
+    var other:Array[VehicleClass] = classes.filter(
+            func(vehicle_class:VehicleClass) -> bool: return vehicle_class.vehicle_provider == OTHER_PROVIDER)
 
-    assert_eq(freight.size(), 1)
-    assert_eq(freight[0].manufacturer_designation, MANUFACTURER_DESIGNATION)
-    assert_eq(freight[0].designations, DESIGNATIONS)
-    assert_eq(freight[0].vehicles.size(), 1)
-    assert_eq(freight[0].vehicles[0].livery, PROVIDER_LIVERY)
-    assert_eq(VehicleCatalogServer.class_list(VehicleInfo.VehicleCategory.PASSENGER_CAR).filter(
-            func(vehicle_class:VehicleClass) -> bool: return vehicle_class.vehicle_provider == OTHER_PROVIDER
-    ).size(), 1)
+    assert_eq(own.size(), 1)
+    assert_eq(own[0].category, CATEGORY)
+    assert_eq(own[0].manufacturer_designation, MANUFACTURER_DESIGNATION)
+    assert_eq(own[0].designations, DESIGNATIONS)
+    assert_eq(own[0].vehicles.size(), 1)
+    assert_eq(own[0].vehicles[0].livery, PROVIDER_LIVERY)
+    assert_eq(other.size(), 1)
+    assert_eq(other[0].category, OTHER_CATEGORY)
+
+
+func test_names_a_category_in_the_players_locale_then_its_language_then_english() -> void:
+    var info:VehicleInfo = _vehicle_info()
+
+    TranslationServer.set_locale("pt_BR")
+    assert_eq(info.category_name(), CATEGORY_LANG["pt_BR"], "the locale's own name")
+    TranslationServer.set_locale("pt_PT")
+    assert_eq(info.category_name(), CATEGORY_LANG["pt"], "the language's name")
+    TranslationServer.set_locale("pl")
+    assert_eq(info.category_name(), CATEGORY_LANG["en"], "English without one")
+    var no_names:Dictionary[String, String] = {}
+    info.category_lang = no_names
+    assert_eq(info.category_name(), CATEGORY, "the category itself without any name")
 
 
 func test_a_search_keeps_the_vehicles_whose_name_or_livery_holds_it_in_their_order() -> void:

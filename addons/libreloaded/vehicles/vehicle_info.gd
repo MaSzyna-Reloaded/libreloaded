@@ -3,32 +3,12 @@ extends RefCounted
 class_name VehicleInfo
 
 ## A vehicle as the catalogue lists it (VehicleCatalogServer.vehicle_list()): whose it is, by what
-## name its provider finds it, its title and its kind. Its liveries are the catalogue's
-## (VehicleCatalogServer.livery_list()).
+## name its provider finds it, its title and its category. Its liveries are the catalogue's
+## (VehicleCatalogServer.livery_list()). A category only describes: its provider names it and its
+## names in the player's languages, and nothing is decided by it.
 
-## What kind of vehicle it is
-enum VehicleCategory {
-    ELECTRIC_LOCOMOTIVE,
-    DIESEL_LOCOMOTIVE,
-    STEAM_LOCOMOTIVE,
-    MULTIPLE_UNIT,
-    RAILCAR,
-    TRAM,
-    DRAISINE,
-    UTILITY_VEHICLE,
-    PASSENGER_CAR,
-    FREIGHT_CAR,
-    ROAD_CAR,
-    ROAD_BUS,
-    ROAD_TRUCK,
-    SPECIAL,
-    OTHER,
-}
-
-## The kinds of vehicle that run on roads
-const ROAD_CATEGORIES:Array[VehicleCategory] = [
-    VehicleCategory.ROAD_CAR, VehicleCategory.ROAD_BUS, VehicleCategory.ROAD_TRUCK,
-]
+## The language a category is named in for a player whose own language it has no name in
+const CATEGORY_FALLBACK_LANGUAGE:String = "en"
 
 ## The name of the provider the vehicle is the one of (VehicleCatalogServer.provider_register())
 var vehicle_provider:StringName = &""
@@ -36,4 +16,22 @@ var vehicle_provider:StringName = &""
 var vehicle:String = ""
 ## For the player to read; empty shows the vehicle's name
 var title:String = ""
-var category:VehicleCategory = VehicleCategory.OTHER
+## What kind of vehicle it is, as its provider says - the provider's own id ("electric_locos")
+var category:String = ""
+## The category's names for the player, by language code ("pl", "pt_BR"); none shows the category
+var category_lang:Dictionary[String, String] = {}
+
+
+## The category's name in the player's language (category_name_of())
+func category_name() -> String:
+    return category_name_of(category, category_lang)
+
+
+## The name of the category [param id] among its [param names] by language code: the one for the
+## player's locale ("pt_BR"), else for its language ("pt"), else the English one; else the id itself
+static func category_name_of(id:String, names:Dictionary[String, String]) -> String:
+    var locale:String = TranslationServer.get_locale()
+    for language:String in [locale, locale.get_slice("_", 0), CATEGORY_FALLBACK_LANGUAGE]:
+        if names.has(language):
+            return names[language]
+    return id
