@@ -1,5 +1,7 @@
+#include "../simulation/SimulationServer.hpp"
 #include "./GameLogFileHandler.hpp"
 #include <godot_cpp/classes/dir_access.hpp>
+#include <godot_cpp/classes/time.hpp>
 
 namespace godot {
     void GameLogFileHandler::_bind_methods() {
@@ -25,7 +27,12 @@ namespace godot {
     void GameLogFileHandler::_handle_line(
             const String & /*p_logger_id*/, GameLog::LogLevel /*p_level*/, const String &p_line) {
         ERR_FAIL_COND_MSG(file.is_null(), "A file handler is made by open()");
-        file->store_line(p_line);
+        // the real time and the simulated one, as each line happened: lines of many loggers and
+        // reports compared by either
+        const SimulationServer *simulation_server = SimulationServer::get_instance();
+        const double simulation_time = simulation_server != nullptr ? simulation_server->simulation_get_time() : 0.0;
+        file->store_line(
+                vformat("%s %.3f %s", Time::get_singleton()->get_time_string_from_system(), simulation_time, p_line));
         file->flush();
     }
 } // namespace godot

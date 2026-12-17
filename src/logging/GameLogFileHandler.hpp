@@ -4,8 +4,9 @@
 #include <godot_cpp/classes/file_access.hpp>
 
 namespace godot {
-    /// Writes a logger's lines to a file, started afresh by open(). Every line is on the disk at
-    /// once: a log that explains a crash must not lose its end in the file's buffer.
+    /// Writes a logger's lines to a file, started afresh by open(), each after the real time and the
+    /// simulated one it was written at ("<HH:MM:SS> <simulated seconds> <line>"). Every line is on
+    /// the disk at once: a log that explains a crash must not lose its end in the file's buffer.
     class GameLogFileHandler : public GameLogHandler {
             GDCLASS(GameLogFileHandler, GameLogHandler);
 
