@@ -113,11 +113,9 @@ namespace godot {
             Ref<DriverImplementation> driver_get_implementation(const RID &p_driver) const;
             /// The driver aboard the vehicle, in whatever role (the original's Mechanik); RID() for none
             RID vehicle_get_driver(const RID &p_vehicle) const;
-            /// An order for the driver - a scenario's command with its two values, and where what
-            /// sent it stands
-            void driver_send_command(
-                    const RID &p_driver, const String &p_command, double p_value1, double p_value2,
-                    const Vector3 &p_position = Vector3());
+            /// An order for the driver - a scenario's command with its two values, from the place
+            /// that sent it or from none (DriverCommand)
+            void driver_send_command(const RID &p_driver, const Ref<DriverCommand> &p_command);
             /// The driver's implementation is updated in p_seconds of simulated time; a later call
             /// replaces the one pending
             void driver_schedule_update(const RID &p_driver, double p_seconds);

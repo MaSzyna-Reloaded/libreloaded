@@ -2,6 +2,7 @@
 #include "cabin/CabinHUDMouseSystem.hpp"
 #include "cache/ResourceCache.hpp"
 #include "cache/ResourceCacheServer.hpp"
+#include "driver/DriverCommand.hpp"
 #include "driver/DriverImplementation.hpp"
 #include "driver/DriverServer.hpp"
 #include "driver/DriverState.hpp"
@@ -282,6 +283,7 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         GDREGISTER_ABSTRACT_CLASS(ScenarioEventServer);
         GDREGISTER_ABSTRACT_CLASS(SceneryHUDMouseServer);
         GDREGISTER_ABSTRACT_CLASS(DriverServer);
+        GDREGISTER_CLASS(DriverCommand);
         GDREGISTER_VIRTUAL_CLASS(DriverImplementation);
         GDREGISTER_CLASS(DriverState);
         GDREGISTER_VIRTUAL_CLASS(ScenarioEventAction);

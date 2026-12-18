@@ -13,7 +13,7 @@ namespace godot {
         DriverServer *drivers = LuaModules::server<DriverServer>(p_state);
         const RID driver = drivers->vehicle_get_driver(vehicle);
         if (driver.is_valid()) {
-            drivers->driver_send_command(driver, command, value1, value2);
+            drivers->driver_send_command(driver, DriverCommand::create(command, value1, value2));
         }
         lua_pushboolean(p_state, static_cast<int>(driver.is_valid()));
         return 1;
