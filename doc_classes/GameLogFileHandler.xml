@@ -4,7 +4,7 @@
 		Writes a logger's lines to a file.
 	</brief_description>
 	<description>
-		Made by [method open], which starts the file afresh. Each line is written after the real time and the simulated one it came at: [code]&lt;HH:MM:SS&gt; &lt;simulated seconds&gt; &lt;line&gt;[/code], the simulated seconds those of [method SimulationServer.simulation_get_time]. Every line is on the disk at once: a log that explains a crash must not lose its end in the file's buffer.
+		Made by [method open], which starts the file afresh. Each line is written after the real time and the simulated one it came at: [code]HH:MM:SS seconds line[/code], the simulated seconds those of [method SimulationServer.simulation_get_time]. Every line is on the disk at once: a log that explains a crash must not lose its end in the file's buffer.
 	</description>
 	<tutorials>
 	</tutorials>
