@@ -49,12 +49,9 @@
 		<method name="_handle_command" qualifiers="virtual">
 			<return type="void" />
 			<param index="0" name="driver" type="RID" />
-			<param index="1" name="command" type="String" />
-			<param index="2" name="value1" type="float" />
-			<param index="3" name="value2" type="float" />
-			<param index="4" name="position" type="Vector3" />
+			<param index="1" name="command" type="DriverCommand" />
 			<description>
-				An order for [param driver]: a scenario's [param command] with its two values, and the [param position] of what sent it.
+				An order for [param driver]: a scenario's command with its two values, from the place that sent it or from none ([method DriverCommand.has_origin]).
 			</description>
 		</method>
 		<method name="_update" qualifiers="virtual">

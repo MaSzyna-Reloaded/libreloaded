@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DriverCommand" inherits="RefCounted" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		An order for a driver of [DriverServer].
+	</brief_description>
+	<description>
+		A scenario's command with its two values and, for one sent from a place - an event or a memory cell standing somewhere - that place. Whether it has one comes from how it was made ([method create] or [method create_from]), never from a flag beside the place: an order from a place at the world's origin still has its place. It does not change once made.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="create" qualifiers="static">
+			<return type="DriverCommand" />
+			<param index="0" name="command" type="String" />
+			<param index="1" name="value1" type="float" />
+			<param index="2" name="value2" type="float" />
+			<description>
+				An order given from no place: [param command] with its two values.
+			</description>
+		</method>
+		<method name="create_from" qualifiers="static">
+			<return type="DriverCommand" />
+			<param index="0" name="command" type="String" />
+			<param index="1" name="value1" type="float" />
+			<param index="2" name="value2" type="float" />
+			<param index="3" name="origin" type="Vector3" />
+			<description>
+				An order sent from [param origin], where what sent it stands: [param command] with its two values.
+			</description>
+		</method>
+		<method name="get_command" qualifiers="const">
+			<return type="String" />
+			<description>
+				The command, as the scenario writes it ([code]SetVelocity[/code], [code]Timetable:...[/code]).
+			</description>
+		</method>
+		<method name="get_origin" qualifiers="const">
+			<return type="Vector3" />
+			<description>
+				Where the order was sent from; [code]Vector3(0, 0, 0)[/code] for one with no place - [method has_origin] tells the two apart.
+			</description>
+		</method>
+		<method name="get_value1" qualifiers="const">
+			<return type="float" />
+			<description>
+				The command's first value.
+			</description>
+		</method>
+		<method name="get_value2" qualifiers="const">
+			<return type="float" />
+			<description>
+				The command's second value.
+			</description>
+		</method>
+		<method name="has_origin" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether the order was sent from a place ([method create_from]).
+			</description>
+		</method>
+	</methods>
+</class>

@@ -27,9 +27,7 @@ namespace godot {
                 &DriverServer::driver_attach_implementation);
         ClassDB::bind_method(D_METHOD("driver_get_implementation", "driver"), &DriverServer::driver_get_implementation);
         ClassDB::bind_method(D_METHOD("vehicle_get_driver", "vehicle"), &DriverServer::vehicle_get_driver);
-        ClassDB::bind_method(
-                D_METHOD("driver_send_command", "driver", "command", "value1", "value2", "position"),
-                &DriverServer::driver_send_command, DEFVAL(Vector3()));
+        ClassDB::bind_method(D_METHOD("driver_send_command", "driver", "command"), &DriverServer::driver_send_command);
         ClassDB::bind_method(
                 D_METHOD("driver_schedule_update", "driver", "seconds"), &DriverServer::driver_schedule_update);
         ClassDB::bind_method(
@@ -272,16 +270,14 @@ namespace godot {
         return RID();
     }
 
-    void DriverServer::driver_send_command(
-            const RID &p_driver, const String &p_command, const double p_value1, const double p_value2,
-            const Vector3 &p_position) {
+    void DriverServer::driver_send_command(const RID &p_driver, const Ref<DriverCommand> &p_command) {
         const DriverData *data = drivers.getptr(p_driver);
         ERR_FAIL_NULL(data);
         const Ref<DriverImplementation> implementation = data->implementation;
         if (implementation.is_null()) {
             return;
         }
-        implementation->handle_command(p_driver, p_command, p_value1, p_value2, p_position);
+        implementation->handle_command(p_driver, p_command);
     }
 
     double DriverServer::vehicle_get_seconds_until_departure(const RID &p_vehicle, const double p_hours) const {

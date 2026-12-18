@@ -1,11 +1,11 @@
 #pragma once
+#include "DriverCommand.hpp"
 #include "DriverState.hpp"
 
 #include <godot_cpp/classes/resource.hpp>
 #include <godot_cpp/core/gdvirtual.gen.inc>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/rid.hpp>
-#include <godot_cpp/variant/vector3.hpp>
 
 namespace godot {
     /// The behaviour of a DriverServer driver: what it makes of the orders it gets, and later how it
@@ -25,7 +25,7 @@ namespace godot {
 
             GDVIRTUAL1(_driver_attached, RID)
             GDVIRTUAL1(_driver_detached, RID)
-            GDVIRTUAL5(_handle_command, RID, String, double, double, Vector3)
+            GDVIRTUAL2(_handle_command, RID, Ref<DriverCommand>)
             GDVIRTUAL1(_update, RID)
             GDVIRTUAL1(_control_taken, RID)
             GDVIRTUAL2RC(double, _get_seconds_until_departure, RID, double)
@@ -35,10 +35,8 @@ namespace godot {
             /// script.
             virtual void driver_attached(const RID &p_driver);
             virtual void driver_detached(const RID &p_driver);
-            /// An order for the driver, with where what sent it stands
-            virtual void handle_command(
-                    const RID &p_driver, const String &p_command, double p_value1, double p_value2,
-                    const Vector3 &p_position);
+            /// An order for the driver
+            virtual void handle_command(const RID &p_driver, const Ref<DriverCommand> &p_command);
             /// The time the driver asked for has come (DriverServer.driver_schedule_update())
             virtual void update(const RID &p_driver);
             /// The driver drives its vehicle again - it sits at the controls (VehicleServer's
