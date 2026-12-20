@@ -184,7 +184,7 @@ func _pose_digit_drums() -> void:
 
 func _on_state_update_timer_timeout():
     if _vehicle_rid and max_config_property:
-        max_value = _vehicle_config().get(max_state_property, 0.0)
+        max_value = _vehicle_config().get(max_config_property, 0.0)
     elif _vehicle_rid and max_state_property:
         max_value = _vehicle_state_value(max_state_property, 0.0)
     if _vehicle_rid and state_property:
