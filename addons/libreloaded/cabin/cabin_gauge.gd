@@ -87,7 +87,6 @@ var _mesh_original_position:Vector3 = Vector3.ZERO
 var _mesh:Node3D = null
 var _mesh_original_basis:Basis
 #var _base_rot:Vector3 = Vector3.ZERO
-var _t = 0.0
 var _setup_phase:bool = true
 ## A counter's digit drums: the child of the mesh and the digit it shows (DIGITAL)
 var _digit_drums:Array[Node3D] = []
@@ -116,11 +115,11 @@ func _process_dirty(delta):
             _take_wiper_chain(_mesh)
             _take_digit_drums()
 
+## The value is read every frame, as TTrain::Update() hands it to the gauge (Train.cpp): read
+## every 0.1 s, the needle stepped ten times a second - the vehicle's dump is built once a frame
+## for the whole cab anyway
 func _process_tool(_delta):
-    _t += _delta
-    if _t > 0.1:
-        _t = 0.0
-        _on_state_update_timer_timeout()
+    _on_state_update_timer_timeout()
 
     if _setup_phase and target_mesh_path and not _mesh:
         _dirty = true
