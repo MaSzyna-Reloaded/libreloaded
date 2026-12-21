@@ -137,11 +137,6 @@ runs the scripts:
 * `RenderingServer.instance_light_set_shadow_cascade_anchor()` (`patches/0010-local-directional-
   shadow-cascade-anchor.patch`) - `SkyEnvironment.set_shadow_cascade_anchor()`, the one place that
   forwards a point to it; a sky backend that knows what a vehicle is decides what to send and when
-* `CameraAttributes`' motion blur properties (`patches/0015-115027-native-motion-blur.patch`) -
-  `SkyEnvironment` turns it on with a half-frame shutter, half of the object motion, 0.3 of the
-  camera's movement and none of its rotation, so wheels, vehicles crossing the view and the ground
-  passing by blur while turning the camera stays sharp; the player can turn it off and adjust the
-  four levels
 * `RuntimeStreamedTexture2D` (godot-reloaded's module `reloaded_texture_streaming`) - a texture
   read at run time streamed as an imported one; a caller checks `ClassDB.class_exists()` first
 
