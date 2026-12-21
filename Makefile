@@ -44,7 +44,7 @@ CMAKE_GODOTCPP_API_FILE=$(CURDIR)/extension_api.json
 # Godot in double precision with its modules and patches - <version>-<commit>, moved here to take a
 # newer one. A game exporting with it has to use exactly this one, since the export looks its
 # template up by the version
-GODOT_BUILD:=4.8-861681da
+GODOT_BUILD:=4.8-30a73eb8
 GODOT_VERSION:=$(firstword $(subst -, ,$(GODOT_BUILD)))
 
 # glibc is only forward compatible: a library or template linked against a rolling distribution's
