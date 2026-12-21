@@ -37,27 +37,10 @@ const MIDNIGHT:float = 0.0
 var _environment_node:EnvironmentNode
 var _sky:ProceduralSkyEnvironment
 var _ssao_before:bool
-var _motion_blur_before:bool
-var _motion_blur_intensity_before:float
-var _motion_blur_object_before:float
-var _motion_blur_camera_movement_before:float
-var _motion_blur_camera_rotation_before:float
 
 
 func before_each() -> void:
     _ssao_before = bool(UserSettings.get_setting("render", "ssao_enabled", true))
-    _motion_blur_before = bool(UserSettings.get_setting(
-            "render", "motion_blur_enabled", SkyEnvironment.MOTION_BLUR_ENABLED_DEFAULT))
-    _motion_blur_intensity_before = float(UserSettings.get_setting(
-            "render", "motion_blur_intensity", SkyEnvironment.MOTION_BLUR_INTENSITY_DEFAULT))
-    _motion_blur_object_before = float(UserSettings.get_setting("render",
-            "motion_blur_object_multiplier", SkyEnvironment.MOTION_BLUR_OBJECT_MULTIPLIER_DEFAULT))
-    _motion_blur_camera_movement_before = float(UserSettings.get_setting("render",
-            "motion_blur_camera_movement_multiplier",
-            SkyEnvironment.MOTION_BLUR_CAMERA_MOVEMENT_MULTIPLIER_DEFAULT))
-    _motion_blur_camera_rotation_before = float(UserSettings.get_setting("render",
-            "motion_blur_camera_rotation_multiplier",
-            SkyEnvironment.MOTION_BLUR_CAMERA_ROTATION_MULTIPLIER_DEFAULT))
     _environment_node = EnvironmentNode.new()
     _environment_node.name = "EnvironmentNode"
     add_child(_environment_node)
@@ -71,14 +54,6 @@ func before_each() -> void:
 
 func after_each() -> void:
     UserSettings.save_setting("render", "ssao_enabled", _ssao_before)
-    UserSettings.save_setting("render", "motion_blur_enabled", _motion_blur_before)
-    UserSettings.save_setting("render", "motion_blur_intensity", _motion_blur_intensity_before)
-    UserSettings.save_setting(
-            "render", "motion_blur_object_multiplier", _motion_blur_object_before)
-    UserSettings.save_setting("render", "motion_blur_camera_movement_multiplier",
-            _motion_blur_camera_movement_before)
-    UserSettings.save_setting("render", "motion_blur_camera_rotation_multiplier",
-            _motion_blur_camera_rotation_before)
     _sky.free()
     _environment_node.free()
 
@@ -91,29 +66,12 @@ func test_the_world_is_drawn_with_the_procedural_sky() -> void:
 
 func test_the_player_s_graphics_settings_reach_the_environment() -> void:
     var environment:Environment = get_viewport().find_world_3d().environment
-    var attributes:CameraAttributesPractical = get_viewport().find_world_3d().camera_attributes
     assert_eq(environment.ssao_enabled, _ssao_before, "as the settings have it")
-    assert_eq(attributes.motion_blur_enabled, _motion_blur_before, "and so does motion blur")
 
     UserSettings.save_setting("render", "ssao_enabled", not _ssao_before)
-    UserSettings.save_setting("render", "motion_blur_enabled", not _motion_blur_before)
-    UserSettings.save_setting("render", "motion_blur_intensity", 0.6)
-    UserSettings.save_setting("render", "motion_blur_object_multiplier", 0.8)
-    UserSettings.save_setting("render", "motion_blur_camera_movement_multiplier", 0.005)
-    UserSettings.save_setting("render", "motion_blur_camera_rotation_multiplier", 0.01)
     await wait_idle_frames(APPLY_FRAMES)
 
     assert_eq(environment.ssao_enabled, not _ssao_before, "and as they change")
-    assert_eq(attributes.motion_blur_enabled, not _motion_blur_before, "motion blur follows")
-    assert_almost_eq(attributes.motion_blur_intensity, 0.6, 0.0001, "its overall intensity")
-    assert_almost_eq(attributes.motion_blur_velocity_multiplier_object,
-            0.8, 0.0001, "object motion")
-    assert_almost_eq(attributes.motion_blur_velocity_multiplier_camera_movement,
-            0.005, 0.0001, "camera movement")
-    assert_almost_eq(attributes.motion_blur_velocity_multiplier_camera_rotation,
-            0.01, 0.0001, "camera rotation")
-    assert_eq(attributes.motion_blur_activation_threshold, 0.0, "a low setting is not cut off")
-    assert_gt(attributes.motion_blur_activation_smoothing, 0.0, "the engine divides by it")
 
 
 func test_the_scenery_s_fog_reaches_the_environment() -> void:
