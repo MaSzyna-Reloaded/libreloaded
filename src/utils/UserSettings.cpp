@@ -81,6 +81,7 @@ namespace godot {
         ClassDB::bind_method(D_METHOD("save_config"), &UserSettings::save_config);
         ClassDB::bind_method(D_METHOD("is_config_changed"), &UserSettings::is_config_changed);
         ClassDB::bind_method(D_METHOD("erase_setting", "section", "key"), &UserSettings::erase_setting);
+        ClassDB::bind_method(D_METHOD("section_get_keys", "section"), &UserSettings::section_get_keys);
         ClassDB::bind_method(D_METHOD("get_project_value", "name"), &UserSettings::get_project_value);
 
         ClassDB::bind_method(
@@ -480,6 +481,11 @@ namespace godot {
     UserSettings::get_setting(const String &p_section, const String &p_key, const Variant &p_default_value) const {
         ERR_FAIL_COND_V_MSG(config.is_null(), p_default_value, "UserSettings config is null.");
         return config->get_value(p_section, p_key, p_default_value);
+    }
+
+    PackedStringArray UserSettings::section_get_keys(const String &p_section) const {
+        ERR_FAIL_COND_V_MSG(config.is_null(), PackedStringArray(), "UserSettings config is null.");
+        return config->has_section(p_section) ? config->get_section_keys(p_section) : PackedStringArray();
     }
 
     void UserSettings::persist_setting(const String &p_section, const String &p_key, const Variant &p_value) {
