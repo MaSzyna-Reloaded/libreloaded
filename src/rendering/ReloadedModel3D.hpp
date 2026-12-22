@@ -16,6 +16,9 @@ namespace godot {
 
         private:
             RID model_instance;
+            /// The render layers set on the node (set_instance_layers()), put on every instance it has
+            uint32_t instance_layers = 0;
+            bool instance_layers_set = false;
             Dictionary lights_state;
             Dictionary lights_dimmed;
             float lights_dimmed_multiplier = 1.0;
@@ -32,6 +35,10 @@ namespace godot {
             /// From the deriving node, whenever it has another instance; it sets the lights on it and
             /// announces it itself
             void set_model_instance(const RID &p_instance);
+            /// The render layers the model is drawn on, replacing the ones it was given: on its instance now
+            /// and on every one it has after (the layers of the node itself, VisualInstance3D.layers, are
+            /// set to them too). A model never given any keeps the layers its backend puts it on
+            void set_instance_layers(uint32_t p_mask);
 
             /// The model's lights on or off, by name: {light: bool}
             void set_lights_state(const Dictionary &p_lights_state);

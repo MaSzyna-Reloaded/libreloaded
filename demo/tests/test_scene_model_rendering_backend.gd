@@ -15,6 +15,8 @@ const POSE_SHIFT:Vector3 = Vector3(0.0, 0.0, 5.0)
 const PLACEMENT_RANGE:float = 50.0
 const CAMERA_AWAY:Vector3 = Vector3(4000.0, 0.0, 0.0)
 const STREAM_TIMEOUT_SEC:float = 5.0
+## A layer of a camera's cull mask the tests draw on
+const LAYER:int = 1 << 18
 
 var _instance:RID = RID()
 
@@ -153,3 +155,35 @@ func test_a_placement_the_camera_has_left_is_not_searched() -> void:
     ModelRenderingServer.instance_built.disconnect(on_built)
     ModelRenderingServer.instance_cleared.disconnect(on_cleared)
     SceneryStreamingServer.streaming_set_camera(0)
+
+
+## The render layers of the meshes an instance is built of, as nodes
+func _built_layers() -> Array[int]:
+    var attached:Node3D = Node3D.new()
+    add_child_autofree(attached)
+    ModelRenderingServer.instance_attach_object_instance_id(_instance, attached.get_instance_id())
+    ModelRenderingServer.instance_build(_instance)
+    var layers:Array[int] = []
+    for mesh:Node in attached.find_children("*", "MeshInstance3D", true, false):
+        layers.append((mesh as MeshInstance3D).layers)
+    return layers
+
+
+func test_an_instance_is_drawn_on_the_layers_it_is_given() -> void:
+    _create(ModelRenderingServer.INSTANCER_NODES)
+    ModelRenderingServer.instance_set_layer_mask(_instance, LAYER)
+    var layers:Array[int] = _built_layers()
+
+    assert_gt(layers.size(), 0, "the scene has meshes")
+    for mask:int in layers:
+        assert_eq(mask, LAYER)
+
+    ModelRenderingServer.instance_set_layer_mask(_instance, 1)
+    for mesh:Node in get_children()[-1].find_children("*", "MeshInstance3D", true, false):
+        assert_eq((mesh as MeshInstance3D).layers, 1, "taken back once it is built")
+
+
+func test_an_instance_is_on_the_first_layer_until_it_is_given_others() -> void:
+    _create(ModelRenderingServer.INSTANCER_NODES)
+    for mask:int in _built_layers():
+        assert_eq(mask, 1)

@@ -8,6 +8,7 @@ namespace godot {
     void ReloadedModel3D::_bind_methods() {
         ClassDB::bind_method(D_METHOD("get_model_instance"), &ReloadedModel3D::get_model_instance);
         ClassDB::bind_method(D_METHOD("set_model_instance", "instance"), &ReloadedModel3D::set_model_instance);
+        ClassDB::bind_method(D_METHOD("set_instance_layers", "mask"), &ReloadedModel3D::set_instance_layers);
         ClassDB::bind_method(D_METHOD("set_lights_state", "lights_state"), &ReloadedModel3D::set_lights_state);
         ClassDB::bind_method(D_METHOD("get_lights_state"), &ReloadedModel3D::get_lights_state);
         ClassDB::bind_method(D_METHOD("set_lights_dimmed", "lights_dimmed"), &ReloadedModel3D::set_lights_dimmed);
@@ -31,6 +32,22 @@ namespace godot {
 
     void ReloadedModel3D::set_model_instance(const RID &p_instance) {
         model_instance = p_instance;
+        if (instance_layers_set && model_instance.is_valid()) {
+            ModelRenderingServer *models = ModelRenderingServer::get_instance();
+            ERR_FAIL_NULL(models);
+            models->instance_set_layer_mask(model_instance, instance_layers);
+        }
+    }
+
+    void ReloadedModel3D::set_instance_layers(const uint32_t p_mask) {
+        instance_layers = p_mask;
+        instance_layers_set = true;
+        set_layer_mask(p_mask);
+        if (model_instance.is_valid()) {
+            ModelRenderingServer *models = ModelRenderingServer::get_instance();
+            ERR_FAIL_NULL(models);
+            models->instance_set_layer_mask(model_instance, instance_layers);
+        }
     }
 
     void ReloadedModel3D::set_lights_state(const Dictionary &p_lights_state) {

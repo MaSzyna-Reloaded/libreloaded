@@ -1,4 +1,5 @@
 #include "Cabin3D.hpp"
+#include "rendering/ReloadedModel3D.hpp"
 #include "utils/Units.hpp"
 #include "vehicles/base/VehicleComponentType.hpp"
 #include "vehicles/base/VehicleServer.hpp"
@@ -23,6 +24,7 @@ namespace godot {
     const char *Cabin3D::cabin_changed_signal = "cabin_changed";
 
     void Cabin3D::_bind_methods() {
+        BIND_CONSTANT(CABIN_LAYER);
         ClassDB::bind_method(D_METHOD("get_vehicle_rid"), &Cabin3D::get_vehicle_rid);
         ClassDB::bind_method(D_METHOD("get_camera_transform"), &Cabin3D::get_camera_transform);
         ClassDB::bind_method(D_METHOD("get_camera_shake_offset"), &Cabin3D::get_camera_shake_offset);
@@ -151,6 +153,7 @@ namespace godot {
                         VehicleServer::vehicle_configured_signal, callable_mp(this, &Cabin3D::_on_vehicle_changed));
             } break;
             case NOTIFICATION_READY:
+                _put_models_on_cabin_layer(this);
                 cabin_ready = true;
                 emit_signal(cabin_ready_signal);
                 break;
@@ -247,6 +250,17 @@ namespace godot {
         shake_offset += shake_velocity * static_cast<real_t>(p_delta);
         if (Math::abs(shake_offset.y) > Math::abs(shake_jolt_limit)) {
             shake_velocity.y = -shake_velocity.y;
+        }
+    }
+
+    void Cabin3D::_put_models_on_cabin_layer(Node *p_node) const {
+        for (int index = 0; index < p_node->get_child_count(); ++index) {
+            Node *child = p_node->get_child(index);
+            _put_models_on_cabin_layer(child);
+            ReloadedModel3D *model = Object::cast_to<ReloadedModel3D>(child);
+            if (model != nullptr) {
+                model->set_instance_layers(CABIN_LAYER);
+            }
         }
     }
 

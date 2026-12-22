@@ -137,4 +137,9 @@
 			</description>
 		</signal>
 	</signals>
+	<constants>
+		<constant name="CABIN_LAYER" value="262144">
+			The render layer the cab's models are drawn on, and on that layer alone: a camera that leaves it out of its [member Camera3D.cull_mask] shows the world without the cab, as a monitor beside the cab's own does in a physical cockpit. Set on every [ReloadedModel3D] of the cab as it is ready.
+		</constant>
+	</constants>
 </class>

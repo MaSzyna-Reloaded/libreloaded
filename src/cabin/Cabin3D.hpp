@@ -18,6 +18,11 @@ namespace godot {
             GDCLASS(Cabin3D, Node3D)
 
         public:
+            /// The render layer the cab's models are drawn on, and on that one alone: a camera that leaves
+            /// it out of its cull mask - a monitor beside the cab's, in a physical cockpit - shows the
+            /// world without the cab. It is the 19th layer: the 18th and the 20th belong to the plugins'
+            /// passenger interior and scenery lights
+            static constexpr uint32_t CABIN_LAYER = 1U << 18;
             static const char *cabin_ready_signal;
             static const char *camera_configuration_changed_signal;
             static const char *vehicle_rid_changed_signal;
@@ -77,6 +82,8 @@ namespace godot {
             double engine_shake_fade_out_factor = 0.5;
 
             Vector3 _compute_spring_force(const Vector3 &p_position) const;
+            /// Every model of the cab onto CABIN_LAYER
+            void _put_models_on_cabin_layer(Node *p_node) const;
             void _process_engine_shake(double p_delta);
             void _refresh_shake();
             void _on_vehicle_changed(const RID &p_vehicle);

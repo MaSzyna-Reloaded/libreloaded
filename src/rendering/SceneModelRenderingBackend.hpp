@@ -32,6 +32,9 @@ namespace godot {
                     Vector<Transform3D> path_transforms;
             };
 
+            /// The render layers a new instance is drawn on: the first
+            static constexpr uint32_t DEFAULT_LAYER_MASK = 1;
+
             struct InstanceData {
                     Ref<PackedScene> model;
                     Instancer instancer = ModelRenderingServer::INSTANCER_OPTIMIZED;
@@ -47,6 +50,8 @@ namespace godot {
                     HashMap<StringName, Ref<Material>> part_materials;
                     HashMap<StringName, float> part_emission;
                     float emission_energy = -1.0F;
+                    /// The render layers it is drawn on - the first alone, as an instance of Godot's is
+                    uint32_t layer_mask = DEFAULT_LAYER_MASK;
                     Ref<Material> overlay;
                     /* Per-instance uniforms of its shaders (instance_set_shader_parameter()) */
                     Dictionary shader_parameters;
@@ -122,6 +127,7 @@ namespace godot {
             void
             instance_set_part_emission_energy(const RID &p_instance, const String &p_part, float p_energy) override;
             void instance_set_emission_energy(const RID &p_instance, float p_energy) override;
+            void instance_set_layer_mask(const RID &p_instance, uint32_t p_mask) override;
             bool instance_has_light(const RID &p_instance, const String &p_light) const override;
             void instance_set_lights_state(const RID &p_instance, const Dictionary &p_lights_state) override;
             void instance_set_lights_dimmed(

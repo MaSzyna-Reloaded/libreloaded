@@ -66,6 +66,9 @@ namespace godot {
                 D_METHOD("instance_set_emission_energy", "instance", "energy"),
                 &ModelRenderingBackend::instance_set_emission_energy);
         ClassDB::bind_method(
+                D_METHOD("instance_set_layer_mask", "instance", "mask"),
+                &ModelRenderingBackend::instance_set_layer_mask);
+        ClassDB::bind_method(
                 D_METHOD("instance_has_light", "instance", "light"), &ModelRenderingBackend::instance_has_light);
         ClassDB::bind_method(
                 D_METHOD("instance_set_lights_state", "instance", "lights_state"),
@@ -90,4 +93,6 @@ namespace godot {
         ADD_SIGNAL(MethodInfo(instance_built_signal, PropertyInfo(Variant::RID, "instance")));
         ADD_SIGNAL(MethodInfo(instance_cleared_signal, PropertyInfo(Variant::RID, "instance")));
     }
+
+    void ModelRenderingBackend::instance_set_layer_mask(const RID & /* p_instance */, const uint32_t /* p_mask */) {}
 } // namespace godot

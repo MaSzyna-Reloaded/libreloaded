@@ -90,6 +90,9 @@ namespace godot {
             instance_set_part_emission_energy(const RID &p_instance, const String &p_part, float p_energy) = 0;
             /// The self-illumination of every emissive material of the instance
             virtual void instance_set_emission_energy(const RID &p_instance, float p_energy) = 0;
+            /// The render layers the instance is drawn on (VisualInstance3D.layers); a backend with no
+            /// layers to set does nothing
+            virtual void instance_set_layer_mask(const RID &p_instance, uint32_t p_mask);
 
             /// The model has the light, by name
             virtual bool instance_has_light(const RID &p_instance, const String &p_light) const = 0;

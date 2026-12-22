@@ -29,6 +29,13 @@
 				Returns the [ModelRenderingServer] instance the node stands for, none until there is one.
 			</description>
 		</method>
+		<method name="set_instance_layers">
+			<return type="void" />
+			<param index="0" name="mask" type="int" />
+			<description>
+				Draws the model on the render layers [param mask] says, replacing its own: on its instance now and on every one it has after, and [member VisualInstance3D.layers] of the node is set to them too. A model never given any keeps the layers its backend puts it on.
+			</description>
+		</method>
 		<method name="set_model_instance">
 			<return type="void" />
 			<param index="0" name="instance" type="RID" />

@@ -154,6 +154,9 @@ namespace godot {
             void instance_set_part_emission_energy(const RID &p_instance, const String &p_part, float p_energy);
             /// The self-illumination of every emissive material of the instance
             void instance_set_emission_energy(const RID &p_instance, float p_energy);
+            /// The render layers the instance is drawn on, as a camera's cull mask tells them apart; the
+            /// layers it had before are replaced
+            void instance_set_layer_mask(const RID &p_instance, uint32_t p_mask);
 
             /// The model has the light, by name
             bool instance_has_light(const RID &p_instance, const String &p_light) const;

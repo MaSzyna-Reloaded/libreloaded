@@ -156,6 +156,7 @@ namespace godot {
                 rs->instance_set_transform(
                         render_instance, p_instance.transform * _get_mesh_transform(p_instance, mesh));
                 rs->instance_set_visible(render_instance, p_instance.visible && _is_mesh_visible(p_instance, mesh));
+                rs->instance_set_layer_mask(render_instance, p_instance.layer_mask);
                 const Ref<Material> material = _get_mesh_material(p_instance, mesh);
                 for (int surface = 0; surface < mesh.mesh->get_surface_count(); ++surface) {
                     rs->instance_set_surface_override_material(
@@ -193,6 +194,7 @@ namespace godot {
             if (mesh_instance == nullptr) {
                 continue;
             }
+            mesh_instance->set_layer_mask(p_instance.layer_mask);
             mesh_instance->set_material_override(_get_mesh_material(p_instance, mesh));
             mesh_instance->set_material_overlay(p_instance.overlay);
             for (const Variant &name: p_instance.shader_parameters.keys()) {
@@ -470,6 +472,13 @@ namespace godot {
         InstanceData *instance = instances.getptr(p_instance);
         ERR_FAIL_NULL(instance);
         instance->emission_energy = p_energy;
+        _apply(*instance);
+    }
+
+    void SceneModelRenderingBackend::instance_set_layer_mask(const RID &p_instance, const uint32_t p_mask) {
+        InstanceData *instance = instances.getptr(p_instance);
+        ERR_FAIL_NULL(instance);
+        instance->layer_mask = p_mask;
         _apply(*instance);
     }
 

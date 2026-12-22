@@ -125,6 +125,14 @@
 				Builds the instance again with another instancer, keeping the RID and everything set on it.
 			</description>
 		</method>
+		<method name="instance_set_layer_mask">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="mask" type="int" />
+			<description>
+				The render layers the instance is drawn on, as [member VisualInstance3D.layers] says them. A backend with no layers to set does nothing.
+			</description>
+		</method>
 		<method name="instance_set_lights_dimmed">
 			<return type="void" />
 			<param index="0" name="instance" type="RID" />
