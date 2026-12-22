@@ -136,6 +136,13 @@
 				If the stored value changes, [signal setting_changed] and [signal config_changed] are emitted.
 			</description>
 		</method>
+		<method name="section_get_keys" qualifiers="const">
+			<return type="PackedStringArray" />
+			<param index="0" name="section" type="String" />
+			<description>
+				Returns the keys the player's configuration holds in [param section].
+			</description>
+		</method>
 		<method name="set_setting">
 			<return type="void" />
 			<param index="0" name="section" type="String" />

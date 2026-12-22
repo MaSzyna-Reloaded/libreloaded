@@ -19,6 +19,8 @@
 #include "player/TrainSoundListener3D.hpp"
 #include "plugins/ReloadedPlugin.hpp"
 #include "plugins/ReloadedPluginServer.hpp"
+#include "plugins/RuntimePlugin.hpp"
+#include "plugins/RuntimePluginServer.hpp"
 #include "radio/RadioServer.hpp"
 #include "radio/SceneryVirtualRadio.hpp"
 #include "register_types.h"
@@ -163,6 +165,7 @@
 using namespace godot;
 
 ReloadedPluginServer *reloaded_plugin_server_singleton = nullptr;
+RuntimePluginServer *runtime_plugin_server_singleton = nullptr;
 ModelRenderingServer *model_rendering_server_singleton = nullptr;
 TrackRenderingServer *track_rendering_server_singleton = nullptr;
 StandardTrackRenderingBackend *standard_track_rendering_backend = nullptr;
@@ -370,6 +373,8 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         GDREGISTER_CLASS(VehicleCurvePointItem);
         GDREGISTER_ABSTRACT_CLASS(ReloadedPlugin);
         GDREGISTER_CLASS(ReloadedPluginServer);
+        GDREGISTER_CLASS(RuntimePlugin);
+        GDREGISTER_CLASS(RuntimePluginServer);
 
         // the settings read in C++, by their owners, before UserSettings applies the player's values
         ModelRenderingServer::project_settings_register();
@@ -395,6 +400,11 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
 
         user_settings_singleton = memnew(UserSettings);
         Engine::get_singleton()->register_singleton("UserSettings", user_settings_singleton); // 1
+        // after UserSettings, which keeps which plugins are on; the game and the libraries it is built on register
+        // their components with it before the plugins are loaded (RuntimePlugins autoload)
+        runtime_plugin_server_singleton = memnew(RuntimePluginServer);
+        Engine::get_singleton()->register_singleton("RuntimePluginServer", runtime_plugin_server_singleton); // 1e
+        runtime_plugin_server_singleton->component_register(RuntimePluginServer::CORE_COMPONENT, LIBRELOADED_VERSION);
         // after UserSettings, whose player's maximum size it trims the caches to; before
         // GameDataServer, which clears the caches through it, and every ResourceCache
         resource_cache_server_singleton = memnew(ResourceCacheServer);
@@ -826,6 +836,13 @@ void uninitialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         resource_cache_server_singleton = nullptr;
     }
 
+    if (Engine::get_singleton()->has_singleton("RuntimePluginServer")) {
+        Engine::get_singleton()->unregister_singleton("RuntimePluginServer"); // 1e
+    }
+    if (runtime_plugin_server_singleton != nullptr) {
+        memdelete(runtime_plugin_server_singleton);
+        runtime_plugin_server_singleton = nullptr;
+    }
     if (Engine::get_singleton()->has_singleton("UserSettings")) {
         Engine::get_singleton()->unregister_singleton("UserSettings"); // 1
     }

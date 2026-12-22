@@ -342,6 +342,52 @@ server's name. The core then does not create its own.
   `data_reload_requested`. The plugin's servers react to these signals. A plugin can start a reload
   with `data_reload()`.
 
+### Plugins taken at run time
+
+A game can also take a plugin from the player's own `user://plugins/<directory>/` while it runs,
+apart from the game's data and its export. This is not the plugin above, which is compiled into
+the library (`ReloadedPluginServer`): `RuntimePluginServer` knows no game and no plugin, only the
+names it is handed.
+
+A directory holds a `plugin.json`, the plugin's pack (`<directory>.pck`), its extension
+(`<directory>.gdextension` with its libraries beside it), or both:
+
+```json
+{
+    "name": "Multimonitor",
+    "description": "Additional game windows on other monitors",
+    "version": "1.0.0",
+    "entry": "multimonitor_mod.gd",
+    "author": "The plugin author",
+    "platforms": ["linux.x86_64", "windows.x86_64", "android.arm64"],
+    "requires": ["libreloaded >= 1.0.0 < 2.0.0", "the-game 1.0.0"]
+}
+```
+
+* `name`, `version` (`major.minor.patch`), `entry` and `platforms` are required. `platforms` are
+  `<system>.<architecture>` as Godot's features name them; the plugin is loaded only where both
+  halves hold.
+* A requirement is a name and bounds: `name`, `name 1.0.0`, `name >= 1.0.0`,
+  `name > 1.0.0 < 2.0.0` (`<`, `<=`, `>`, `>=`). It names a component or another plugin.
+* The components are registered with `RuntimePluginServer.component_register(name, version)`:
+  the core registers itself as `libreloaded`; the game and the libraries it is built on register
+  themselves as they start, before `plugins_load()`.
+* `entry` is a script extending `RuntimePlugin`, loaded by its path - a pack's own
+  `res://addons/<directory>/<entry>`, else the file in the plugin's directory - and added under the
+  scene tree's root, told when it enters (`_plugin_enable()`) and leaves (`_plugin_disable()`) the
+  tree. An `entry` that is a `.gdextension` runs from its own initialisation.
+* The player's switch is `UserSettings` section `plugins`, a key per directory name. A plugin found
+  for the first time is off, and none runs unless it was turned on. A pack and an extension cannot
+  be taken out, so a switch takes effect at the next start.
+* A plugin with an invalid manifest, a requirement not met, another platform or an engine older
+  than its extension's `compatibility_minimum` is listed with why (`plugin_get_list()`'s `reasons`)
+  and can never be turned on; the game starts as without it.
+
+The game starts it with the `RuntimePlugins` autoload (`addons/libreloaded/plugins/runtime_plugins.gd`),
+declared after every autoload that registers a component of the game's own. The game's settings screen
+draws `plugin_get_list()` and sets the switches with `plugin_set_enabled()`, and its main menu warns
+while any plugin is on.
+
 ### Documentation of a build
 
 The documentation always matches the library as it was built:

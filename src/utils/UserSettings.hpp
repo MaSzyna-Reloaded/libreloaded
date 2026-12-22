@@ -136,6 +136,8 @@ namespace godot {
             /// The player's value goes, in memory like set_setting(): a key with a default takes the
             /// default, a project setting the project's own value
             void erase_setting(const String &p_section, const String &p_key);
+            /// The keys the player's configuration holds in `p_section`
+            PackedStringArray section_get_keys(const String &p_section) const;
             void save_setting(const String &p_section, const String &p_key, const Variant &p_value);
             Variant
             get_setting(const String &p_section, const String &p_key, const Variant &p_default_value = Variant()) const;

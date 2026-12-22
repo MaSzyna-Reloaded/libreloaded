@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="RuntimePluginServer" inherits="Object" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The plugins a game takes at run time, from [code]user://plugins/[/code].
+	</brief_description>
+	<description>
+		Each directory of [code]user://plugins/[/code] holds a [code]plugin.json[/code] manifest ([code]name[/code], [code]description[/code], [code]author[/code], [code]version[/code] as major.minor.patch, [code]entry[/code], [code]platforms[/code] as [code]&lt;system&gt;.&lt;architecture&gt;[/code] and [code]requires[/code]), its pack ([code]&lt;directory&gt;.pck[/code]), its extension ([code]&lt;directory&gt;.gdextension[/code]), or both. A requirement is a name and bounds: [code]name[/code], [code]name 1.0.0[/code], [code]name &gt;= 1.0.0[/code], [code]name &gt; 1.0.0 &lt; 2.0.0[/code]. It names a component registered with [method component_register] or another plugin.
+		The server knows no game and no plugin: it validates the manifests, checks the requirements against the names handed to it, keeps which plugins the player turned on ([UserSettings], section [code]plugins[/code], a key per directory name) and loads those. A plugin found for the first time is off. A mounted pack and a loaded extension are never taken out, so a switch takes effect at the next start.
+		An [code].gd[/code] entry extends [RuntimePlugin]; its node is returned by [method plugins_load] for the caller to add under the scene tree's root. A [code].gdextension[/code] entry runs from its own initialisation.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="component_get_list" qualifiers="const">
+			<return type="PackedStringArray" />
+			<description>
+				Returns the names of the registered components.
+			</description>
+		</method>
+		<method name="component_get_version" qualifiers="const">
+			<return type="String" />
+			<param index="0" name="name" type="String" />
+			<description>
+				Returns the version of the component [param name], or an empty string when it is not registered.
+			</description>
+		</method>
+		<method name="component_register">
+			<return type="void" />
+			<param index="0" name="name" type="String" />
+			<param index="1" name="version" type="String" />
+			<description>
+				Registers [param name] with its [param version] ([code]major.minor.patch[/code]) as something a plugin can require: the core, the game and the libraries a game is built on register themselves before [method plugins_load]. A second registration of a name replaces the first.
+			</description>
+		</method>
+		<method name="dump_state" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				Returns the registered components and the plugins' list, for a problem report.
+			</description>
+		</method>
+		<method name="plugin_get_list" qualifiers="const">
+			<return type="Dictionary[]" />
+			<description>
+				Returns a dictionary for every plugin found: [code]dir_name[/code], [code]name[/code], [code]description[/code], [code]author[/code], [code]version[/code], [code]platforms[/code], [code]requirements[/code], [code]valid[/code] (the manifest holds), [code]reasons[/code] (why it cannot be turned on, or could not be loaded), [code]can_enable[/code], [code]enabled[/code] (the player's switch) and [code]loaded[/code].
+			</description>
+		</method>
+		<method name="plugin_get_settings_section" qualifiers="const">
+			<return type="String" />
+			<description>
+				Returns the [UserSettings] section the player's switches are kept in: a bool per plugin, under the name of its directory. A settings screen that shows the switches reads and sets them there, and a change takes effect at the next start.
+			</description>
+		</method>
+		<method name="plugin_set_enabled">
+			<return type="void" />
+			<param index="0" name="dir_name" type="String" />
+			<param index="1" name="enabled" type="bool" />
+			<description>
+				Turns the plugin in the directory [param dir_name] on or off and keeps the player's choice between starts. A plugin that [code]can_enable[/code] is not true for cannot be turned on. Takes effect at the next start.
+			</description>
+		</method>
+		<method name="plugins_load">
+			<return type="RuntimePlugin[]" />
+			<description>
+				Scans, then loads every plugin that is on and able to run, in the order their requirements give: its pack is mounted without replacing any file, its extension loaded, its entry script made. Returns the entry nodes, for the caller to add under the scene tree's root; the [code]RuntimePlugins[/code] autoload of the addon does it as the game starts.
+			</description>
+		</method>
+		<method name="plugins_scan">
+			<return type="void" />
+			<description>
+				Reads the directories of [code]user://plugins/[/code] again: each manifest, its validity, its platforms, the engine its extension is made for, its requirements and the player's switch. What is loaded stays loaded. A plugin gone from the directory is dropped from the player's settings, so one that comes back is off.
+			</description>
+		</method>
+	</methods>
+</class>

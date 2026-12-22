@@ -17,6 +17,17 @@
   libmaszyna - planned and tracked in `LIBMASZYNA_SPLIT.md` (libreloaded and the libmaszyna
   plugin).
 
+## Plugins taken at run time (#165)
+
+* Android: whether it loads a library from `user://` (the app's private storage) is not checked.
+* A pack is mounted with `replace_files = false`, but Godot cannot limit it to its own
+  `res://addons/<directory>/`; only the pack tools of the plugin (`verify_pck.gd`) keep it there.
+* A plugin's `entry` is validated against its directory only when it has no pack; with a pack it is
+  found after the mount.
+* The engine check reads `compatibility_minimum` and `compatibility_maximum` of the extension; its
+  precision (single or double) is not checked.
+* A plugin gone from `user://plugins/` is dropped from the settings and saved at once by the scan.
+
 ## libmaszyna split - outside the LS index
 
 * **The game's vehicle picker on the catalogue.** The trainset editor of `maszyna-reloaded`

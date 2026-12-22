@@ -117,7 +117,7 @@ GET_TARGET_PROPERTY(GODOTCPP_SUFFIX godot::cpp GODOTCPP_SUFFIX)
 GET_TARGET_PROPERTY(GODOTCPP_PLATFORM godot::cpp GODOTCPP_PLATFORM)
 
 PROJECT(Maszyna-API-Wrapper
-        VERSION 1.0
+        VERSION 1.0.0
         DESCRIPTION "MaSzyna API wrapper for Godot Engine written in C++ as GDExtension"
         HOMEPAGE_URL "https://github.com/MaSzyna-Reloaded/MaSzyna-API-wrapper"
         LANGUAGES CXX
@@ -140,6 +140,8 @@ ENDIF ()
 
 ADD_LIBRARY(${LIBNAME} SHARED ${SRC_FILES})
 TARGET_INCLUDE_DIRECTORIES(${LIBNAME} PRIVATE src)
+# the version the core registers itself with (RuntimePluginServer), for the plugins that require it
+TARGET_COMPILE_DEFINITIONS(${LIBNAME} PRIVATE LIBRELOADED_VERSION="${PROJECT_VERSION}")
 TARGET_SOURCES(${LIBNAME} PRIVATE)
 
 TARGET_LINK_LIBRARIES(${LIBNAME} godot-cpp)

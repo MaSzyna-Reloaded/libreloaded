@@ -45,6 +45,7 @@ ScenerySoundServer="*res://addons/libreloaded/sound/scenery_sound_server.gd"
 DebugMenu="*uid://cggqb75a8w8r"
 SceneryServer="*res://addons/libreloaded/scenery/scenery_server.gd"
 WorldSceneryProvider="*res://addons/libreloaded/world/world_scenery_provider.gd"
+RuntimePlugins="*res://addons/libreloaded/plugins/runtime_plugins.gd"
 
 [debug]
 

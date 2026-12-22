@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="RuntimePlugin" inherits="Node" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The entry of a plugin a game takes at run time.
+	</brief_description>
+	<description>
+		A script of the plugin extends this class and is named by [code]entry[/code] of its [code]plugin.json[/code]. [RuntimePluginServer] makes it, and the game adds it under the scene tree's root before the main scene. A plugin made of a GDExtension alone needs none.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="_plugin_disable" qualifiers="virtual">
+			<return type="void" />
+			<description>
+				Called as the plugin leaves the scene tree: it is disabled.
+			</description>
+		</method>
+		<method name="_plugin_enable" qualifiers="virtual">
+			<return type="void" />
+			<description>
+				Called as the plugin enters the scene tree: it is enabled, before the main scene.
+			</description>
+		</method>
+	</methods>
+</class>
