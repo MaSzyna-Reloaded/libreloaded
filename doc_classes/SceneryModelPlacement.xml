@@ -27,11 +27,11 @@
 		<member name="range_min" type="float" setter="set_range_min" getter="get_range_min" default="0.0">
 			The distance it is drawn from [m].
 		</member>
-		<member name="repeat_count" type="int" setter="set_repeat_count" getter="get_repeat_count" default="0">
-			How many copies of its repeated part it draws, [code]0[/code] for the model's own ([member ModelData.repeat_count]).
-		</member>
 		<member name="rendering_backend" type="StringName" setter="set_rendering_backend" getter="get_rendering_backend" default="&amp;&quot;&quot;">
 			The model renderer's backend the model is the one of ([member ModelData.rendering_backend]); empty for the default one.
+		</member>
+		<member name="repeat_count" type="int" setter="set_repeat_count" getter="get_repeat_count" default="0">
+			How many copies of its repeated part it draws, [code]0[/code] for the model's own ([member ModelData.repeat_count]).
 		</member>
 		<member name="skins" type="PackedStringArray" setter="set_skins" getter="get_skins" default="PackedStringArray()">
 			The model's replaceable materials, by number.

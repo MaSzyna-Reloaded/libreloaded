@@ -8,4 +8,15 @@
 	</description>
 	<tutorials>
 	</tutorials>
+	<methods>
+		<method name="player_make" qualifiers="static">
+			<return type="Node3D" />
+			<param index="0" name="stream" type="AudioStream" />
+			<param index="1" name="source" type="Dictionary" />
+			<param index="2" name="emitter" type="Dictionary" />
+			<description>
+				A player of a sound of [param stream], [param source] and [param emitter] (the [code]KHR_audio_emitter[/code] extension's objects), an [code]SfxPlayer3D[/code] of gnd-sfx with a bank of one event looped as its source asks: [code]refDistance[/code] its voices' unit size, [code]maxDistance[/code] their farthest, [code]inverse[/code] and [code]exponential[/code] their inverse and inverse square attenuation.
+			</description>
+		</method>
+	</methods>
 </class>
