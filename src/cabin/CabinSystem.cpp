@@ -278,7 +278,10 @@ namespace godot {
                 return callable->call();
             }
         }
-        return vehicle_state(p_vehicle_rid).get(p_key, p_default_value);
+        VehicleServer *vehicles = VehicleServer::get_instance();
+        ERR_FAIL_NULL_V(vehicles, p_default_value);
+        return p_vehicle_rid.is_valid() ? vehicles->vehicle_get_state_value(p_vehicle_rid, p_key, p_default_value)
+                                        : p_default_value;
     }
 
     void CabinSystem::state_computed_value_register(
@@ -295,8 +298,13 @@ namespace godot {
 
     /// Whether the vehicle has its low voltage, without which every lamp of its cab is dark
     bool CabinSystem::vehicle_has_low_voltage(const RID &p_vehicle_rid) const {
-        const Dictionary state = vehicle_state(p_vehicle_rid);
-        return bool(state.get("power24_available", false)) || bool(state.get("power110_available", false));
+        VehicleServer *vehicles = VehicleServer::get_instance();
+        ERR_FAIL_NULL_V(vehicles, false);
+        if (!p_vehicle_rid.is_valid()) {
+            return false;
+        }
+        return bool(vehicles->vehicle_get_state_value(p_vehicle_rid, "power24_available", false)) ||
+               bool(vehicles->vehicle_get_state_value(p_vehicle_rid, "power110_available", false));
     }
 
     Dictionary CabinSystem::vehicle_config(const RID &p_vehicle_rid) const {

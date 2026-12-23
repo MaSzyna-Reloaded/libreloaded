@@ -521,6 +521,15 @@
 				How fast [param vehicle] moves [km/h], whichever way.
 			</description>
 		</method>
+		<method name="vehicle_get_state_value">
+			<return type="Variant" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="key" type="String" />
+			<param index="2" name="default_value" type="Variant" default="null" />
+			<description>
+				One value of [method vehicle_dump_state] by its [param key], or [param default_value] when [param vehicle] publishes none: read from the cached dump without copying the whole of it. A [Dictionary] or [Array] value is a copy, which a caller may change freely.
+			</description>
+		</method>
 		<method name="vehicle_get_transform" qualifiers="const">
 			<return type="Transform3D" />
 			<param index="0" name="vehicle" type="RID" />

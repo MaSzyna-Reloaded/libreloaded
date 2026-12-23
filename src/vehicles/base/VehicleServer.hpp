@@ -133,6 +133,9 @@ namespace godot {
             void _on_simulation_advanced(double p_seconds);
 
             VehicleController *_get_controller(const RID &p_vehicle) const;
+            /* The cached state dump, rebuilt when the controller's state serial moved; null
+             * for no vehicle or no controller */
+            const Dictionary *_get_state_dump(const RID &p_vehicle);
             const InteractivePart *_get_interactive_part(const RID &p_vehicle, const RID &p_part) const;
             /* The vehicle's own command operating a part by its id */
             void _interactive_part_operate_command(const StringName &p_id, const RID &p_vehicle);
@@ -333,6 +336,10 @@ namespace godot {
              * purpose: a console, a test or a diagnostic dump asks for it, never a per-frame
              * reader - those take the component that owns the value and read its property. */
             Dictionary vehicle_dump_state(const RID &p_vehicle);
+            /* One value of the dump by its name, or p_default_value: a cab's element reading
+             * a value only the dump publishes, without the copy of the whole dump. */
+            Variant vehicle_get_state_value(
+                    const RID &p_vehicle, const String &p_key, const Variant &p_default_value = Variant());
             Dictionary vehicle_dump_config(const RID &p_vehicle) const;
 
             /* The level a channel of the vehicle's lights shines at (the model format's
