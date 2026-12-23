@@ -1,6 +1,7 @@
 #pragma once
 #include "macros.hpp"
 #include "vehicles/rail/RailVehicleComponent.hpp"
+#include <godot_cpp/templates/hash_map.hpp>
 
 namespace godot {
     class VehicleController;
@@ -56,8 +57,21 @@ namespace godot {
             /* Its doors work by hand alone: opened and closed by passengers, of no power - each
              * door part stands as its channel does */
             bool _worked_by_hand() const;
+            /* What a part's id names: a door, a step or a mirror, and its side and end */
+            struct PartKind {
+                    enum Kind : uint8_t { NONE, DOOR, STEP, MIRROR };
+                    Kind kind = NONE;
+                    RailVehicleController::Side side = RailVehicleController::SIDE_LEFT;
+                    bool front = false;
+            };
+            /* The kind of a part's id, parsed once per id: the doors of every vehicle ask about
+             * each of their parts on every step, and parsing the ids each time cost the hundreds
+             * of vehicles of a scenery a part of a millisecond a frame */
+            const PartKind &_part_kind(const StringName &p_id) const;
+            /// _part_kind()'s, by the parts' ids
+            mutable HashMap<StringName, PartKind> part_kinds;
             /* The side of a door of its id (door.left.0), false of no door's id */
-            static bool _door_side(const StringName &p_id, RailVehicleController::Side &p_side);
+            bool _door_side(const StringName &p_id, RailVehicleController::Side &p_side) const;
             /* The side of a word of an id (left, right), false of none */
             static bool _side_of(const String &p_word, RailVehicleController::Side &p_side);
             /* Where a step or a mirror part stands now, of its id (doorstep.left.0, mirror.front.left):
