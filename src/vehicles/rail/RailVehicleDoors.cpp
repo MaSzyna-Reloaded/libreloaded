@@ -219,30 +219,53 @@ namespace godot {
         return false;
     }
 
-    bool RailVehicleDoors::_door_side(const StringName &p_id, RailVehicleController::Side &p_side) {
+    const RailVehicleDoors::PartKind &RailVehicleDoors::_part_kind(const StringName &p_id) const {
+        if (const PartKind *known = part_kinds.getptr(p_id); known != nullptr) {
+            return *known;
+        }
         const String id = p_id;
-        return id.begins_with(DOOR_ID_PREFIX) && _side_of(id.trim_prefix(DOOR_ID_PREFIX).get_slice(".", 0), p_side);
+        PartKind kind;
+        if (id.begins_with(DOOR_ID_PREFIX) && _side_of(id.trim_prefix(DOOR_ID_PREFIX).get_slice(".", 0), kind.side)) {
+            kind.kind = PartKind::DOOR;
+        } else if (
+                id.begins_with(STEP_ID_PREFIX) &&
+                _side_of(id.trim_prefix(STEP_ID_PREFIX).get_slice(".", 0), kind.side)) {
+            kind.kind = PartKind::STEP;
+        } else if (
+                const String mirror = id.trim_prefix(MIRROR_ID_PREFIX);
+                id.begins_with(MIRROR_ID_PREFIX) && _side_of(mirror.get_slice(".", 1), kind.side)) {
+            kind.kind = PartKind::MIRROR;
+            kind.front = mirror.get_slice(".", 0) == END_FRONT;
+        }
+        return part_kinds.insert(p_id, kind)->value;
+    }
+
+    bool RailVehicleDoors::_door_side(const StringName &p_id, RailVehicleController::Side &p_side) const {
+        const PartKind &kind = _part_kind(p_id);
+        if (kind.kind != PartKind::DOOR) {
+            return false;
+        }
+        p_side = kind.side;
+        return true;
     }
 
     bool RailVehicleDoors::_moved_part_level(const StringName &p_id, double &p_level) const {
-        const String id = p_id;
-        RailVehicleController::Side side = RailVehicleController::SIDE_LEFT;
-        if (id.begins_with(STEP_ID_PREFIX) && _side_of(id.trim_prefix(STEP_ID_PREFIX).get_slice(".", 0), side)) {
-            p_level = side == RailVehicleController::SIDE_LEFT ? get_left_step_position() : get_right_step_position();
+        const PartKind &kind = _part_kind(p_id);
+        if (kind.kind == PartKind::STEP) {
+            p_level = kind.side == RailVehicleController::SIDE_LEFT ? get_left_step_position()
+                                                                    : get_right_step_position();
             return true;
         }
-        const String mirror = id.trim_prefix(MIRROR_ID_PREFIX);
-        if (!id.begins_with(MIRROR_ID_PREFIX) || !_side_of(mirror.get_slice(".", 1), side)) {
+        if (kind.kind != PartKind::MIRROR) {
             return false;
         }
         // out at the end whose cab is driven (DynObj.cpp:4207-4236)
         const RailVehicleController *controller = get_rail_vehicle_controller();
-        const RailVehicleCabinKind::Kind end = mirror.get_slice(".", 0) == END_FRONT
-                                                       ? RailVehicleCabinKind::RAIL_VEHICLE_CABIN_FRONT
-                                                       : RailVehicleCabinKind::RAIL_VEHICLE_CABIN_REAR;
+        const RailVehicleCabinKind::Kind end = kind.front ? RailVehicleCabinKind::RAIL_VEHICLE_CABIN_FRONT
+                                                          : RailVehicleCabinKind::RAIL_VEHICLE_CABIN_REAR;
         const bool driven = controller != nullptr && controller->get_active_cabin_kind() == end;
-        const double out =
-                side == RailVehicleController::SIDE_LEFT ? get_mirror_left_position() : get_mirror_right_position();
+        const double out = kind.side == RailVehicleController::SIDE_LEFT ? get_mirror_left_position()
+                                                                         : get_mirror_right_position();
         p_level = driven ? out : 0.0;
         return true;
     }
