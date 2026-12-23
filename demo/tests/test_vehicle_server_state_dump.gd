@@ -48,3 +48,34 @@ func test_a_reader_changing_its_copy_leaves_the_next_read_as_it_was() -> void:
     var second:Dictionary = VehicleServer.vehicle_dump_state(vehicle)
     assert_false(second.has("written_by_a_reader"))
     assert_eq(second.size(), first.size(), "the erased key is still in the cache")
+
+
+func test_one_value_reads_as_the_dump_has_it() -> void:
+    var vehicle:RID = _vehicle()
+    var dump:Dictionary = VehicleServer.vehicle_dump_state(vehicle)
+    var key:String = dump.keys()[0]
+
+    assert_eq(VehicleServer.vehicle_get_state_value(vehicle, key), dump[key])
+    assert_eq(VehicleServer.vehicle_get_state_value(vehicle, "no_such_key", 42), 42, "a missing key reads its default")
+    assert_eq(VehicleServer.vehicle_get_state_value(RID(), key, 7), 7, "no vehicle reads the default")
+
+
+func test_a_reader_changing_a_container_value_leaves_the_cache_as_it_was() -> void:
+    var vehicle:RID = _vehicle()
+    var dump:Dictionary = VehicleServer.vehicle_dump_state(vehicle)
+    var key:String = ""
+    for candidate:String in dump:
+        if dump[candidate] is Array or dump[candidate] is Dictionary:
+            key = candidate
+            break
+    if key.is_empty():
+        pass_test("the vehicle publishes no container value")
+        return
+
+    var value:Variant = VehicleServer.vehicle_get_state_value(vehicle, key)
+    if value is Array:
+        value.append("written_by_a_reader")
+    else:
+        value["written_by_a_reader"] = true
+
+    assert_eq(VehicleServer.vehicle_dump_state(vehicle)[key], dump[key])

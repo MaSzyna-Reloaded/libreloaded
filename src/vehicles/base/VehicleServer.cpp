@@ -144,6 +144,9 @@ namespace godot {
                 D_METHOD("vehicle_generic_component_find", "vehicle", "tag"),
                 &VehicleServer::vehicle_generic_component_find);
         ClassDB::bind_method(D_METHOD("vehicle_dump_state", "vehicle"), &VehicleServer::vehicle_dump_state);
+        ClassDB::bind_method(
+                D_METHOD("vehicle_get_state_value", "vehicle", "key", "default_value"),
+                &VehicleServer::vehicle_get_state_value, DEFVAL(Variant()));
         ClassDB::bind_method(D_METHOD("vehicle_dump_config", "vehicle"), &VehicleServer::vehicle_dump_config);
         ClassDB::bind_method(
                 D_METHOD("light_channel_set_level", "vehicle", "channel", "level"),
@@ -722,14 +725,14 @@ namespace godot {
      * pay for hundreds of keys nobody asks for. A reader gets a copy, never the cache itself: the
      * cache handed out by reference to every caller aborted the game with "double free or
      * corruption" as a cab knob read it each frame (MaSzyna-Reloaded/libreloaded#154). */
-    Dictionary VehicleServer::vehicle_dump_state(const RID &p_vehicle) {
+    const Dictionary *VehicleServer::_get_state_dump(const RID &p_vehicle) {
         Vehicle *vehicle = vehicles.getptr(p_vehicle);
         if (vehicle == nullptr) {
-            return Dictionary();
+            return nullptr;
         }
         VehicleController *controller = _get_controller(p_vehicle);
         if (controller == nullptr) {
-            return Dictionary();
+            return nullptr;
         }
         const uint64_t serial = controller->get_state_serial();
         if (!vehicle->state_dump_valid || vehicle->state_dump_serial != serial) {
@@ -737,7 +740,33 @@ namespace godot {
             vehicle->state_dump_serial = serial;
             vehicle->state_dump_valid = true;
         }
-        return vehicle->state_dump.duplicate();
+        return &vehicle->state_dump;
+    }
+
+    Dictionary VehicleServer::vehicle_dump_state(const RID &p_vehicle) {
+        const Dictionary *state_dump = _get_state_dump(p_vehicle);
+        return state_dump != nullptr ? state_dump->duplicate() : Dictionary();
+    }
+
+    /* One value of the dump, read from the cache without copying the whole of it: a cab reads
+     * dozens each frame, and a copy of hundreds of keys per read cost the player's cab 1.1 ms a
+     * frame on Wrzosy. A container value is handed out as a copy, so no reader reaches into the
+     * cache (MaSzyna-Reloaded/libreloaded#154). */
+    Variant
+    VehicleServer::vehicle_get_state_value(const RID &p_vehicle, const String &p_key, const Variant &p_default_value) {
+        const Dictionary *state_dump = _get_state_dump(p_vehicle);
+        if (state_dump == nullptr) {
+            return p_default_value;
+        }
+        Variant value = state_dump->get(p_key, p_default_value);
+        switch (value.get_type()) {
+            case Variant::DICTIONARY:
+                return static_cast<Dictionary>(value).duplicate(true);
+            case Variant::ARRAY:
+                return static_cast<Array>(value).duplicate(true);
+            default:
+                return value;
+        }
     }
 
     /* The configuration this vehicle was built with, by name. Diagnostic, like the state dump -
