@@ -1,4 +1,5 @@
 #include "game_data/GameDataServer.hpp"
+#include "rendering/DynamicTextureServer.hpp"
 #include "rendering/ModelRenderingServer.hpp"
 #include "resources/ResourceLazyLoader.hpp"
 #include "scenery/SceneryHUDMouseServer.hpp"
@@ -19,6 +20,23 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 
 namespace godot {
+    namespace {
+        /* What a part a player operates gives of itself (ModelRenderingServer
+         * instance_get_interactive_parts()) */
+        const char *const INTERACTION_CAPTION_KEY = "caption";
+        /* The part's id in its vehicle, where a kind of vehicle gives it
+         * (_vehicle_get_interactive_parts()) */
+        const char *const INTERACTION_ID_KEY = "id";
+        /* The prefixes of a part's semantic_id its id in its vehicle goes without (the model
+         * format's vehicle.<function> and its plain interactive parts' vehicle.part.<name>) */
+        const char *const VEHICLE_SEMANTIC_PREFIX = "vehicle.";
+        const char *const PART_SEMANTIC_PREFIX = "part.";
+        /* A part's channel (the model format's part.<id>.position), and the key of a control giving it */
+        const char *const PART_CHANNEL_PREFIX = "part.";
+        const char *const PART_CHANNEL_SUFFIX = ".position";
+        const char *const CONTROL_SOURCE_KEY = "source";
+    } // namespace
+
     const char *VehicleRenderingServer::vehicle_model_built_signal = "vehicle_model_built";
     const char *VehicleRenderingServer::builds_finished_signal = "builds_finished";
 
@@ -45,6 +63,15 @@ namespace godot {
             vehicle_server->connect(
                     VehicleServer::vehicle_config_changed_signal,
                     callable_mp(this, &VehicleRenderingServer::_on_vehicle_config_changed));
+            vehicle_server->connect(
+                    VehicleServer::light_channel_level_changed_signal,
+                    callable_mp(this, &VehicleRenderingServer::_on_channel_level_changed));
+            vehicle_server->connect(
+                    VehicleServer::emitter_channel_level_changed_signal,
+                    callable_mp(this, &VehicleRenderingServer::_on_channel_level_changed));
+            vehicle_server->connect(
+                    VehicleServer::interactive_part_channel_level_changed_signal,
+                    callable_mp(this, &VehicleRenderingServer::_on_channel_level_changed));
         }
         if (ModelRenderingServer *models = ModelRenderingServer::get_instance(); models != nullptr) {
             models->connect(
@@ -84,20 +111,19 @@ namespace godot {
     }
 
     /* Every model file the vehicle's build takes - the appearance's, and what a plugin's renderer
-     * adds - as [resource, data path, skins], what its materials are found by */
+     * adds - as [resource, data path, skins], what its materials are found by, and the appearance's
+     * with the backend that draws them after them */
     Array VehicleRenderingServer::_get_preload_requests(const RID &p_vehicle, const Visual &p_visual) const {
         Array requests;
         const String data_path = p_visual.appearance.is_valid() ? p_visual.appearance->get_data_path() : String();
         const PackedStringArray skins =
                 p_visual.appearance.is_valid() ? p_visual.appearance->get_skins() : PackedStringArray();
-        const auto request =
-                [&requests](const RID &p_resource, const String &p_data_path, const PackedStringArray &p_skins) {
-                    if (p_resource.is_valid()) {
-                        requests.push_back(Array::make(p_resource, p_data_path, p_skins));
-                    }
-                };
+        const StringName backend =
+                p_visual.appearance.is_valid() ? p_visual.appearance->get_rendering_backend() : StringName();
         for (const KeyValue<String, RID> &resource: p_visual.model_resources) {
-            request(resource.value, data_path, skins);
+            if (resource.value.is_valid()) {
+                requests.push_back(Array::make(resource.value, data_path, skins, backend));
+            }
         }
         _vehicle_add_preload_requests(p_vehicle, requests);
         return requests;
@@ -118,8 +144,11 @@ namespace godot {
             const Ref<Resource> model = lazy_loader->resource_load(request[0]);
             models[request[0]] = model;
             // a vehicle's models draw with the project's texture size limit (_create_models()), by the
-            // default backend: a VehicleAppearance names none
-            materials.push_back(model_rendering->material_preload(StringName(), model, request[1], request[2], 0));
+            // backend the appearance names; a plugin's renderer's own by the default one
+            const StringName backend = request.size() > PRELOAD_REQUEST_BACKEND
+                                               ? StringName(request[PRELOAD_REQUEST_BACKEND])
+                                               : StringName();
+            materials.push_back(model_rendering->material_preload(backend, model, request[1], request[2], 0));
         }
         return Array::make(models, materials);
     }
@@ -271,9 +300,25 @@ namespace godot {
         ClassDB::bind_method(
                 D_METHOD("vehicle_get_appearance", "vehicle"), &VehicleRenderingServer::vehicle_get_appearance);
         ClassDB::bind_method(
+                D_METHOD("vehicle_set_skins", "vehicle", "skins"), &VehicleRenderingServer::vehicle_set_skins);
+        ClassDB::bind_method(
+                D_METHOD("vehicle_set_replaceable_textures", "vehicle", "textures"),
+                &VehicleRenderingServer::vehicle_set_replaceable_textures);
+        ClassDB::bind_method(
+                D_METHOD("vehicle_set_hidden_parts", "vehicle", "parts"),
+                &VehicleRenderingServer::vehicle_set_hidden_parts);
+        ClassDB::bind_method(
                 D_METHOD("vehicle_set_models", "vehicle", "model", "low_poly"),
                 &VehicleRenderingServer::vehicle_set_models);
         ClassDB::bind_method(D_METHOD("vehicle_get_model", "vehicle"), &VehicleRenderingServer::vehicle_get_model);
+        ClassDB::bind_method(
+                D_METHOD("vehicle_get_channels", "vehicle"), &VehicleRenderingServer::vehicle_get_channels);
+        ClassDB::bind_method(
+                D_METHOD("vehicle_get_low_poly_interior", "vehicle"),
+                &VehicleRenderingServer::vehicle_get_low_poly_interior);
+        ClassDB::bind_method(
+                D_METHOD("vehicle_set_low_poly_interior_visible", "vehicle", "visible"),
+                &VehicleRenderingServer::vehicle_set_low_poly_interior_visible);
         ClassDB::bind_method(
                 D_METHOD("vehicle_set_shown_cabin", "vehicle", "cabin"),
                 &VehicleRenderingServer::vehicle_set_shown_cabin);
@@ -318,6 +363,9 @@ namespace godot {
         _vehicle_detaching(p_vehicle);
         if (SceneryHUDMouseServer *mouse = SceneryHUDMouseServer::get_instance(); mouse != nullptr) {
             mouse->pickable_free(visual->pickable);
+            for (const RID &part: visual->part_pickables) {
+                mouse->pickable_free(part);
+            }
         }
         if (Node *holder = Object::cast_to<Node>(ObjectDB::get_instance(visual->holder)); holder != nullptr) {
             holder->queue_free();
@@ -384,15 +432,25 @@ namespace godot {
         }
     }
 
+    /* The physics space of the world the vehicle's scene node is in, none out of one: its models'
+     * collision shapes go there */
+    RID VehicleRenderingServer::_space(const Visual &p_visual) {
+        const Node3D *node = _node(p_visual);
+        return node != nullptr && node->is_inside_tree() ? node->get_world_3d()->get_space() : RID();
+    }
+
     /* The models this server built drawn in p_scenario - in none for an empty one, those built as
      * nodes hidden with their holder */
     void VehicleRenderingServer::_show_models(const RID &p_vehicle, const Visual &p_visual, const RID &p_scenario) {
         ModelRenderingServer *models = ModelRenderingServer::get_instance();
         ERR_FAIL_NULL(models);
         if (p_visual.own_models) {
+            // their collision shapes in the scene node's physics space while they are drawn
+            const RID space = p_scenario.is_valid() ? _space(p_visual) : RID();
             for (const RID &instance: {p_visual.model, p_visual.low_poly, p_visual.passengers}) {
                 if (instance.is_valid()) {
                     models->instance_set_scenario(instance, p_scenario);
+                    models->instance_set_space(instance, space);
                 }
             }
             for (const RID &instance: p_visual.attachments) {
@@ -436,8 +494,9 @@ namespace godot {
                 }
                 // the key a scenery placement of the same file has
                 visual->model_resources[filename] = lazy_loader->resource_register(
-                        data_path.path_join(filename), callable_mp(models, &ModelRenderingServer::model_load)
-                                                               .bind(StringName(), data_path.path_join(filename)));
+                        data_path.path_join(filename),
+                        callable_mp(models, &ModelRenderingServer::model_load)
+                                .bind(p_appearance->get_rendering_backend(), data_path.path_join(filename)));
             }
         }
         _vehicle_appearance_changed(p_vehicle);
@@ -454,6 +513,84 @@ namespace godot {
         const Visual *visual = vehicles.getptr(p_vehicle);
         ERR_FAIL_NULL_V(visual, Ref<VehicleAppearance>());
         return visual->appearance;
+    }
+
+    void VehicleRenderingServer::vehicle_set_skins(const RID &p_vehicle, const PackedStringArray &p_skins) {
+        Visual *visual = vehicles.getptr(p_vehicle);
+        ERR_FAIL_NULL(visual);
+        ERR_FAIL_COND(visual->appearance.is_null());
+        // the appearance is whoever set it's: the vehicle takes a copy in the skins
+        visual->appearance = visual->appearance->duplicate();
+        visual->appearance->set_skins(p_skins);
+        if (!visual->own_models) {
+            return;
+        }
+        ModelRenderingServer *models = ModelRenderingServer::get_instance();
+        ERR_FAIL_NULL(models);
+        for (const RID &model: {visual->model, visual->low_poly, visual->passengers}) {
+            if (model.is_valid()) {
+                models->instance_set_skins(model, p_skins);
+            }
+        }
+        for (const RID &attachment: visual->attachments) {
+            models->instance_set_skins(attachment, p_skins);
+        }
+    }
+
+    void VehicleRenderingServer::vehicle_set_replaceable_textures(const RID &p_vehicle, const Dictionary &p_textures) {
+        Visual *visual = vehicles.getptr(p_vehicle);
+        ERR_FAIL_NULL(visual);
+        ERR_FAIL_COND(visual->appearance.is_null());
+        // the appearance is whoever set it's: the vehicle takes a copy in the textures
+        visual->appearance = visual->appearance->duplicate();
+        visual->appearance->set_replaceable_textures(p_textures);
+        if (!visual->own_models) {
+            return;
+        }
+        ModelRenderingServer *models = ModelRenderingServer::get_instance();
+        ERR_FAIL_NULL(models);
+        for (const RID &model: {visual->model, visual->low_poly, visual->passengers}) {
+            if (model.is_valid()) {
+                models->instance_set_replaceable_textures(model, p_textures);
+            }
+        }
+        for (const RID &attachment: visual->attachments) {
+            models->instance_set_replaceable_textures(attachment, p_textures);
+        }
+    }
+
+    void VehicleRenderingServer::vehicle_set_hidden_parts(const RID &p_vehicle, const PackedStringArray &p_parts) {
+        Visual *visual = vehicles.getptr(p_vehicle);
+        ERR_FAIL_NULL(visual);
+        ERR_FAIL_COND(visual->appearance.is_null());
+        const PackedStringArray hidden_before = visual->appearance->get_hidden_parts();
+        // the appearance is whoever set it's: the vehicle takes a copy in the parts
+        visual->appearance = visual->appearance->duplicate();
+        visual->appearance->set_hidden_parts(p_parts);
+        if (visual->own_models) {
+            _parts_hide(*visual, hidden_before, p_parts);
+        }
+    }
+
+    /* The exterior's and the low-poly interior's parts of `p_hidden` not drawn, those of `p_shown`
+     * not among them drawn again - the one place the appearance's hidden parts are set */
+    void VehicleRenderingServer::_parts_hide(
+            const Visual &p_visual, const PackedStringArray &p_shown, const PackedStringArray &p_hidden) const {
+        ModelRenderingServer *models = ModelRenderingServer::get_instance();
+        ERR_FAIL_NULL(models);
+        for (const RID &instance: {p_visual.model, p_visual.low_poly}) {
+            if (!instance.is_valid()) {
+                continue;
+            }
+            for (const String &part: p_shown) {
+                if (!p_hidden.has(part)) {
+                    models->instance_set_part_visible(instance, part, true);
+                }
+            }
+            for (const String &part: p_hidden) {
+                models->instance_set_part_visible(instance, part, false);
+            }
+        }
     }
 
     void VehicleRenderingServer::vehicle_set_models(const RID &p_vehicle, const RID &p_model, const RID &p_low_poly) {
@@ -478,10 +615,48 @@ namespace godot {
         return visual->model;
     }
 
+    /// The values of the channels its models' parts are driven by, as its kind's renderer gives them
+    /// while it is drawn in detail: a copy
+    Dictionary VehicleRenderingServer::vehicle_get_channels(const RID &p_vehicle) const {
+        const Visual *visual = vehicles.getptr(p_vehicle);
+        ERR_FAIL_NULL_V(visual, Dictionary());
+        return visual->channels.duplicate();
+    }
+
+    RID VehicleRenderingServer::vehicle_get_low_poly_interior(const RID &p_vehicle) const {
+        const Visual *visual = vehicles.getptr(p_vehicle);
+        ERR_FAIL_NULL_V(visual, RID());
+        return visual->low_poly;
+    }
+
+    void VehicleRenderingServer::vehicle_set_low_poly_interior_visible(const RID &p_vehicle, const bool p_visible) {
+        Visual *visual = vehicles.getptr(p_vehicle);
+        ERR_FAIL_NULL(visual);
+        visual->low_poly_interior_visible = p_visible;
+        _update_low_poly_interior(p_vehicle, *visual);
+    }
+
+    bool VehicleRenderingServer::_low_poly_interior_keeps_cabins(const RID & /* p_vehicle */) const {
+        return false;
+    }
+
+    /* The low-poly interior this server built drawn as the tool asks (low_poly_interior_visible),
+     * hidden whole while a cabin is shown in its place - unless the renderer keeps it - the one
+     * place its visibility is set */
+    void VehicleRenderingServer::_update_low_poly_interior(const RID &p_vehicle, const Visual &p_visual) const {
+        ModelRenderingServer *models = ModelRenderingServer::get_instance();
+        if (models == nullptr || !p_visual.own_models || !p_visual.low_poly.is_valid()) {
+            return;
+        }
+        const bool given_way = p_visual.shown_cabin.is_valid() && !_low_poly_interior_keeps_cabins(p_vehicle);
+        models->instance_set_visible(p_visual.low_poly, p_visual.low_poly_interior_visible && !given_way);
+    }
+
     void VehicleRenderingServer::vehicle_set_shown_cabin(const RID &p_vehicle, const RID &p_cabin) {
         Visual *visual = vehicles.getptr(p_vehicle);
         ERR_FAIL_NULL(visual);
         visual->shown_cabin = p_cabin;
+        _update_low_poly_interior(p_vehicle, *visual);
         _vehicle_shown_cabin_changed(p_vehicle);
     }
 
@@ -514,6 +689,7 @@ namespace godot {
 
     void VehicleRenderingServer::_free_models(const RID &p_vehicle, Visual &p_visual) {
         _vehicle_models_freed(p_vehicle);
+        _free_interactive_parts(p_vehicle, p_visual);
         ModelRenderingServer *models = ModelRenderingServer::get_instance();
         model_vehicles.erase(p_visual.model);
         if (p_visual.own_models && models != nullptr) {
@@ -575,18 +751,25 @@ namespace godot {
                 return RID();
             }
             const RID instance = models->instance_create(
-                    StringName(), model, p_instancer, ModelRenderingServer::INSTANCE_KIND_DYNAMIC);
+                    appearance->get_rendering_backend(), model, p_instancer,
+                    ModelRenderingServer::INSTANCE_KIND_DYNAMIC);
             // a vehicle's translucent submodels - its windows - are drawn blended near the camera,
             // opaque by the optimized instancer far away; a cutout leaves holes in the glass
             constexpr bool FORCE_ALPHA = true;
             models->instance_set_options(
                     instance, data_path, p_skins, Array(), FORCE_ALPHA, {}, 0, p_low_poly_interior);
+            models->instance_set_replaceable_textures(instance, appearance->get_replaceable_textures());
             if (p_instancer != ModelRenderingServer::INSTANCER_OPTIMIZED) {
                 models->instance_attach_object_instance_id(instance, holder->get_instance_id());
             }
             models->instance_set_node_transform(instance, appearance->get_model_transform());
             models->instance_set_scenario(instance, p_visual.placed ? p_visual.scenario : RID());
+            models->instance_set_space(instance, p_visual.placed ? _space(p_visual) : RID());
             models->instance_set_transform(instance, p_visual.transform * appearance->get_model_transform());
+            // its displays show its train's run, of the vehicle (DynamicTextureServer)
+            if (DynamicTextureServer *textures = DynamicTextureServer::get_instance(); textures != nullptr) {
+                textures->instance_set_context(instance, p_vehicle);
+            }
             models->instance_build(instance);
             return instance;
         };
@@ -600,6 +783,9 @@ namespace godot {
         constexpr bool LOW_POLY_INTERIOR = true;
         p_visual.low_poly =
                 create(appearance->get_low_poly_model_filename(), appearance->get_skins(), detail, LOW_POLY_INTERIOR);
+        _update_low_poly_interior(p_vehicle, p_visual);
+        // a variant's of the same models drawn without the other variants' parts
+        _parts_hide(p_visual, PackedStringArray(), appearance->get_hidden_parts());
         // the passengers carry no skin of their own
         p_visual.passengers =
                 create(appearance->get_passengers_model_filename(), PackedStringArray(),
@@ -621,9 +807,9 @@ namespace godot {
             !models->instance_has_part(p_visual.model, p_submodel)) {
             return Part();
         }
+        // the part as the appearance names it: how a backend tells its parts is the backend's own
         return Part{
-                p_submodel.to_lower(),
-                p_visual.model_transform * models->instance_get_part_transform(p_visual.model, p_submodel)};
+                p_submodel, p_visual.model_transform * models->instance_get_part_transform(p_visual.model, p_submodel)};
     }
 
     Vector<VehicleRenderingServer::Part>
@@ -640,6 +826,16 @@ namespace godot {
         ModelRenderingServer *models = ModelRenderingServer::get_instance();
         const Ref<VehicleAppearance> &appearance = p_visual.appearance;
         p_visual.poses.clear();
+        // its lights as they shine now, the moving parts' channels added as they are posed
+        const VehicleServer *vehicle_server = VehicleServer::get_instance();
+        p_visual.channels =
+                vehicle_server != nullptr ? vehicle_server->light_channel_get_levels(p_vehicle) : Dictionary();
+        if (vehicle_server != nullptr) {
+            p_visual.channels.merge(vehicle_server->emitter_channel_get_levels(p_vehicle));
+            p_visual.channels.merge(vehicle_server->interactive_part_channel_get_levels(p_vehicle));
+        }
+        _send_channels(p_visual);
+        _create_interactive_parts(p_vehicle, p_visual);
         if (appearance.is_null() || models == nullptr || !p_visual.model.is_valid()) {
             _vehicle_parts_bound(p_vehicle);
             return;
@@ -713,9 +909,40 @@ namespace godot {
         }
     }
 
+    /* The model's parts and the low-poly interior's lights and lenses driven by the vehicle's
+     * channels as they stand */
+    void VehicleRenderingServer::_send_channels(const Visual &p_visual) {
+        ModelRenderingServer *models = ModelRenderingServer::get_instance();
+        if (models == nullptr || !p_visual.model.is_valid() || p_visual.channels.is_empty()) {
+            return;
+        }
+        models->instance_set_channels(p_visual.model, p_visual.channels);
+        if (p_visual.low_poly.is_valid()) {
+            models->instance_set_channels(p_visual.low_poly, p_visual.channels);
+        }
+    }
+
+    /* A light of the vehicle shining or an emitter emitting at another level
+     * (VehicleServer.light_channel_level_changed, emitter_channel_level_changed): its models drawn so
+     * at once, whether drawn in detail or not */
+    void VehicleRenderingServer::_on_channel_level_changed(
+            const RID &p_vehicle, const StringName &p_channel, const double p_level) {
+        Visual *visual = _get_visual(p_vehicle);
+        if (visual == nullptr) {
+            return;
+        }
+        visual->channels[p_channel] = p_level;
+        _send_channels(*visual);
+    }
+
     void VehicleRenderingServer::_send_poses(Visual &p_visual) {
         ModelRenderingServer *models = ModelRenderingServer::get_instance();
-        if (models != nullptr && p_visual.model.is_valid() && !p_visual.poses.is_empty()) {
+        if (models == nullptr || !p_visual.model.is_valid()) {
+            return;
+        }
+        // the wheels' channels turned with the poses
+        _send_channels(p_visual);
+        if (!p_visual.poses.is_empty()) {
             models->instance_set_part_poses(p_visual.model, p_visual.poses);
         }
     }
@@ -920,10 +1147,105 @@ namespace godot {
         }
         mouse->pickable_free(p_visual.pickable);
         p_visual.pickable = RID();
-        if (p_visual.detailed && p_visual.model.is_valid()) {
-            p_visual.pickable = mouse->vehicle_pickable_create(
-                    p_visual.model, vehicle_server->vehicle_get_id(p_vehicle), p_vehicle);
+        for (const RID &part: p_visual.part_pickables) {
+            mouse->pickable_free(part);
         }
+        p_visual.part_pickables.clear();
+        if (!p_visual.detailed || !p_visual.model.is_valid()) {
+            return;
+        }
+        p_visual.pickable =
+                mouse->vehicle_pickable_create(p_visual.model, vehicle_server->vehicle_get_id(p_vehicle), p_vehicle);
+        // each part of its models a player operates (the model format's interaction), operated by a
+        // click on it
+        const ModelRenderingServer *models = ModelRenderingServer::get_instance();
+        if (models == nullptr) {
+            return;
+        }
+        for (const RID &model: {p_visual.model, p_visual.low_poly}) {
+            if (!model.is_valid()) {
+                continue;
+            }
+            const Dictionary parts = _vehicle_get_interactive_parts(p_vehicle, model);
+            for (const Variant &part: parts.keys()) {
+                const Dictionary interaction = parts[part];
+                const RID *operated = p_visual.interactive_parts.getptr(_interactive_part_id_of(part, interaction));
+                if (operated == nullptr) {
+                    continue;
+                }
+                p_visual.part_pickables.push_back(mouse->part_pickable_create(
+                        model, part, interaction.get(INTERACTION_CAPTION_KEY, String()),
+                        callable_mp(VehicleServer::get_instance(), &VehicleServer::interactive_part_operate)
+                                .bind(p_vehicle, *operated)));
+            }
+        }
+    }
+
+    void VehicleRenderingServer::_create_interactive_parts(const RID &p_vehicle, Visual &p_visual) const {
+        _free_interactive_parts(p_vehicle, p_visual);
+        VehicleServer *vehicle_server = VehicleServer::get_instance();
+        const ModelRenderingServer *models = ModelRenderingServer::get_instance();
+        if (vehicle_server == nullptr || models == nullptr) {
+            return;
+        }
+        // a part of the body and of the low-poly interior alike is the one part
+        for (const RID &model: {p_visual.model, p_visual.low_poly}) {
+            if (!model.is_valid()) {
+                continue;
+            }
+            const Dictionary parts = _vehicle_get_interactive_parts(p_vehicle, model);
+            for (const Variant &part: parts.keys()) {
+                const StringName id = _interactive_part_id_of(part, parts[part]);
+                if (!p_visual.interactive_parts.has(id)) {
+                    p_visual.interactive_parts[id] =
+                            vehicle_server->interactive_part_create(p_vehicle, id, parts[part]);
+                }
+            }
+            // a part no one operates moved by its part's channel (part.<id>.position) - a step, a
+            // mirror: the vehicle's part all the same, for what moves it to set its channel
+            const TypedArray<Dictionary> controls = models->instance_get_part_controls(model);
+            for (int64_t index = 0; index < controls.size(); ++index) {
+                const Dictionary control = controls[index];
+                const String source = control.get(CONTROL_SOURCE_KEY, String());
+                if (!source.begins_with(PART_CHANNEL_PREFIX) || !source.ends_with(PART_CHANNEL_SUFFIX)) {
+                    continue;
+                }
+                const StringName id = source.trim_prefix(PART_CHANNEL_PREFIX).trim_suffix(PART_CHANNEL_SUFFIX);
+                if (!p_visual.interactive_parts.has(id)) {
+                    Dictionary moved;
+                    moved[CONTROL_SOURCE_KEY] = source;
+                    p_visual.interactive_parts[id] = vehicle_server->interactive_part_create(p_vehicle, id, moved);
+                }
+            }
+        }
+    }
+
+    void VehicleRenderingServer::_free_interactive_parts(const RID &p_vehicle, Visual &p_visual) {
+        if (VehicleServer *vehicle_server = VehicleServer::get_instance(); vehicle_server != nullptr) {
+            for (const KeyValue<StringName, RID> &part: p_visual.interactive_parts) {
+                vehicle_server->interactive_part_free(p_vehicle, part.value);
+            }
+        }
+        p_visual.interactive_parts.clear();
+    }
+
+    Dictionary
+    VehicleRenderingServer::_vehicle_get_interactive_parts(const RID & /* p_vehicle */, const RID &p_model) const {
+        const ModelRenderingServer *models = ModelRenderingServer::get_instance();
+        return models != nullptr ? models->instance_get_interactive_parts(p_model) : Dictionary();
+    }
+
+    StringName VehicleRenderingServer::_interactive_part_id_of(const Variant &p_part, const Dictionary &p_interaction) {
+        const StringName id = p_interaction.get(INTERACTION_ID_KEY, StringName());
+        return id.is_empty() ? _interactive_part_id(p_part) : id;
+    }
+
+    StringName VehicleRenderingServer::_interactive_part_id(const String &p_part) {
+        if (!p_part.begins_with(VEHICLE_SEMANTIC_PREFIX)) {
+            return p_part;
+        }
+        const String function = p_part.trim_prefix(VEHICLE_SEMANTIC_PREFIX);
+        return function.trim_prefix(PART_SEMANTIC_PREFIX);
     }
 
     void VehicleRenderingServer::_follow_placements(Object *p_server, const char *p_placed, const char *p_changed) {

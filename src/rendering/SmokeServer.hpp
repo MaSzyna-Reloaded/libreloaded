@@ -99,6 +99,8 @@ namespace godot {
                     Ref<SmokeSource> source;
                     Ref<Texture2D> sprite;
                     RID scenario;
+                    /* When it was placed last (smoke_set_transform()) [us], for its velocity */
+                    uint64_t placed_usec = 0;
                     Transform3D transform;
                     bool visible = true;
                     /* The spawn rate over the source's, a moving emitter's only */
@@ -121,6 +123,8 @@ namespace godot {
             };
 
             RIDMap<Emitter> emitters;
+            /* smoke_material_set_sprite(): the sprites of the materials by their ids */
+            HashMap<StringName, Ref<Texture2D>> material_sprites;
             /* The emitters that spawn now, walked round-robin by _process_smoke(); a HashMap's
              * elements do not move, so they are held by pointer */
             LocalVector<Emitter *> spawning;
@@ -176,6 +180,11 @@ namespace godot {
             void smoke_set_source(const RID &p_emitter, const Ref<SmokeSource> &p_source);
             /* What a particle is drawn with; null for the core's own smoke (ATLAS_SETTING) */
             void smoke_set_sprite(const RID &p_emitter, const Ref<Texture2D> &p_sprite);
+            /* The library of the materials models' emitters name (the format's smoke_source.material,
+             * "effects.diesel_smoke"): the sprite a material is drawn with, set by the game or a tool;
+             * null of a material none set - the core's own smoke */
+            void smoke_material_set_sprite(const StringName &p_material, const Ref<Texture2D> &p_sprite);
+            Ref<Texture2D> smoke_material_get_sprite(const StringName &p_material) const;
             void smoke_set_scenario(const RID &p_emitter, const RID &p_scenario);
             /* Where the particles are born; they go up along the transform's up axis */
             void smoke_set_transform(const RID &p_emitter, const Transform3D &p_transform);

@@ -31,6 +31,23 @@
 				The [Camera3D], by instance id, whose view is picked from; nothing is picked while it is not current.
 			</description>
 		</method>
+		<method name="mouse_set_vehicles_active">
+			<return type="void" />
+			<param index="0" name="active" type="bool" />
+			<description>
+				Whether a vehicle is picked and outlined whole ([method vehicle_pickable_create]) - from a camera outside it. Off while the player walks around it or sits in its cab, where its parts are picked instead ([method part_pickable_create]); a vehicle hovered is let go of. On by default.
+			</description>
+		</method>
+		<method name="part_pickable_create">
+			<return type="RID" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="part" type="StringName" />
+			<param index="2" name="caption" type="String" />
+			<param index="3" name="pressed" type="Callable" />
+			<description>
+				A click on the part [param part] of the [param instance]'s model calls [param pressed]; the part alone is outlined and [param caption] shown while it is hovered. The part is named as [ModelRenderingServer]'s part operations take it, or by its [code]semantic_id[/code] - a vehicle's part the player operates, operated by [method VehicleServer.interactive_part_operate].
+			</description>
+		</method>
 		<method name="pickable_create">
 			<return type="RID" />
 			<param index="0" name="instance" type="RID" />

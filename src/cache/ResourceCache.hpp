@@ -9,6 +9,8 @@
 #include <godot_cpp/templates/mutex.hpp>
 #include <godot_cpp/variant/string.hpp>
 
+#include <atomic>
+
 namespace godot {
 
     class ResourceCache : public RefCounted {
@@ -21,14 +23,9 @@ namespace godot {
             String _get_hash_path(const String &p_path) const;
             /* The entry of p_key, relative to cache_dir, is in use (ResourceCacheServer) */
             void _mark_used(const String &p_key) const;
-            /* The project setting that switches every cache off (the tests: nothing read from a
-             * previous run, nothing written) */
-            static bool _enabled();
-
-        public:
-            /// Registers its project settings with their defaults and hints as the library starts
-            /// (initialize_libreloaded_module(), ReloadedProjectSetting)
-            static void project_settings_register();
+            /* Off, nothing of the cache is read or written: its owner switches it, read by the
+             * workers its owner uses it on */
+            std::atomic<bool> enabled{true};
 
         protected:
             static void _bind_methods();
@@ -59,5 +56,7 @@ namespace godot {
              * (ResourceCacheServer.cache_clear()) */
             static void clear_all();
             String get_cache_dir() const;
+            void set_enabled(bool p_enabled);
+            bool is_enabled() const;
     };
 } // namespace godot

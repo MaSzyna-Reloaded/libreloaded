@@ -1,9 +1,43 @@
 #include "RailVehicleDoors.hpp"
+#include "vehicles/base/VehicleServer.hpp"
+#include "vehicles/rail/RailVehicleServer.hpp"
+
 #include <godot_cpp/variant/utility_functions.hpp>
 
 namespace godot {
+    namespace {
+        /* The request along the trainset's control line, and the line it goes along */
+        const char *const DOORS_REQUEST_COMMAND = "doors_request";
+        constexpr int64_t DOORS_REQUEST_LINE = RailVehicleController::COUPLING_FLAG_CONTROL;
+        /* A door part's id: door.<side>.<n> (the model format's vehicle.door.<side>.<n>) */
+        const char *const DOOR_ID_PREFIX = "door.";
+        /* A step's id: doorstep.<side>.<n>, a mirror's: mirror.<end>.<side> (the model format's
+         * vehicle.doorstep.<side>.<n>, vehicle.mirror.<end>.<side>) - parts no one operates, moved by
+         * the doors */
+        const char *const STEP_ID_PREFIX = "doorstep.";
+        const char *const MIRROR_ID_PREFIX = "mirror.";
+        const char *const END_FRONT = "front";
+        const char *const DOOR_LEFT = "left";
+        const char *const DOOR_RIGHT = "right";
+        /* The channel of a part's animation (the model format's part.<id>.position) */
+        const char *const DOOR_PART_CHANNEL = "part.%s.position";
+    } // namespace
+
     const char *RailVehicleDoors::doors_opened_signal = "doors_opened";
     const char *RailVehicleDoors::doors_closed_signal = "doors_closed";
+    const char *const RailVehicleDoors::DOOR_OPERATIONS[DOOR_OPERATION_COUNT] = {
+            "toggle", "open", "close", "request_open", "request_close",
+    };
+
+    StringName RailVehicleDoors::door_part_id(const RailVehicleController::Side p_side, const int64_t p_number) {
+        return vformat(
+                "%s%s.%d", DOOR_ID_PREFIX, p_side == RailVehicleController::SIDE_LEFT ? DOOR_LEFT : DOOR_RIGHT,
+                p_number);
+    }
+
+    StringName RailVehicleDoors::door_part_channel(const RailVehicleController::Side p_side, const int64_t p_number) {
+        return vformat(DOOR_PART_CHANNEL, door_part_id(p_side, p_number));
+    }
 
     void RailVehicleDoors::_bind_methods() {
         ADD_SIGNAL(MethodInfo(doors_opened_signal, PropertyInfo(Variant::INT, "side")));
@@ -42,6 +76,7 @@ namespace godot {
         BIND_PROPERTY_W_HINT(
                 RailVehicleDoors, Variant::INT, permit_light_blinking, "permit", PROPERTY_HINT_ENUM,
                 "Continuous light,Flashing on permission w/step,Flashing on permission,Flashing always");
+        ClassDB::bind_method(D_METHOD("request_doors", "open", "side"), &RailVehicleDoors::request_doors);
         ClassDB::bind_method(D_METHOD("next_permit_preset"), &RailVehicleDoors::next_permit_preset);
         ClassDB::bind_method(D_METHOD("previous_permit_preset"), &RailVehicleDoors::previous_permit_preset);
         ClassDB::bind_method(D_METHOD("permit_step", "state"), &RailVehicleDoors::permit_step);
@@ -144,6 +179,11 @@ namespace godot {
         register_command("doors_remote_control", callable_mp(this, &RailVehicleDoors::door_remote_control));
         register_command("doors_departure_signal", callable_mp(this, &RailVehicleDoors::signal_departure));
         register_command("mirrors_forbid", callable_mp(this, &RailVehicleDoors::forbid_mirrors));
+        register_command(DOORS_REQUEST_COMMAND, callable_mp(this, &RailVehicleDoors::_on_doors_request));
+        for (int64_t operation = 0; operation < DOOR_OPERATION_COUNT; ++operation) {
+            register_interactive_part_operation(
+                    DOOR_OPERATIONS[operation], _door_operation_callable(static_cast<DoorOperation>(operation)));
+        }
     }
 
     void RailVehicleDoors::_unregister_commands() {
@@ -160,5 +200,196 @@ namespace godot {
         unregister_command("doors_remote_control");
         unregister_command("doors_departure_signal");
         unregister_command("mirrors_forbid");
+        unregister_command(DOORS_REQUEST_COMMAND);
+        for (int64_t operation = 0; operation < DOOR_OPERATION_COUNT; ++operation) {
+            unregister_interactive_part_operation(
+                    DOOR_OPERATIONS[operation], _door_operation_callable(static_cast<DoorOperation>(operation)));
+        }
+    }
+
+    bool RailVehicleDoors::_side_of(const String &p_word, RailVehicleController::Side &p_side) {
+        if (p_word == DOOR_LEFT) {
+            p_side = RailVehicleController::SIDE_LEFT;
+            return true;
+        }
+        if (p_word == DOOR_RIGHT) {
+            p_side = RailVehicleController::SIDE_RIGHT;
+            return true;
+        }
+        return false;
+    }
+
+    bool RailVehicleDoors::_door_side(const StringName &p_id, RailVehicleController::Side &p_side) {
+        const String id = p_id;
+        return id.begins_with(DOOR_ID_PREFIX) && _side_of(id.trim_prefix(DOOR_ID_PREFIX).get_slice(".", 0), p_side);
+    }
+
+    bool RailVehicleDoors::_moved_part_level(const StringName &p_id, double &p_level) const {
+        const String id = p_id;
+        RailVehicleController::Side side = RailVehicleController::SIDE_LEFT;
+        if (id.begins_with(STEP_ID_PREFIX) && _side_of(id.trim_prefix(STEP_ID_PREFIX).get_slice(".", 0), side)) {
+            p_level = side == RailVehicleController::SIDE_LEFT ? get_left_step_position() : get_right_step_position();
+            return true;
+        }
+        const String mirror = id.trim_prefix(MIRROR_ID_PREFIX);
+        if (!id.begins_with(MIRROR_ID_PREFIX) || !_side_of(mirror.get_slice(".", 1), side)) {
+            return false;
+        }
+        // out at the end whose cab is driven (DynObj.cpp:4207-4236)
+        const RailVehicleController *controller = get_rail_vehicle_controller();
+        const RailVehicleCabinKind::Kind end = mirror.get_slice(".", 0) == END_FRONT
+                                                       ? RailVehicleCabinKind::RAIL_VEHICLE_CABIN_FRONT
+                                                       : RailVehicleCabinKind::RAIL_VEHICLE_CABIN_REAR;
+        const bool driven = controller != nullptr && controller->get_active_cabin_kind() == end;
+        const double out =
+                side == RailVehicleController::SIDE_LEFT ? get_mirror_left_position() : get_mirror_right_position();
+        p_level = driven ? out : 0.0;
+        return true;
+    }
+
+    RailVehicleController::Side RailVehicleDoors::_trainset_side(const RailVehicleController::Side p_side) const {
+        const RailVehicleServer *rail_vehicles = RailVehicleServer::get_instance();
+        const RailVehicleController *controller = get_rail_vehicle_controller();
+        if (rail_vehicles == nullptr || controller == nullptr) {
+            return p_side;
+        }
+        const RID vehicle = controller->get_rid();
+        if (!rail_vehicles->vehicle_get_trainset(vehicle).is_valid() ||
+            !rail_vehicles->vehicle_is_reversed_in_trainset(vehicle)) {
+            return p_side;
+        }
+        return p_side == RailVehicleController::SIDE_LEFT ? RailVehicleController::SIDE_RIGHT
+                                                          : RailVehicleController::SIDE_LEFT;
+    }
+
+    Callable RailVehicleDoors::_door_operation_callable(const DoorOperation p_operation) {
+        return callable_mp(this, &RailVehicleDoors::_door_operation).bind(int64_t(p_operation));
+    }
+
+    bool RailVehicleDoors::_worked_by_hand() const {
+        const auto by_hand = [](const Controls p_controls) { return p_controls == CONTROLS_PASSENGER; };
+        return by_hand(get_open_method()) && by_hand(get_close_method()) &&
+               (get_voltage() == VOLTAGE_AUTO || get_voltage() == VOLTAGE_0);
+    }
+
+    /* A request taken by the vehicle first, then sent along its control line both ways, of the
+     * side the trainset sees */
+    bool RailVehicleDoors::_door_operation(
+            const StringName &p_target, const StringName & /* p_part */, const int64_t p_operation) {
+        RailVehicleController::Side side = RailVehicleController::SIDE_LEFT;
+        if (!_door_side(p_target, side)) {
+            return false;
+        }
+        const auto operation = static_cast<DoorOperation>(p_operation);
+        if (operation == DOOR_OPERATION_REQUEST_OPEN || operation == DOOR_OPERATION_REQUEST_CLOSE) {
+            const bool open = operation == DOOR_OPERATION_REQUEST_OPEN;
+            request_doors(open, side);
+            RailVehicleServer *rail_vehicles = RailVehicleServer::get_instance();
+            const RailVehicleController *controller = get_rail_vehicle_controller();
+            if (rail_vehicles != nullptr && controller != nullptr) {
+                for (const RailVehicleController::CouplerEnd end:
+                     {RailVehicleController::COUPLER_END_FRONT, RailVehicleController::COUPLER_END_REAR}) {
+                    rail_vehicles->vehicle_send_line_command(
+                            controller->get_rid(), end, DOORS_REQUEST_LINE, DOORS_REQUEST_COMMAND, open,
+                            int64_t(_trainset_side(side)));
+                }
+            }
+            return true;
+        }
+        // a door worked by hand alone follows its own channel
+        if (_worked_by_hand()) {
+            return false;
+        }
+        const bool open = side == RailVehicleController::SIDE_LEFT ? get_left_open() : get_right_open();
+        operate_doors_locally(operation == DOOR_OPERATION_TOGGLE ? !open : operation == DOOR_OPERATION_OPEN, side);
+        return true;
+    }
+
+    void RailVehicleDoors::_on_doors_request(const bool p_open, const int64_t p_trainset_side) {
+        // the trainset's side turned back for a vehicle reversed in it
+        request_doors(p_open, _trainset_side(static_cast<RailVehicleController::Side>(p_trainset_side)));
+    }
+
+    bool RailVehicleDoors::_door_parts_levels(
+            const RailVehicleController::Side p_side, double &p_lowest, double &p_highest) const {
+        const VehicleServer *vehicles = VehicleServer::get_instance();
+        const RailVehicleController *controller = get_rail_vehicle_controller();
+        if (vehicles == nullptr || controller == nullptr) {
+            return false;
+        }
+        const RID vehicle = controller->get_rid();
+        const Dictionary levels = vehicles->interactive_part_channel_get_levels(vehicle);
+        const TypedArray<RID> parts = vehicles->interactive_part_list(vehicle);
+        bool found = false;
+        for (int64_t index = 0; index < parts.size(); ++index) {
+            RailVehicleController::Side side = RailVehicleController::SIDE_LEFT;
+            if (!_door_side(vehicles->interactive_part_get_id(vehicle, parts[index]), side) || side != p_side) {
+                continue;
+            }
+            const double level = levels.get(vehicles->interactive_part_get_channel(vehicle, parts[index]), 0.0);
+            if (!found || level < p_lowest) {
+                p_lowest = level;
+            }
+            if (!found || level > p_highest) {
+                p_highest = level;
+            }
+            found = true;
+        }
+        return found;
+    }
+
+    void RailVehicleDoors::_door_parts_set_level(const RailVehicleController::Side p_side, const double p_level) {
+        VehicleServer *vehicles = VehicleServer::get_instance();
+        const RailVehicleController *controller = get_rail_vehicle_controller();
+        if (vehicles == nullptr || controller == nullptr) {
+            return;
+        }
+        const RID vehicle = controller->get_rid();
+        const TypedArray<RID> parts = vehicles->interactive_part_list(vehicle);
+        for (int64_t index = 0; index < parts.size(); ++index) {
+            RailVehicleController::Side side = RailVehicleController::SIDE_LEFT;
+            const StringName channel = vehicles->interactive_part_get_channel(vehicle, parts[index]);
+            if (_door_side(vehicles->interactive_part_get_id(vehicle, parts[index]), side) && side == p_side &&
+                !channel.is_empty()) {
+                vehicles->interactive_part_channel_set_level(vehicle, channel, p_level);
+            }
+        }
+    }
+
+    void RailVehicleDoors::_doors_update() {
+        VehicleServer *vehicles = VehicleServer::get_instance();
+        const RailVehicleController *controller = get_rail_vehicle_controller();
+        if (vehicles == nullptr || controller == nullptr) {
+            return;
+        }
+        const RID vehicle = controller->get_rid();
+        const bool locked = get_locked();
+        const bool permit_needed = get_permit_required();
+        const bool by_hand = _worked_by_hand();
+        const TypedArray<RID> parts = vehicles->interactive_part_list(vehicle);
+        for (int64_t index = 0; index < parts.size(); ++index) {
+            const RID part = parts[index];
+            const StringName id = vehicles->interactive_part_get_id(vehicle, part);
+            // a step or a mirror where the doors have it now
+            if (double level = 0.0; _moved_part_level(id, level)) {
+                const StringName moved = vehicles->interactive_part_get_channel(vehicle, part);
+                if (!moved.is_empty()) {
+                    vehicles->interactive_part_channel_set_level(vehicle, moved, level);
+                }
+                continue;
+            }
+            RailVehicleController::Side side = RailVehicleController::SIDE_LEFT;
+            if (!_door_side(id, side)) {
+                continue;
+            }
+            const bool left = side == RailVehicleController::SIDE_LEFT;
+            const bool permitted = left ? get_left_open_permit() : get_right_open_permit();
+            vehicles->interactive_part_set_locked(vehicle, part, locked || (permit_needed && !permitted));
+            const StringName channel = vehicles->interactive_part_get_channel(vehicle, part);
+            if (!channel.is_empty() && !by_hand) {
+                vehicles->interactive_part_channel_set_level(
+                        vehicle, channel, left ? get_left_position_normalized() : get_right_position_normalized());
+            }
+        }
     }
 } // namespace godot

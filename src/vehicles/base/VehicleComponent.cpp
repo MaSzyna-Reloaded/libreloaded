@@ -14,6 +14,12 @@ namespace godot {
         ClassDB::bind_method(D_METHOD("emit_config_changed_signal"), &VehicleComponent::emit_config_changed_signal);
         ClassDB::bind_method(D_METHOD("register_command", "command", "callable"), &VehicleComponent::register_command);
         ClassDB::bind_method(D_METHOD("unregister_command", "command"), &VehicleComponent::unregister_command);
+        ClassDB::bind_method(
+                D_METHOD("register_interactive_part_operation", "operation", "callable"),
+                &VehicleComponent::register_interactive_part_operation);
+        ClassDB::bind_method(
+                D_METHOD("unregister_interactive_part_operation", "operation", "callable"),
+                &VehicleComponent::unregister_interactive_part_operation);
         ClassDB::bind_method(D_METHOD("apply_config"), &VehicleComponent::apply_config);
         ClassDB::bind_method(D_METHOD("set_component_tag", "tag"), &VehicleComponent::set_component_tag);
         ClassDB::bind_method(D_METHOD("get_component_tag"), &VehicleComponent::get_component_tag);
@@ -129,6 +135,18 @@ namespace godot {
     void VehicleComponent::unregister_command(const String &p_command) {
         ERR_FAIL_NULL(train_controller_node);
         train_controller_node->unregister_command(p_command);
+    }
+
+    void
+    VehicleComponent::register_interactive_part_operation(const StringName &p_operation, const Callable &p_callback) {
+        ERR_FAIL_NULL_MSG(train_controller_node, "A component registers operations once it has a vehicle.");
+        train_controller_node->register_interactive_part_operation(p_operation, p_callback);
+    }
+
+    void
+    VehicleComponent::unregister_interactive_part_operation(const StringName &p_operation, const Callable &p_callback) {
+        ERR_FAIL_NULL(train_controller_node);
+        train_controller_node->unregister_interactive_part_operation(p_operation, p_callback);
     }
 
     void VehicleComponent::emit_config_changed_signal() {

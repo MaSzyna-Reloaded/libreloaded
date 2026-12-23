@@ -20,6 +20,9 @@ namespace godot {
         /* The sun moves 15 degrees an hour, and stands highest at noon of the mean solar time */
         constexpr double DEGREES_PER_HOUR = 15.0;
         constexpr double SOLAR_NOON = 12.0;
+        constexpr double HOURS_PER_DAY = 24.0;
+        /* The morning and the afternoon of a day the sun never rises or sets: this far off the noon [h] */
+        constexpr double QUARTER_DAY = 6.0;
         constexpr int MONTHS_PER_YEAR = 12;
     } // namespace
 
@@ -79,6 +82,14 @@ namespace godot {
         ClassDB::bind_method(D_METHOD("simulation_reset_speed"), &SimulationServer::simulation_reset_speed);
         ClassDB::bind_method(D_METHOD("get_light_level"), &SimulationServer::get_light_level);
         ClassDB::bind_method(D_METHOD("sun_get_direction"), &SimulationServer::sun_get_direction);
+        ClassDB::bind_method(D_METHOD("sun_get_time", "time"), &SimulationServer::sun_get_time);
+        BIND_ENUM_CONSTANT(SUN_TIME_SUNRISE);
+        BIND_ENUM_CONSTANT(SUN_TIME_MORNING);
+        BIND_ENUM_CONSTANT(SUN_TIME_NOON);
+        BIND_ENUM_CONSTANT(SUN_TIME_AFTERNOON);
+        BIND_ENUM_CONSTANT(SUN_TIME_SUNSET);
+        BIND_ENUM_CONSTANT(SUN_TIME_EVENING);
+        BIND_ENUM_CONSTANT(SUN_TIME_NIGHT);
         ClassDB::bind_method(D_METHOD("date_set", "year", "month", "day"), &SimulationServer::date_set);
         ClassDB::bind_method(D_METHOD("date_get_year"), &SimulationServer::date_get_year);
         ClassDB::bind_method(D_METHOD("date_get_month"), &SimulationServer::date_get_month);
@@ -530,11 +541,57 @@ namespace godot {
     /// hour angle of the mean solar time, no refraction: enough to tell day from night. A finer sun -
     /// Schlyter's ephemeris with NREL SOLPOS's refraction - can take its place. In the horizon's
     /// frame: the morning sun east (+X), the noon one south (+Z) of the northern hemisphere
-    Vector3 SimulationServer::sun_get_direction() const {
+    double SimulationServer::_get_declination() const {
         const double day_of_year = _get_day_of_year();
-        const double declination = Math::deg_to_rad(
+        return Math::deg_to_rad(
                 DECLINATION_AMPLITUDE *
                 Math::sin(Math::deg_to_rad(FULL_CIRCLE * (DECLINATION_DAY_OFFSET + day_of_year) / DAYS_PER_YEAR)));
+    }
+
+    /// The clock moved by how far the place lies from its time zone's meridian
+    double SimulationServer::_get_noon_time() const {
+        return SOLAR_NOON - (longitude / DEGREES_PER_HOUR) + timezone_offset;
+    }
+
+    /// The hour angle the sun stands at `p_altitude` at, of the place's latitude and the day's
+    /// declination: cos(H) = (sin(a) - sin(lat) sin(dec)) / (cos(lat) cos(dec))
+    double SimulationServer::_get_crossing_time(const double p_altitude, const bool p_rising) const {
+        const double declination = _get_declination();
+        const double place = Math::deg_to_rad(latitude);
+        const double cosine = (Math::sin(Math::deg_to_rad(p_altitude)) - (Math::sin(place) * Math::sin(declination))) /
+                              (Math::cos(place) * Math::cos(declination));
+        if (cosine < -1.0 || cosine > 1.0) {
+            return -1.0;
+        }
+        const double hours = Math::rad_to_deg(Math::acos(cosine)) / DEGREES_PER_HOUR;
+        return Math::fposmod(_get_noon_time() + (p_rising ? -hours : hours), HOURS_PER_DAY);
+    }
+
+    double SimulationServer::sun_get_time(const SunTime p_time) const {
+        const double noon = _get_noon_time();
+        const double sunrise = _get_crossing_time(0.0, true);
+        const double sunset = _get_crossing_time(0.0, false);
+        switch (p_time) {
+            case SUN_TIME_SUNRISE:
+                return sunrise;
+            case SUN_TIME_MORNING:
+                return sunrise < 0.0 ? noon - QUARTER_DAY : (sunrise + noon) / 2.0;
+            case SUN_TIME_NOON:
+                return Math::fposmod(noon, HOURS_PER_DAY);
+            case SUN_TIME_AFTERNOON:
+                return sunset < 0.0 ? noon + QUARTER_DAY : (noon + sunset) / 2.0;
+            case SUN_TIME_SUNSET:
+                return sunset;
+            case SUN_TIME_EVENING:
+                return _get_crossing_time(light_night_altitude, false);
+            case SUN_TIME_NIGHT:
+                return Math::fposmod(noon + (HOURS_PER_DAY / 2.0), HOURS_PER_DAY);
+        }
+        return -1.0;
+    }
+
+    Vector3 SimulationServer::sun_get_direction() const {
+        const double declination = _get_declination();
         // the clock moved by how far the place lies from its time zone's meridian
         const double solar_time = time_of_day + (longitude / DEGREES_PER_HOUR) - timezone_offset;
         const double hour_angle = Math::deg_to_rad(DEGREES_PER_HOUR * (solar_time - SOLAR_NOON));

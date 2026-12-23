@@ -8,11 +8,16 @@ class_name TractionRenderingBackend
 ## its own, of one dark metal. A plugin's backend derives from it and keeps what it draws in a
 ## TractionState of its own (make_state()); the wires are ribbons of segments (_create_segment_mesh()).
 
-const PLAIN_WIRE_MATERIAL: Material = preload("plain_wire_material.tres")
+## The plain look's material, handed to the core's backend by TractionRenderingServer as it enters the
+## tree (plain_wire_material)
+const PLAIN_WIRE_MATERIAL_PATH: String = "res://addons/libreloaded/traction/plain_wire_material.tres"
 const MIN_SEGMENT_WIDTH: float = 0.01
 ## A wire's width over its thickness in mm
 const WIRE_THICKNESS_SCALE: float = 0.0015
 const EPSILON: float = 0.0001
+
+## The plain look's wires' material, handed by whoever makes the backend - never loaded as it is made
+var plain_wire_material: Material = null
 
 
 ## What TractionRenderingServer keeps of a span; a backend keeps more in a subclass
@@ -88,7 +93,7 @@ func build(state: TractionState) -> void:
     if not span.wires == TractionRenderingServer.Wires.CONTACT and span.support_p1.distance_to(span.support_p2) > EPSILON:
         segments.append(SegmentData.new(span.support_p1, span.support_p2, lateral_axis))
     plain.mesh = _create_segment_mesh(segments, span.wire_thickness)
-    plain.mesh.surface_set_material(0, PLAIN_WIRE_MATERIAL)
+    plain.mesh.surface_set_material(0, plain_wire_material)
     if not plain.instance.is_valid():
         plain.instance = RenderingServer.instance_create()
     RenderingServer.instance_set_base(plain.instance, plain.mesh.get_rid())

@@ -5,6 +5,7 @@
 	</brief_description>
 	<description>
 		A model loaded from a file, its instances placed, posed, lit and picked by RID. It draws nothing itself: each model is the one of a [ModelRenderingBackend], by the backend's name ([method backend_register], [member ModelData.rendering_backend]), and an instance's calls are forwarded to the backend that made it. A model of no backend named ([code]provider[/code] empty) is the one of the backend the project setting [code]reloaded/models/backend[/code] names. The core draws vehicles, road traffic and what the player picks through it. A part is a named piece of a model (a bogie, a wheel); the lights are the model's own, by name.
+		The world's clock reaches the models that read it: an instance whose model reads [code]clock.second[/code], [code]clock.minute[/code], [code]clock.hour12[/code] or [code]clock.hour24[/code] - of the simulation's time of day, each with its part of the next unit - or loops a clip by the simulation's time listens to it as often as it reads it ([enum ClockRate]), and is told only while it is shown and within [code]300[/code] [lb]m[rb] of the camera; an instance of none is never visited.
 	</description>
 	<tutorials>
 	</tutorials>
@@ -35,6 +36,13 @@
 			<param index="0" name="name" type="StringName" />
 			<description>
 				Takes the backend [param name] away; its instances are forgotten with it.
+			</description>
+		</method>
+		<method name="glare_set_material">
+			<return type="void" />
+			<param index="0" name="material" type="Material" />
+			<description>
+				What a model's lit lamp - a light of the model format's [code]light_control[/code], but one of [code]light_glare[/code] false in its extras - is drawn with as its glare, handed by the world that owns the environment (an [EnvironmentNode] as it enters the tree); every backend takes it, one registered later as well, for the instances it builds from then on. A null [param material] draws no glare.
 			</description>
 		</method>
 		<method name="instance_attach_object_instance_id">
@@ -93,12 +101,47 @@
 				The bounds of every mesh of the model, in the model's space.
 			</description>
 		</method>
+		<method name="instance_get_interactive_parts" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="instance" type="RID" />
+			<description>
+				The parts of the instance's model a player operates, as its data gives them - the glTF extras [code]interaction[/code] [code]{caption, states, operation, target}[/code] of a node - by the part's [code]semantic_id[/code], else its path: [code]{part: {caption, states, source, operation, target}}[/code], [code]source[/code] the channel of the part's [code]rotation_control[/code] or [code]translation_control[/code]. [code]operation[/code] and [code]target[/code] are names its vehicle defines; a vehicle's part is operated by [method VehicleServer.interactive_part_operate]. Empty of a backend of no such parts.
+			</description>
+		</method>
+		<method name="instance_get_materials" qualifiers="const">
+			<return type="Material[]" />
+			<param index="0" name="instance" type="RID" />
+			<description>
+				The materials of [param instance]'s model, each once (its backend's [method ModelRenderingBackend.instance_get_materials]).
+			</description>
+		</method>
+		<method name="instance_get_own_channels" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="instance" type="RID" />
+			<description>
+				The channels the instance tells of itself, its backend their one author: [code]{channel: value}[/code]. A light group of the model (the glTF extras [code]light_id[/code]) tells [code]light.&lt;light_id&gt;[/code], 1 while the group is lit - by its [code]light_control[/code], else, as it says so by [code]light_ambient[/code], below its [code]light_threshold[/code] of the light of the surroundings, else always - and 0 while it is not; a sound or an emitter of the model plays of it. None sets them by [method instance_set_channels].
+			</description>
+		</method>
+		<method name="instance_get_part_controls" qualifiers="const">
+			<return type="Dictionary[]" />
+			<param index="0" name="instance" type="RID" />
+			<description>
+				The parts of the [param instance]'s model its data turns or shifts by a channel - the model format's [code]rotation_control[/code] and [code]translation_control[/code] - each [code]{part, source, time, default, easing}[/code]. A vehicle's parts moved by their part's channel ([code]part.&lt;id&gt;.position[/code]) are made its parts by it ([method VehicleServer.interactive_part_create]), a step or a mirror no one operates among them. Empty of a backend of no such parts.
+			</description>
+		</method>
 		<method name="instance_get_part_transform" qualifiers="const">
 			<return type="Transform3D" />
 			<param index="0" name="instance" type="RID" />
 			<param index="1" name="part" type="String" />
 			<description>
 				The part's transform in the model, through every parent, without any pose.
+			</description>
+		</method>
+		<method name="instance_get_repeat" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="instance" type="RID" />
+			<description>
+				[param instance]'s repeated part: the count it draws now, whether its count follows its display's text, the step its copies go by in the model's frame and the part's materials with that step in their meshes' frames ([method ModelRenderingBackend.instance_get_repeat]).
 			</description>
 		</method>
 		<method name="instance_get_transform" qualifiers="const">
@@ -133,6 +176,16 @@
 				Where the segment [param from]..[param to] (world space) first meets the meshes of the instance: [code]{position, distance}[/code], the distance measured from [param from]. Empty when it misses, or when the instance is hidden or not built (not streamed in).
 			</description>
 		</method>
+		<method name="instance_part_intersect_segment" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="part" type="StringName" />
+			<param index="2" name="from" type="Vector3" />
+			<param index="3" name="to" type="Vector3" />
+			<description>
+				The nearest hit of the segment from [param from] to [param to] on the meshes of the [param instance]'s part [param part] and its children, as [method instance_intersect_segment] gives it: [code]{position, distance}[/code], empty for none. The part is named as [method instance_has_part] takes it, or by the [code]semantic_id[/code] of its node. A backend of no such parts meets none - a click on one part of a model, not on the model ([SceneryHUDMouseServer]).
+			</description>
+		</method>
 		<method name="instance_register">
 			<return type="RID" />
 			<param index="0" name="provider" type="StringName" />
@@ -145,6 +198,14 @@
 			<description>
 				Registers a placement of the model of [param name] of the backend [param provider] (the default one for none) for streaming instead of building it right away. Nothing is loaded or built until [SceneryStreamingServer]'s camera comes within [param range_end] of the chunk the [param transform] falls into; the instance is cleared again when the camera leaves. [param range_end] of [code]0[/code] (a scenery node that declares no range) means the global draw distance.
 				Without a streaming camera a registered instance is never built. Free it with [method instance_free] like any other instance.
+			</description>
+		</method>
+		<method name="instance_set_channels">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="channels" type="Dictionary" />
+			<description>
+				Sets the values of the channels the instance's model drives its parts by, as its data binds them - a node of the glTF extras [code]rotation_control[/code] turned about its own axis by [code]source * scale + offset[/code] [lb]rad[rb] - of a [code]time[/code] [lb]s[rb], moved there over that time from one end to the other by the simulation's time (it stands while the simulation does; the frame's time in the editor), a coupling rod by [code]axle.&lt;n&gt;.angle[/code]; a light of [code]light_control[/code] at its own energy times the value, off at 0, and a lens of [code]light_id[/code] at the same level of emission - one of [code]light_state[/code] [code]"on"[/code] drawn only while its light is lit, of [code]"off"[/code] only while it is not -, a headlight by [code]headlight.&lt;end&gt;.&lt;side&gt;.level[/code], a red marker by [code]redmarker.&lt;end&gt;.&lt;side&gt;.level[/code], the passengers' compartments' lights by [code]interior.level[/code], each end's cab light by [code]cab.&lt;end&gt;.level[/code]: [code]{channel: value}[/code]. Kept across rebuilds; a channel of no value leaves its parts as their data's [code]default[/code] says. A part its data drives takes its pose of its channel alone: a pose [method instance_set_part_poses] sets for it is left out, so a part turned both by a role and by its data turns once. A backend of no driven parts does nothing.
 			</description>
 		</method>
 		<method name="instance_set_emission_energy">
@@ -161,6 +222,14 @@
 			<param index="1" name="instancer" type="int" enum="ModelRenderingServer.Instancer" />
 			<description>
 				Builds the instance again with another instancer, keeping the RID and everything set on it.
+			</description>
+		</method>
+		<method name="instance_set_layer_mask">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="mask" type="int" />
+			<description>
+				The render layers the instance is drawn on, as [member VisualInstance3D.layers], set by its backend - a backend of no layers does nothing.
 			</description>
 		</method>
 		<method name="instance_set_lights_colors">
@@ -196,6 +265,14 @@
 				Draws [param material] over every part of the instance (an outline, a tint); [code]null[/code] for none. Kept while the instance is streamed out and in again.
 			</description>
 		</method>
+		<method name="instance_set_material_overrides">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="overrides" type="Dictionary" />
+			<description>
+				The materials [param instance] draws in place of its model's own: [code]{model's: drawn with}[/code] - a display's, of [DynamicTextureServer].
+			</description>
+		</method>
 		<method name="instance_set_node_transform">
 			<return type="void" />
 			<param index="0" name="instance" type="RID" />
@@ -218,6 +295,22 @@
 				Material lookup path and skins, parts excluded from rendering, forced alpha blending and the largest texture size its materials load, [code]0[/code] for the backend's own limit (see [code]ResourceInstance[/code]). [param low_poly_interior] marks a vehicle's low-poly interior, which lies within its body, some of it in the body's own plane: the backend draws it so that the body is seen where they meet. Rebuilds an already built instance.
 			</description>
 		</method>
+		<method name="instance_set_painting_materials">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="materials" type="Dictionary" />
+			<description>
+				Draws [param instance] in a painting of the materials given - [code]{the model's own material: its painted material}[/code] - in place of a painting of its model's ([method instance_set_painting]): one an editor paints before the model is written. None of an empty dictionary. Replaceable textures and the material overrides ([method instance_set_material_overrides], a display's) apply over them.
+			</description>
+		</method>
+		<method name="instance_set_painting">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="painting" type="StringName" />
+			<description>
+				Draws [param instance] in the painting [param painting] of its model: one of the model's own colour sets, a glTF model's material variants ([code]KHR_materials_variants[/code]) by the variant's name. An empty name, or one the model has none of, draws its default materials. Replaceable textures ([method instance_set_replaceable_textures]) apply over the painting's materials.
+			</description>
+		</method>
 		<method name="instance_set_part_emission_energy">
 			<return type="void" />
 			<param index="0" name="instance" type="RID" />
@@ -225,6 +318,15 @@
 			<param index="2" name="energy" type="float" />
 			<description>
 				The self-illumination energy of a part, by name, and of everything under it, kept across rebuilds; below 0 gives it the instance's own again - one cab of a low-poly interior lit by its cab light.
+			</description>
+		</method>
+		<method name="instance_set_part_material_overlay">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="part" type="StringName" />
+			<param index="2" name="material" type="Material" />
+			<description>
+				Draws [param material] over the materials of the [param instance]'s part [param part] and its children - an outline of the part the pointer is over; null takes it off. One part of the instance at a time; the instance's own overlay ([method instance_set_material_overlay]) is drawn over all its meshes instead. A backend of no such parts draws none.
 			</description>
 		</method>
 		<method name="instance_set_part_material_override">
@@ -244,6 +346,15 @@
 				Poses parts, by name, on top of their own transform, kept across rebuilds.
 			</description>
 		</method>
+		<method name="instance_set_part_rotation_control">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="part" type="StringName" />
+			<param index="2" name="control" type="Dictionary" />
+			<description>
+				Turns the [param instance]'s part [param part] by a channel as [param control] says - the model format's [code]rotation_control[/code]: [code]{source, axis, scale, offset, default, limits}[/code] - in place of what its model says, at once and across rebuilds. The part is named as [method instance_has_part] takes it, or by its [code]semantic_id[/code]. A backend of no such parts turns none.
+			</description>
+		</method>
 		<method name="instance_set_part_visible">
 			<return type="void" />
 			<param index="0" name="instance" type="RID" />
@@ -251,6 +362,22 @@
 			<param index="2" name="visible" type="bool" />
 			<description>
 				Shows or hides a part, by name, kept across rebuilds.
+			</description>
+		</method>
+		<method name="instance_set_repeat_count">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="count" type="int" />
+			<description>
+				How many times the model's part repeated - a platform wall's module, a fence's - is drawn in all, the copies a step further each along the model's [code]repeat_axis[/code] by its [code]repeat_pitch[/code], its end part after the last copy (the model format's [code]repeat[/code] of a node's extras). 0 draws as many as the model gives ([code]repeat_count[/code], 1 of none). The copies are drawn of one multimesh for each mesh of the part, nothing written into the model.
+			</description>
+		</method>
+		<method name="instance_set_replaceable_textures">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="textures" type="Dictionary" />
+			<description>
+				The textures that replace the textures of the model's materials of a slot - a livery: by the slot's name, each a [Dictionary] of its [code]"base_color"[/code], [code]"orm"[/code] (ambient occlusion, roughness and metalness in its red, green and blue) and [code]"normal"[/code] [Texture2D], any of them left out. A material takes them whose metadata [code]"extras"[/code] names its slot as [code]"replacable_texture"[/code], as the materials of a glTF model imported by [GLTFDocument] keep their extras; the others keep their own. An empty [param textures] draws the model's own materials.
 			</description>
 		</method>
 		<method name="instance_set_scenario">
@@ -268,6 +395,30 @@
 			<param index="2" name="value" type="Variant" />
 			<description>
 				A per-instance uniform of the instance's shaders ([code]instance uniform[/code]), on all its meshes, kept when the instance is built again. [code]null[/code] takes it off.
+			</description>
+		</method>
+		<method name="instance_set_skins">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="skins" type="PackedStringArray" />
+			<description>
+				The instance's replaceable materials take [param skins] - in what is built, as it stands, with nothing built again.
+			</description>
+		</method>
+		<method name="instance_set_smoke_intensity">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="intensity" type="float" />
+			<description>
+				How much smoke the emitters the instance's model carries give, [code]0[/code] none to [code]1[/code] full, set by its backend - a backend of no emitters does nothing.
+			</description>
+		</method>
+		<method name="instance_set_space">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="space" type="RID" />
+			<description>
+				The physics space the collision shapes of the [param instance]'s model are in, set by its backend: each a kinematic body on the layer of its role ([code]reloaded/physics/vehicle_body_layer[/code] for the model format's [code]&lt;object&gt;.collision.body[/code], [code]reloaded/physics/vehicle_interior_layer[/code] for [code].collision.interior[/code]), where the meshes of its part are, their poses included. An empty RID for none; a backend of no shapes does nothing.
 			</description>
 		</method>
 		<method name="instance_set_transform">
@@ -312,12 +463,25 @@
 				The instance the [SignallingServer] signal head is attached to ([method instance_attach_signal_head]), asked of every backend; an empty [RID] when no model draws it.
 			</description>
 		</method>
+		<method name="world_get_channels" qualifiers="const">
+			<return type="PackedStringArray" />
+			<description>
+				The world's channels a model may read, which the server tells the instances reading them: [code]clock.second[/code], [code]clock.minute[/code], [code]clock.hour12[/code], [code]clock.hour24[/code] - for an editor to offer them.
+			</description>
+		</method>
 	</methods>
 	<signals>
 		<signal name="instance_built">
 			<param index="0" name="instance" type="RID" />
 			<description>
 				[param instance] was built - its model, and so its lights, are known from now on.
+			</description>
+		</signal>
+		<signal name="instance_channels_changed">
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="channels" type="Dictionary" />
+			<description>
+				[param instance]'s channels set ([method instance_set_channels]) - for [DynamicTextureServer] to show its displays of their [code]display.&lt;input&gt;[/code] channels.
 			</description>
 		</signal>
 		<signal name="instance_cleared">
@@ -348,6 +512,18 @@
 		</constant>
 		<constant name="INSTANCE_KIND_DYNAMIC" value="1" enum="InstanceKind">
 			Part of a [code]dynamic[/code], which is a vehicle. Its smoke follows [code]reloaded/smoke/dynamic/density[/code].
+		</constant>
+		<constant name="CLOCK_RATE_NONE" value="0" enum="ClockRate">
+			The model reads no channel of the clock.
+		</constant>
+		<constant name="CLOCK_RATE_MINUTE" value="1" enum="ClockRate">
+			The model reads [code]clock.minute[/code], [code]clock.hour12[/code] or [code]clock.hour24[/code]: told as the time is set and as each minute passes.
+		</constant>
+		<constant name="CLOCK_RATE_SECOND" value="2" enum="ClockRate">
+			The model reads [code]clock.second[/code]: told as each second passes too.
+		</constant>
+		<constant name="CLOCK_RATE_STEP" value="3" enum="ClockRate">
+			The model has a clip looping by the simulation's time: told every step of the simulation.
 		</constant>
 	</constants>
 </class>

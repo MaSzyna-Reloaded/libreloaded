@@ -39,5 +39,7 @@ namespace godot {
             /// material it is the texture's
             void set_drawing_size(const Vector2i &p_drawing_size);
             Vector2i get_drawing_size() const;
+            /// Its DrawingServer drawing while it is in the tree; none else
+            RID get_drawing() const;
     };
 } // namespace godot

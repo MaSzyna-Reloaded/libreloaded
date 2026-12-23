@@ -9,6 +9,13 @@
 	<tutorials>
 	</tutorials>
 	<methods>
+		<method name="glare_set_material">
+			<return type="void" />
+			<param index="0" name="material" type="Material" />
+			<description>
+				What [method ModelRenderingServer.glare_set_material] hands the backend: the material a lit lamp's glare is drawn with, for the instances built from then on. The base does nothing - a backend of no lamps of its models' own leaves it so.
+			</description>
+		</method>
 		<method name="instance_attach_object_instance_id">
 			<return type="void" />
 			<param index="0" name="instance" type="RID" />
@@ -56,12 +63,54 @@
 				The bounds of every mesh of the model, in the model's space.
 			</description>
 		</method>
+		<method name="instance_get_clock_rate" qualifiers="const">
+			<return type="int" enum="ModelRenderingServer.ClockRate" />
+			<param index="0" name="instance" type="RID" />
+			<description>
+				How often the model of [param instance] reads the world's clock ([enum ModelRenderingServer.ClockRate]): of its channels named [code]clock.*[/code] and its clips looping by the simulation's time. The base reads none.
+			</description>
+		</method>
+		<method name="instance_get_interactive_parts" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="instance" type="RID" />
+			<description>
+				What [method ModelRenderingServer.instance_get_interactive_parts] asks of the backend: the parts of the instance's model a player operates, [code]{part: {caption, states, source, default, operation, target}}[/code]. The base gives none.
+			</description>
+		</method>
+		<method name="instance_get_materials" qualifiers="const">
+			<return type="Material[]" />
+			<param index="0" name="instance" type="RID" />
+			<description>
+				The materials of [param instance]'s model, each once. The base returns none.
+			</description>
+		</method>
+		<method name="instance_get_own_channels" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="instance" type="RID" />
+			<description>
+				What [method ModelRenderingServer.instance_get_own_channels] asks of the backend: the channels the instance tells of itself, [code]{channel: value}[/code]. The base gives none.
+			</description>
+		</method>
+		<method name="instance_get_part_controls" qualifiers="const">
+			<return type="Dictionary[]" />
+			<param index="0" name="instance" type="RID" />
+			<description>
+				The parts the instance's model data turns or shifts by a channel (the model format's [code]rotation_control[/code] and [code]translation_control[/code]), each [code]{part, source, time, default, easing}[/code]: what [ModelRenderingServer] moves to its channel's value over its [code]time[/code] [lb]s[rb] ([method instance_set_part_levels]). The base gives none.
+			</description>
+		</method>
 		<method name="instance_get_part_transform" qualifiers="const">
 			<return type="Transform3D" />
 			<param index="0" name="instance" type="RID" />
 			<param index="1" name="part" type="String" />
 			<description>
 				The part's transform in the model, through every parent, without any pose.
+			</description>
+		</method>
+		<method name="instance_get_repeat" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="instance" type="RID" />
+			<description>
+				[param instance]'s repeated part: the count it draws now ([code]"count"[/code]), whether its count follows its display's text ([code]"fit"[/code], the model's [code]repeat_fit[/code]), the step its copies go by in the model's frame ([code]"step"[/code], a [Vector3]; none of a model of no repeated part) and the part's materials, each with the step its copies go by in its mesh's frame ([code]"materials"[/code], [code]{material: step}[/code]). Each copy is drawn with its number in [code]INSTANCE_CUSTOM.r[/code], the part's own 0. The base returns an empty Dictionary.
 			</description>
 		</method>
 		<method name="instance_get_transform" qualifiers="const">
@@ -109,6 +158,14 @@
 				Without a streaming camera a registered instance is never built. The backend emits [signal instance_created] for it. Free it with [method instance_free] like any other instance.
 			</description>
 		</method>
+		<method name="instance_set_channels">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="channels" type="Dictionary" />
+			<description>
+				What [method ModelRenderingServer.instance_set_channels] asks of the backend: the values of the channels the model's parts are driven by, [code]{channel: value}[/code], kept across rebuilds. The base does nothing - a backend of no driven parts leaves it so.
+			</description>
+		</method>
 		<method name="instance_set_emission_energy">
 			<return type="void" />
 			<param index="0" name="instance" type="RID" />
@@ -123,6 +180,14 @@
 			<param index="1" name="instancer" type="int" enum="ModelRenderingServer.Instancer" />
 			<description>
 				Builds the instance again with another instancer, keeping the RID and everything set on it.
+			</description>
+		</method>
+		<method name="instance_set_layer_mask">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="mask" type="int" />
+			<description>
+				The render layers the instance is drawn on, as [member VisualInstance3D.layers] - kept across a rebuild. A backend of no layers does nothing; this one does nothing by default.
 			</description>
 		</method>
 		<method name="instance_set_lights_dimmed">
@@ -150,6 +215,14 @@
 				Draws [param material] over every part of the instance (an outline, a tint); [code]null[/code] for none. Kept while the instance is streamed out and in again.
 			</description>
 		</method>
+		<method name="instance_set_material_overrides">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="overrides" type="Dictionary" />
+			<description>
+				The materials [param instance] draws in place of its model's own: [code]{model's: drawn with}[/code], over a slot's ([method instance_set_replaceable_textures]). The base does nothing.
+			</description>
+		</method>
 		<method name="instance_set_node_transform">
 			<return type="void" />
 			<param index="0" name="instance" type="RID" />
@@ -172,6 +245,22 @@
 				Material lookup path and skins, parts excluded from rendering, forced alpha blending and the largest texture size its materials load, [code]0[/code] for the backend's own limit (see [code]ResourceInstance[/code]). [param low_poly_interior] marks a vehicle's low-poly interior, which lies within its body, some of it in the body's own plane: the backend draws it so that the body is seen where they meet. Rebuilds an already built instance.
 			</description>
 		</method>
+		<method name="instance_set_painting">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="painting" type="StringName" />
+			<description>
+				Draws [param instance] in its model's painting [param painting] ([method ModelRenderingServer.instance_set_painting]). A backend of models of no paintings does nothing.
+			</description>
+		</method>
+		<method name="instance_set_painting_materials">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="materials" type="Dictionary" />
+			<description>
+				Draws [param instance] in a painting of the materials given ([method ModelRenderingServer.instance_set_painting_materials]). A backend of models of no paintings does nothing.
+			</description>
+		</method>
 		<method name="instance_set_part_emission_energy">
 			<return type="void" />
 			<param index="0" name="instance" type="RID" />
@@ -179,6 +268,14 @@
 			<param index="2" name="energy" type="float" />
 			<description>
 				The self-illumination energy of a part, by name, and of everything under it, kept across rebuilds; below 0 gives it the instance's own again - one cab of a low-poly interior lit by its cab light.
+			</description>
+		</method>
+		<method name="instance_set_part_levels">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="levels" type="Dictionary" />
+			<description>
+				Where each part turned by a channel stands now, [code]{part: level}[/code], in place of its channel's value - [ModelRenderingServer]'s, on its way to it; kept across rebuilds. The base does nothing.
 			</description>
 		</method>
 		<method name="instance_set_part_material_override">
@@ -207,12 +304,44 @@
 				Shows or hides a part, by name, kept across rebuilds.
 			</description>
 		</method>
+		<method name="instance_set_repeat_count">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="count" type="int" />
+			<description>
+				How many times the model's part repeated is drawn in all (see [method ModelRenderingServer.instance_set_repeat_count]); a backend of no such parts does nothing.
+			</description>
+		</method>
+		<method name="instance_set_replaceable_textures">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="textures" type="Dictionary" />
+			<description>
+				The textures that replace the textures of the materials of a slot ([method ModelRenderingServer.instance_set_replaceable_textures]). A backend of no such slots does nothing.
+			</description>
+		</method>
 		<method name="instance_set_scenario">
 			<return type="void" />
 			<param index="0" name="instance" type="RID" />
 			<param index="1" name="scenario" type="RID" />
 			<description>
 				Scenario of an [constant ModelRenderingServer.INSTANCER_OPTIMIZED] instance. Rebuilds an already built instance.
+			</description>
+		</method>
+		<method name="instance_set_smoke_intensity">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="intensity" type="float" />
+			<description>
+				How much smoke the emitters the instance's model carries give, [code]0[/code] none to [code]1[/code] full. A backend of no emitters does nothing; this one does nothing by default.
+			</description>
+		</method>
+		<method name="instance_set_space">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="space" type="RID" />
+			<description>
+				The physics space the collision shapes of the [param instance]'s model are in, posed with its parts ([method ModelRenderingServer.instance_set_space]). A backend of no shapes does nothing; this one does nothing by default.
 			</description>
 		</method>
 		<method name="instance_set_transform">
@@ -229,6 +358,14 @@
 			<param index="1" name="visible" type="bool" />
 			<description>
 				Visibility of an [constant ModelRenderingServer.INSTANCER_OPTIMIZED] instance.
+			</description>
+		</method>
+		<method name="instance_set_world_channels">
+			<return type="void" />
+			<param index="0" name="instance" type="RID" />
+			<param index="1" name="channels" type="Dictionary" />
+			<description>
+				The world's channels - its clock's, [code]clock.second[/code], [code]clock.minute[/code], [code]clock.hour12[/code], [code]clock.hour24[/code] - [param instance] reads where the channels its owner sets ([method instance_set_channels]) give none; [ModelRenderingServer] tells them as they change. The base does nothing.
 			</description>
 		</method>
 		<method name="material_preload">

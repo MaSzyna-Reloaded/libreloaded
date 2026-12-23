@@ -119,3 +119,6 @@ namespace godot {
             virtual void redmarkers_toggle(RailVehicleController::CouplerEnd p_end) = 0;
     };
 } // namespace godot
+
+VARIANT_ENUM_CAST(RailVehicleLighting::LightEnd);
+VARIANT_ENUM_CAST(RailVehicleLighting::LightType);

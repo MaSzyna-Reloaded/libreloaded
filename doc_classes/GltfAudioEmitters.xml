@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="GltfAudioEmitters" inherits="GLTFDocumentExtension" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		A glTF model's sounds (KHR_audio_emitter), which Godot reads none of.
+	</brief_description>
+	<description>
+		Played by gnd-sfx as the game plays every sound: each source of a node's emitter made an [code]SfxPlayer3D[/code] under the node of a bank of one event, its stream of its audio's file beside the glTF or of its buffer view, OGG Vorbis or WAV, looped as its source says, as loud as its source's and its emitter's gain times its channel's level, heard by the emitter's distance model as the player's voices attenuate. When it plays is its channel's owner's to say: the model's renderer starts and stops it by the node's [code]sound_control[/code]. Registered with [GLTFDocument] as the library starts.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

@@ -2,6 +2,7 @@
 #include "macros.hpp"
 #include <godot_cpp/classes/resource.hpp>
 #include <godot_cpp/variant/color.hpp>
+#include <godot_cpp/variant/vector3.hpp>
 
 namespace godot {
     /* What one particle emitter is made of (SmokeServer.smoke_set_source()): how many particles it
@@ -37,6 +38,17 @@ namespace godot {
             double opacity_step = 0.0;
             double opacity_limit_min = 0.0;
             double opacity_limit_max = 1.0;
+            /* How long a particle lives [s], each its own of the range; none for one living until
+             * it has faded out */
+            double particle_lifetime_min = 0.0;
+            double particle_lifetime_max = 0.0;
+            /* The particles' own acceleration [m/s²], the wind's added; their drag [1/s] - dv/dt =
+             * acceleration - drag × v - and the share of the emitter's velocity they are born with */
+            Vector3 acceleration;
+            double drag = 0.0;
+            double inherit_velocity = 0.0;
+            /* The most particles an emitter of it holds at once; none for its kind's own */
+            int max_particles = 0;
 
         protected:
             static void _bind_methods();
@@ -58,9 +70,15 @@ namespace godot {
             MAKE_GS(double, opacity_step);
             MAKE_GS(double, opacity_limit_min);
             MAKE_GS(double, opacity_limit_max);
+            MAKE_GS(double, particle_lifetime_min);
+            MAKE_GS(double, particle_lifetime_max);
+            MAKE_GS(Vector3, acceleration);
+            MAKE_GS(double, drag);
+            MAKE_GS(double, inherit_velocity);
+            MAKE_GS(int, max_particles);
 
-            /* How long a particle lives [s]: until the most opaque one has faded out; 0 for a
-             * source whose particles never fade */
+            /* How long a particle lives [s]: its lifetime's longest, else until the most opaque one
+             * has faded out; 0 for a source whose particles never end */
             double get_particle_lifetime() const;
             /* How many particles the emitter holds at once: what it gives over `p_lifetime` at
              * `p_density` times its rate, at most `p_max_particles` */

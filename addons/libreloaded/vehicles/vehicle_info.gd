@@ -20,6 +20,13 @@ var title:String = ""
 var category:String = ""
 ## The category's names for the player, by language code ("pl", "pt_BR"); none shows the category
 var category_lang:Dictionary[String, String] = {}
+## What the provider's files say of the vehicle, for a list of vehicles to show; the core reads none
+## of it. Who made it
+var authors:PackedStringArray = []
+## What it is, in a few words
+var description:String = ""
+## Notes written of it
+var comments:String = ""
 
 
 ## The category's name in the player's language (category_name_of())
