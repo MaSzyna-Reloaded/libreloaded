@@ -150,6 +150,21 @@ namespace reloaded::internal {
 #define BIND_PROPERTY(...)                                                                                             \
     INTERNAL_PROPERTY_SELECT_4(__VA_ARGS__, INTERNAL_BIND_GROUPED_PROPERTY, INTERNAL_BIND_PROPERTY)(__VA_ARGS__)
 
+/**
+ * Binds a property holding an object of the class named `p_class_name` - a Ref of a RefCounted that
+ * is no Resource, for which no resource hint applies - typed by that class for GDScript.
+ * <example>
+ * BIND_PROPERTY_OBJECT(MaszynaDriverSituation, speed, "MaszynaDriverSpeedCore");
+ * </example>
+ */
+#define BIND_PROPERTY_OBJECT(p_class, p_name, p_class_name)                                                            \
+    INTERNAL_BIND_PROPERTY_METHODS(p_class, p_name)                                                                    \
+    INTERNAL_ADD_PROPERTY(                                                                                             \
+            PropertyInfo(                                                                                              \
+                    Variant::OBJECT, INTERNAL_PROPERTY_STRINGIFY(p_name), PROPERTY_HINT_NONE, "",                      \
+                    PROPERTY_USAGE_DEFAULT, p_class_name),                                                             \
+            p_name)
+
 /** Binds an Array property with PROPERTY_HINT_ARRAY_TYPE. */
 #define INTERNAL_BIND_PROPERTY_ARRAY(p_class, p_name)                                                                  \
     INTERNAL_BIND_PROPERTY_METHODS(p_class, p_name)                                                                    \
