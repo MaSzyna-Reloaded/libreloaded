@@ -6,6 +6,7 @@
 #include <godot_cpp/classes/object.hpp>
 #include <godot_cpp/templates/hash_map.hpp>
 #include <godot_cpp/templates/hash_set.hpp>
+#include <godot_cpp/templates/local_vector.hpp>
 #include <godot_cpp/variant/packed_string_array.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
 #include <queue>
@@ -63,6 +64,9 @@ namespace godot {
             };
 
             RIDMap<DriverData> drivers;
+            /* vehicle_is_control_active()'s persons at the controls, kept between calls so that the
+             * question every AI driver asks on every update allocates nothing */
+            mutable LocalVector<RID> persons_at_controls;
             HashMap<StringName, Ref<DriverImplementation>> implementations;
             std::priority_queue<UpdateEntry, std::vector<UpdateEntry>, std::greater<UpdateEntry>> updates;
             /// Real time a frame gives the drivers' updates, the earliest due first; the rest wait
