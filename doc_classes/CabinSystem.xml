@@ -343,7 +343,7 @@
 		</signal>
 		<signal name="vehicle_cabin_built">
 			<param index="0" name="vehicle_rid" type="RID" />
-			<param index="1" name="cabin" type="Object" />
+			<param index="1" name="cabin" type="Cabin3D" />
 			<description>
 				The interior of a vehicle's cab was built and is shown now - in the tree and drawn ([method cabin_show], which hands the same [param cabin] to whoever shows it); once per interior, showing another cab of the vehicle rebuilds the same one. Never emitted for a cab scene merely set ([method vehicle_set_cabin_scene]).
 			</description>

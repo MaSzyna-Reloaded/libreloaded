@@ -1191,6 +1191,28 @@ namespace godot {
         return result;
     }
 
+    void VehicleServer::vehicle_get_person_rids(
+            const RID &p_vehicle, const VehiclePersonRole::Role p_role, LocalVector<RID> &p_r_persons) const {
+        const Vehicle *vehicle = vehicles.getptr(p_vehicle);
+        ERR_FAIL_NULL(vehicle);
+        for (const RID &cabin: vehicle->cabins) {
+            _cabin_append_person_rids(cabin, p_role, p_r_persons);
+        }
+    }
+
+    void VehicleServer::_cabin_append_person_rids(
+            const RID &p_cabin, const VehiclePersonRole::Role p_role, LocalVector<RID> &p_r_persons) const {
+        const Cabin *cabin = cabins.getptr(p_cabin);
+        if (cabin == nullptr) {
+            return;
+        }
+        for (const KeyValue<RID, VehiclePersonRole::Role> &entry: cabin->persons) {
+            if (p_role == VehiclePersonRole::VEHICLE_PERSON_ROLE_ANY || entry.value == p_role) {
+                p_r_persons.push_back(entry.key);
+            }
+        }
+    }
+
     bool VehicleServer::vehicle_has_person_role(const RID &p_vehicle, const VehiclePersonRole::Role p_role) const {
         const Vehicle *vehicle = vehicles.getptr(p_vehicle);
         if (vehicle == nullptr) {

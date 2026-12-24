@@ -107,7 +107,9 @@ namespace godot {
         ADD_SIGNAL(MethodInfo(vehicle_cabin_scene_changed_signal, PropertyInfo(Variant::RID, "vehicle_rid")));
         ADD_SIGNAL(MethodInfo(
                 vehicle_cabin_built_signal, PropertyInfo(Variant::RID, "vehicle_rid"),
-                PropertyInfo(Variant::OBJECT, "cabin", PROPERTY_HINT_NODE_TYPE, "Cabin3D")));
+                PropertyInfo(
+                        Variant::OBJECT, "cabin", PROPERTY_HINT_NODE_TYPE, "Cabin3D", PROPERTY_USAGE_DEFAULT,
+                        "Cabin3D")));
         ADD_SIGNAL(MethodInfo(
                 cabin_light_level_changed_signal, PropertyInfo(Variant::RID, "cabin"),
                 PropertyInfo(Variant::FLOAT, "level")));
