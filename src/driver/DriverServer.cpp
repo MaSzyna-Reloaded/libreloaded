@@ -128,15 +128,11 @@ namespace godot {
     bool DriverServer::vehicle_is_control_active(const RID &p_vehicle) const {
         const VehicleServer *vehicles = VehicleServer::get_instance();
         ERR_FAIL_NULL_V(vehicles, false);
-        const TypedArray<VehiclePerson> at_controls =
-                vehicles->vehicle_list_persons(p_vehicle, VehiclePersonRole::VEHICLE_PERSON_ROLE_DRIVER);
-        for (int index = 0; index < at_controls.size(); ++index) {
-            const Ref<VehiclePerson> person = at_controls[index];
-            if (drivers.has(person->get_person())) {
-                return true;
-            }
-        }
-        return false;
+        // asked by every AI driver many times an update: the persons at the controls read without a
+        // VehiclePerson each
+        return vehicles->vehicle_any_person(
+                p_vehicle, VehiclePersonRole::VEHICLE_PERSON_ROLE_DRIVER,
+                [this](const RID &p_person) { return drivers.has(p_person); });
     }
 
     void DriverServer::driver_schedule_update(const RID &p_driver, const double p_seconds) {

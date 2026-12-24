@@ -293,6 +293,28 @@ namespace godot {
             bool cabin_has_person_role(const RID &p_cabin, VehiclePersonRole::Role p_role) const;
             TypedArray<VehiclePerson> vehicle_list_persons(const RID &p_vehicle, VehiclePersonRole::Role p_role) const;
             bool vehicle_has_person_role(const RID &p_vehicle, VehiclePersonRole::Role p_role) const;
+            /* Whether `p_predicate(person)` holds for one who sits in any of the vehicle's cabins
+             * in p_role - vehicle_list_persons() without its VehiclePerson for every person, for
+             * a server asking on every update (DriverServer.vehicle_is_control_active()) */
+            template<typename Predicate>
+            bool vehicle_any_person(
+                    const RID &p_vehicle, const VehiclePersonRole::Role p_role, const Predicate &p_predicate) const {
+                const Vehicle *vehicle = vehicles.getptr(p_vehicle);
+                ERR_FAIL_NULL_V(vehicle, false);
+                for (const RID &cabin_rid: vehicle->cabins) {
+                    const Cabin *cabin = cabins.getptr(cabin_rid);
+                    if (cabin == nullptr) {
+                        continue;
+                    }
+                    for (const KeyValue<RID, VehiclePersonRole::Role> &entry: cabin->persons) {
+                        if ((p_role == VehiclePersonRole::VEHICLE_PERSON_ROLE_ANY || entry.value == p_role) &&
+                            p_predicate(entry.key)) {
+                            return true;
+                        }
+                    }
+                }
+                return false;
+            }
             /* The cabin the person sits in, and its vehicle - RID() for a person on foot */
             RID person_get_cabin(const RID &p_person) const;
             RID person_get_vehicle(const RID &p_person) const;
