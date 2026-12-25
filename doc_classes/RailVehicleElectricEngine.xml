@@ -15,6 +15,12 @@
 				The converter's overload relay reset ([code]RelayReset(primaryconverteroverload)[/code]; [code]OnCommand_converteroverloadrelayreset[/code], [code]Train.cpp:3567-3585[/code]).
 			</description>
 		</method>
+		<method name="converter_overload_trip">
+			<return type="void" />
+			<description>
+				Trips the converter's overload relay: [method get_converter_overload] reads [code]true[/code] (its lamp lights), and on a vehicle that is no multiple unit the line breaker opens. Called by whoever finds the converter overloaded - the vehicle's command [code]converter_overload_trip[/code]; [method converter_fuse_reset] resets the relay.
+			</description>
+		</method>
 		<method name="fuse_reset">
 			<return type="void" />
 			<description>
