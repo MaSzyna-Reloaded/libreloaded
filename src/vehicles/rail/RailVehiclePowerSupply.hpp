@@ -18,11 +18,16 @@ namespace godot {
 
             /// The low voltage came or went
             static const char *power_changed_signal;
+            /// The converter started or stopped
+            static const char *converter_changed_signal;
 
         private:
             /* What power_changed last announced - compared in the tick, since the low voltage
              * comes and goes without a command */
             bool previous_powered = false;
+            /* What converter_changed last announced - compared in the tick, since the converter
+             * starts its start delay after its command, and again on its own once its power returns */
+            bool previous_converter_running = false;
 
         protected:
             static void _bind_methods();

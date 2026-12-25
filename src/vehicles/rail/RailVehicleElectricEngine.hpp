@@ -73,6 +73,9 @@ namespace godot {
             MAKE_GS_NR(RailVehicleController::StartMode, cntrl_main_switch_start_mode);
 
             void converter_fuse_reset();
+            /* The converter's overload relay trips (RailVehicleCircuitUnit::converter_overload_trip()),
+             * whoever finds the converter overloaded - the relay is reset by converter_fuse_reset() */
+            void converter_overload_trip();
 
         protected:
             void _register_commands() override;

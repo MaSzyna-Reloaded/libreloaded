@@ -62,6 +62,7 @@ namespace godot {
                 RailVehicleElectricEngine, Variant::INT, cntrl_main_switch_start_mode, "cntrl", PROPERTY_HINT_ENUM,
                 "Disabled,Manual,Automatic,ManualWithAutoFallback,Converter,Battery,Direction");
         ClassDB::bind_method(D_METHOD("converter_fuse_reset"), &RailVehicleElectricEngine::converter_fuse_reset);
+        ClassDB::bind_method(D_METHOD("converter_overload_trip"), &RailVehicleElectricEngine::converter_overload_trip);
         ClassDB::bind_method(
                 D_METHOD("is_line_contactor_closed"), &RailVehicleElectricEngine::is_line_contactor_closed);
         ClassDB::bind_method(
@@ -179,9 +180,17 @@ namespace godot {
         }
     }
 
+    void RailVehicleElectricEngine::converter_overload_trip() {
+        if (circuit_unit != nullptr) {
+            circuit_unit->converter_overload_trip();
+        }
+    }
+
     void RailVehicleElectricEngine::_register_commands() {
         RailVehicleEngine::_register_commands();
         register_command("converter_fuse_reset", callable_mp(this, &RailVehicleElectricEngine::converter_fuse_reset));
+        register_command(
+                "converter_overload_trip", callable_mp(this, &RailVehicleElectricEngine::converter_overload_trip));
         register_command("fuse_reset", callable_mp(this, &RailVehicleElectricEngine::fuse_reset));
         register_command(
                 "motor_connectors_open", callable_mp(this, &RailVehicleElectricEngine::set_motor_connectors_open));
@@ -190,6 +199,7 @@ namespace godot {
     void RailVehicleElectricEngine::_unregister_commands() {
         RailVehicleEngine::_unregister_commands();
         unregister_command("converter_fuse_reset");
+        unregister_command("converter_overload_trip");
         unregister_command("fuse_reset");
         unregister_command("motor_connectors_open");
     }
