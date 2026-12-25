@@ -26,6 +26,9 @@ namespace godot {
             /* Stamped by the build itself (cmake/write_build_number.cmake), empty in a checkout
              * that was never built */
             String build_number;
+            /* The caches on disk were cleared as this session started, for a build other than the
+             * one that wrote them (_check_build_version()) */
+            bool cache_cleared_for_build = false;
 
             /* Clears the caches on disk when the build behind them is not the one that wrote them -
              * once, with the server, before anything reads them */
@@ -52,5 +55,8 @@ namespace godot {
              * owner, then built again - the game directory changed, or the data in it */
             void data_reload();
             String build_get_number() const;
+            /* Whether the caches on disk were cleared as this session started because the build
+             * changed: everything they kept is built again as it is first needed */
+            bool cache_is_cleared_for_build() const;
     };
 } // namespace godot
