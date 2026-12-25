@@ -87,6 +87,12 @@
 		</member>
 	</members>
 	<signals>
+		<signal name="converter_changed">
+			<param index="0" name="running" type="bool" />
+			<description>
+				The converter started or stopped ([method get_converter_enabled]): its start delay after it is switched on, and again on its own once its power returns
+			</description>
+		</signal>
 		<signal name="power_changed">
 			<param index="0" name="is_powered" type="bool" />
 			<description>

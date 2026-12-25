@@ -2,6 +2,7 @@
 
 namespace godot {
     const char *RailVehiclePowerSupply::power_changed_signal = "power_changed";
+    const char *RailVehiclePowerSupply::converter_changed_signal = "converter_changed";
 
     void RailVehiclePowerSupply::_bind_methods() {
         BIND_PROPERTY_W_HINT(RailVehiclePowerSupply, Variant::FLOAT, battery_voltage, PROPERTY_HINT_RANGE, "0,500,1");
@@ -27,6 +28,7 @@ namespace godot {
         ClassDB::bind_method(D_METHOD("get_power110_available"), &RailVehiclePowerSupply::get_power110_available);
 
         ADD_SIGNAL(MethodInfo(power_changed_signal, PropertyInfo(Variant::BOOL, "is_powered")));
+        ADD_SIGNAL(MethodInfo(converter_changed_signal, PropertyInfo(Variant::BOOL, "running")));
     }
 
     void RailVehiclePowerSupply::_register_commands() {
@@ -45,6 +47,10 @@ namespace godot {
         if (const bool powered = get_power24_available() || get_power110_available(); powered != previous_powered) {
             previous_powered = powered;
             emit_signal(power_changed_signal, powered);
+        }
+        if (const bool running = get_converter_enabled(); running != previous_converter_running) {
+            previous_converter_running = running;
+            emit_signal(converter_changed_signal, running);
         }
     }
 
