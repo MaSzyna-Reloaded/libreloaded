@@ -24,5 +24,8 @@ namespace godot {
             virtual bool get_line_breaker_closes_at_no_power() const = 0;
             virtual void apply_configuration(const RailVehicleElectricEngine *p_engine) const = 0;
             virtual void converter_fuse_reset() const = 0;
+            /* The converter's overload relay trips: its lamp lights, and on a vehicle that is no
+             * multiple unit the line breaker opens */
+            virtual void converter_overload_trip() const = 0;
     };
 } // namespace godot
