@@ -41,6 +41,7 @@ namespace godot {
         ClassDB::bind_method(D_METHOD("cache_clear"), &GameDataServer::cache_clear);
         ClassDB::bind_method(D_METHOD("data_reload"), &GameDataServer::data_reload);
         ClassDB::bind_method(D_METHOD("build_get_number"), &GameDataServer::build_get_number);
+        ClassDB::bind_method(D_METHOD("cache_is_cleared_for_build"), &GameDataServer::cache_is_cleared_for_build);
         ADD_SIGNAL(MethodInfo(cache_clear_requested_signal));
         ADD_SIGNAL(MethodInfo(data_unload_requested_signal));
         ADD_SIGNAL(MethodInfo(data_reload_requested_signal));
@@ -57,6 +58,10 @@ namespace godot {
 
     String GameDataServer::build_get_number() const {
         return build_number;
+    }
+
+    bool GameDataServer::cache_is_cleared_for_build() const {
+        return cache_cleared_for_build;
     }
 
     /* A cache on disk outlives the code that produced it, so a new build starts from clean data. The
@@ -81,6 +86,7 @@ namespace godot {
                 "[GameDataServer] Build changed (" + (stored.is_empty() ? String("none") : stored) + " -> " + current +
                 "), clearing cache...");
         ResourceCache::clear_all();
+        cache_cleared_for_build = true;
         settings->save_setting(BUILD_SECTION, BUILD_NUMBER_KEY, current);
     }
 } // namespace godot

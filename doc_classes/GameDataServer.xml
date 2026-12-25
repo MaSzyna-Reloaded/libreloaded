@@ -23,6 +23,12 @@
 				Emits [signal cache_clear_requested], which clears every cache connected to it.
 			</description>
 		</method>
+		<method name="cache_is_cleared_for_build" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Returns [code]true[/code] when the caches on disk were cleared as this session started, because the build stamp ([method build_get_number]) differed from the one that wrote them: everything they kept is built again as it is first needed, so the first loads take longer. [code]false[/code] in the editor and in a checkout that was never built.
+			</description>
+		</method>
 		<method name="data_reload">
 			<return type="void" />
 			<description>
