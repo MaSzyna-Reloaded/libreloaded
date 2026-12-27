@@ -10,7 +10,8 @@
 #include <godot_cpp/variant/typed_array.hpp>
 
 namespace godot {
-    /* The plugins a game takes at run time, from user://plugins/<directory>/: each holds a
+    /* The plugins a game takes at run time, from <install directory>/plugins/, user://plugins/ and
+     * res://plugins/ - in that order, the first directory of a name being the plugin of that name: each holds a
      * plugin.json (name, description, author, version, entry, platforms, requires), its pack
      * (<directory>.pck), its GDExtension (<directory>.gdextension), or both. The server finds them,
      * validates the manifests, checks what they require against the components registered with it
@@ -23,7 +24,10 @@ namespace godot {
             GDCLASS(RuntimePluginServer, Object)
 
         public:
-            static constexpr const char *PLUGINS_DIR = "user://plugins";
+            /// The directory of the plugins in the directory the game is installed in
+            static constexpr const char *INSTALL_PLUGINS_DIR_NAME = "plugins";
+            static constexpr const char *USER_PLUGINS_DIR = "user://plugins";
+            static constexpr const char *RES_PLUGINS_DIR = "res://plugins";
             static constexpr const char *MANIFEST_FILE = "plugin.json";
             /// UserSettings' section of the plugins turned on: a bool per plugin's directory name
             static constexpr const char *PLUGINS_SECTION = "plugins";
@@ -45,6 +49,8 @@ namespace godot {
             struct Plugin {
                     String dir_name;
                     String dir_path;
+                    /// Every directory of the name, in the order the roots are searched: `dir_path` is the first
+                    PackedStringArray dir_paths;
                     String name;
                     String description;
                     String author;
@@ -80,7 +86,9 @@ namespace godot {
             /// Whether the component of `p_version` holds every bound of `p_requirement`
             static bool _version_satisfies(const String &p_version, const Requirement &p_requirement);
 
-            Plugin _read_plugin(const String &p_dir_name) const;
+            /// The directories plugins are searched in, the one a plugin of a name is taken from first
+            static PackedStringArray _get_roots();
+            Plugin _read_plugin(const String &p_root, const String &p_dir_name) const;
             void _read_manifest(Plugin &p_plugin) const;
             void _check_engine(Plugin &p_plugin) const;
             /// Fills `p_plugin`'s reasons with every requirement `p_available` (name -> version) does not meet
@@ -107,13 +115,16 @@ namespace godot {
             PackedStringArray component_get_list() const;
             String component_get_version(const String &p_name) const;
 
-            /// The directories of user://plugins/ read again: a manifest, its validity, its requirements
+            /// The plugin directories (_get_roots()) read again: a manifest, its validity, its requirements
             /// and the player's switch. What is loaded stays loaded. A plugin gone from the directory
             /// is dropped from the player's settings, one that came back is off.
             void plugins_scan();
-            /// Every plugin found, as {dir_name, name, description, author, version, platforms,
-            /// add_to_scene_tree, requirements, valid, reasons, can_enable, enabled, loaded}
+            /// Every plugin found, as {dir_name, dir_path, dir_paths, name, description, author, version, platforms,
+            /// add_to_scene_tree, requirements, valid, reasons, can_enable, enabled, loaded, signed}
             TypedArray<Dictionary> plugin_get_list() const;
+            /// Whether the plugin in directory `p_dir_name` is signed by an author the game trusts. Nothing is
+            /// verified yet: no plugin is signed
+            bool plugin_is_signed(const String &p_dir_name) const;
             /// The UserSettings section the player's switches are kept in, a key per plugin's directory
             String plugin_get_settings_section() const;
             /// The player's switch of the plugin in directory `p_dir_name`, kept between starts; a plugin
