@@ -237,6 +237,7 @@ void initialize_libreloaded_module(const ModuleInitializationLevel p_level) {
         GDREGISTER_ABSTRACT_CLASS(UserSettings);
         GDREGISTER_VIRTUAL_CLASS(UserSettingsProvider);
         GDREGISTER_CLASS(UserSettingsFileProvider);
+        GDREGISTER_CLASS(UserSettingsDataProvider);
         GDREGISTER_CLASS(ProcessMemory);
         GDREGISTER_ABSTRACT_CLASS(ReloadedProjectSetting);
         GDREGISTER_CLASS(SimulationServer);

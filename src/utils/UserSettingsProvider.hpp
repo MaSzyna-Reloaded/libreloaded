@@ -49,4 +49,24 @@ namespace godot {
             String get_path() const;
     };
 
+    /// The sections and the presets handed to it by whoever makes it - a plugin that cannot compile
+    /// this library's headers in, and so cannot extend UserSettingsProvider, makes one by its class name
+    class UserSettingsDataProvider : public UserSettingsProvider {
+            GDCLASS(UserSettingsDataProvider, UserSettingsProvider)
+
+        private:
+            Array sections;
+            Array presets;
+
+        protected:
+            static void _bind_methods();
+
+        public:
+            Array get_sections() const override;
+            Array get_presets() const override;
+
+            void set_sections(const Array &p_sections);
+            void set_presets(const Array &p_presets);
+    };
+
 } // namespace godot
