@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="UserSettingsDataProvider" inherits="UserSettingsProvider" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		Settings added to the game's own, handed to it.
+	</brief_description>
+	<description>
+		The sections and the presets whoever makes it sets, in the game's settings' format. For a plugin that cannot extend [UserSettingsProvider] - a GDExtension built without this library's headers makes one by its class name and gives it to [method UserSettings.provider_add].
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="set_presets">
+			<return type="void" />
+			<param index="0" name="presets" type="Array" />
+			<description>
+				Sets the presets' values it adds.
+			</description>
+		</method>
+		<method name="set_sections">
+			<return type="void" />
+			<param index="0" name="sections" type="Array" />
+			<description>
+				Sets the sections it adds.
+			</description>
+		</method>
+	</methods>
+</class>

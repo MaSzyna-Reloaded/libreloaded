@@ -25,6 +25,27 @@ namespace godot {
         return presets;
     }
 
+    void UserSettingsDataProvider::_bind_methods() {
+        ClassDB::bind_method(D_METHOD("set_sections", "sections"), &UserSettingsDataProvider::set_sections);
+        ClassDB::bind_method(D_METHOD("set_presets", "presets"), &UserSettingsDataProvider::set_presets);
+    }
+
+    Array UserSettingsDataProvider::get_sections() const {
+        return sections;
+    }
+
+    Array UserSettingsDataProvider::get_presets() const {
+        return presets;
+    }
+
+    void UserSettingsDataProvider::set_sections(const Array &p_sections) {
+        sections = p_sections;
+    }
+
+    void UserSettingsDataProvider::set_presets(const Array &p_presets) {
+        presets = p_presets;
+    }
+
     void UserSettingsFileProvider::_bind_methods() {
         ClassDB::bind_method(D_METHOD("set_path", "path"), &UserSettingsFileProvider::set_path);
         ClassDB::bind_method(D_METHOD("get_path"), &UserSettingsFileProvider::get_path);
