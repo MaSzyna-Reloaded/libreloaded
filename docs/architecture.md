@@ -344,8 +344,9 @@ server's name. The core then does not create its own.
 
 ### Plugins taken at run time
 
-A game can also take a plugin from the player's own `user://plugins/<directory>/` while it runs,
-apart from the game's data and its export. This is not the plugin above, which is compiled into
+A game can also take a plugin from a directory while it runs - `<install directory>/plugins/<directory>/`,
+`user://plugins/<directory>/` or `res://plugins/<directory>/`, searched in that order, the first
+directory of a name being the plugin of that name (the others are listed in its `dir_paths`) - apart from the game's data and its export. This is not the plugin above, which is compiled into
 the library (`ReloadedPluginServer`): `RuntimePluginServer` knows no game and no plugin, only the
 names it is handed.
 
@@ -378,6 +379,8 @@ A directory holds a `plugin.json`, the plugin's pack (`<directory>.pck`), its ex
   extends `RuntimePlugin` and its node is added under the scene tree's root, told when it enters
   (`_plugin_enable()`) and leaves (`_plugin_disable()`) the tree; a plugin of code alone asks for
   no node. An `entry` that is a `.gdextension` runs from its own initialisation.
+* `plugin_is_signed(dir_name)` says whether the plugin is signed by an author the game trusts (the
+  list's `signed`). No signature is verified yet: it is `false` for every plugin.
 * The player's switch is `UserSettings` section `plugins`, a key per directory name. A plugin found
   for the first time is off, and none runs unless it was turned on. A pack and an extension cannot
   be taken out, so a switch takes effect at the next start.

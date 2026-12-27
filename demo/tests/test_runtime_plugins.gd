@@ -1,9 +1,11 @@
 extends ReloadedGutTest
 
-## A plugin of user://plugins/ is read from its manifest, checked against the components and the
-## platform, kept on or off by the player's switch and loaded only when on
+## A plugin of the plugin directories is read from its manifest, checked against the components and the
+## platform, kept on or off by the player's switch and loaded only when on; the first directory of a
+## name is the plugin of that name
 
 const PLUGINS_DIR: String = "user://plugins"
+const RES_PLUGINS_DIR: String = "res://plugins"
 const PLUGINS_SECTION: String = "plugins"
 const GOOD: String = "tests_good"
 const NO_MANIFEST: String = "tests_no_manifest"
@@ -21,8 +23,8 @@ const THIS_PLATFORM: String = "linux.x86_64"
 var _dirs: Array[String] = []
 
 
-func _write_plugin(dir_name: String, manifest: Variant, with_entry: bool = true) -> void:
-    var dir: String = PLUGINS_DIR.path_join(dir_name)
+func _write_plugin(dir_name: String, manifest: Variant, with_entry: bool = true, root: String = PLUGINS_DIR) -> void:
+    var dir: String = root.path_join(dir_name)
     DirAccess.make_dir_recursive_absolute(dir)
     _dirs.append(dir)
     if manifest is Dictionary:
@@ -58,6 +60,8 @@ func after_each() -> void:
         for file: String in DirAccess.get_files_at(dir):
             DirAccess.remove_absolute(dir.path_join(file))
         DirAccess.remove_absolute(dir)
+    _dirs.clear()
+    DirAccess.remove_absolute(RES_PLUGINS_DIR)
     _dirs.clear()
     RuntimePluginServer.plugins_scan()
 
@@ -103,6 +107,33 @@ func test_requirement_of_another_plugin() -> void:
     _write_plugin(NEEDS_GOOD, _manifest("Needs", {"requires": ["Good 1.0.0"]}))
     RuntimePluginServer.plugins_scan()
     assert_true(_info(NEEDS_GOOD)["can_enable"], str(_info(NEEDS_GOOD)["reasons"]))
+
+
+func test_first_directory_of_a_name_is_the_plugin() -> void:
+    _write_plugin(GOOD, _manifest("From the user"), true, PLUGINS_DIR)
+    _write_plugin(GOOD, _manifest("From the project"), true, RES_PLUGINS_DIR)
+    RuntimePluginServer.plugins_scan()
+    assert_eq(_info(GOOD)["name"], "From the user")
+    assert_eq(_info(GOOD)["dir_path"], PLUGINS_DIR.path_join(GOOD))
+    assert_eq(
+        _info(GOOD)["dir_paths"],
+        PackedStringArray([PLUGINS_DIR.path_join(GOOD), RES_PLUGINS_DIR.path_join(GOOD)]),
+        "every directory of the name, in the order they are searched",
+    )
+
+
+func test_plugin_of_the_project_is_found() -> void:
+    _write_plugin(GOOD, _manifest("Good"), true, RES_PLUGINS_DIR)
+    RuntimePluginServer.plugins_scan()
+    assert_eq(_info(GOOD)["dir_path"], RES_PLUGINS_DIR.path_join(GOOD))
+    assert_eq(_info(GOOD)["dir_paths"].size(), 1, "a name found once is no duplicate")
+
+
+func test_no_plugin_is_signed() -> void:
+    _write_plugin(GOOD, _manifest("Good"))
+    RuntimePluginServer.plugins_scan()
+    assert_false(RuntimePluginServer.plugin_is_signed(GOOD))
+    assert_false(_info(GOOD)["signed"])
 
 
 func test_switch_is_kept_and_enabled_plugin_loads() -> void:

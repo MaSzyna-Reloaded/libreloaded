@@ -65,6 +65,7 @@ namespace godot {
         ClassDB::bind_method(D_METHOD("component_get_version", "name"), &RuntimePluginServer::component_get_version);
         ClassDB::bind_method(D_METHOD("plugins_scan"), &RuntimePluginServer::plugins_scan);
         ClassDB::bind_method(D_METHOD("plugin_get_list"), &RuntimePluginServer::plugin_get_list);
+        ClassDB::bind_method(D_METHOD("plugin_is_signed", "dir_name"), &RuntimePluginServer::plugin_is_signed);
         ClassDB::bind_method(
                 D_METHOD("plugin_get_settings_section"), &RuntimePluginServer::plugin_get_settings_section);
         ClassDB::bind_method(
@@ -313,10 +314,20 @@ namespace godot {
         }
     }
 
-    RuntimePluginServer::Plugin RuntimePluginServer::_read_plugin(const String &p_dir_name) const {
+    PackedStringArray RuntimePluginServer::_get_roots() {
+        PackedStringArray roots;
+        roots.push_back(OS::get_singleton()->get_executable_path().get_base_dir().path_join(INSTALL_PLUGINS_DIR_NAME));
+        roots.push_back(USER_PLUGINS_DIR);
+        roots.push_back(RES_PLUGINS_DIR);
+        return roots;
+    }
+
+    RuntimePluginServer::Plugin
+    RuntimePluginServer::_read_plugin(const String &p_root, const String &p_dir_name) const {
         Plugin plugin;
         plugin.dir_name = p_dir_name;
-        plugin.dir_path = String(PLUGINS_DIR).path_join(p_dir_name);
+        plugin.dir_path = p_root.path_join(p_dir_name);
+        plugin.dir_paths.push_back(plugin.dir_path);
         plugin.name = p_dir_name;
         plugin.has_pack = FileAccess::file_exists(plugin.dir_path.path_join(p_dir_name + String(".") + PACK_EXTENSION));
         plugin.has_extension =
@@ -364,12 +375,26 @@ namespace godot {
             was_loaded[plugin.dir_name] = plugin.loaded;
         }
         plugins.clear();
-        PackedStringArray dir_names = DirAccess::get_directories_at(PLUGINS_DIR);
-        dir_names.sort();
-        for (const String &dir_name: dir_names) {
-            Plugin plugin = _read_plugin(dir_name);
-            plugin.loaded = was_loaded.has(dir_name) && was_loaded[dir_name];
-            plugins.push_back(plugin);
+        // a directory name found in an earlier root is that plugin: the same name in a later one is not read,
+        // only its path is kept
+        HashMap<String, int64_t> index_of;
+        for (const String &root: _get_roots()) {
+            if (!DirAccess::dir_exists_absolute(root)) {
+                continue;
+            }
+            PackedStringArray found = DirAccess::get_directories_at(root);
+            found.sort();
+            for (const String &dir_name: found) {
+                const auto known = index_of.find(dir_name);
+                if (known) {
+                    plugins.write[known->value].dir_paths.push_back(root.path_join(dir_name));
+                    continue;
+                }
+                index_of[dir_name] = plugins.size();
+                Plugin plugin = _read_plugin(root, dir_name);
+                plugin.loaded = was_loaded.has(dir_name) && was_loaded[dir_name];
+                plugins.push_back(plugin);
+            }
         }
 
         // what a requirement can name: the components and every plugin whose manifest is valid
@@ -393,7 +418,7 @@ namespace godot {
         // a plugin gone from the directory is dropped from the player's settings
         bool dropped = false;
         for (const String &key: settings->section_get_keys(PLUGINS_SECTION)) {
-            if (!dir_names.has(key)) {
+            if (!index_of.has(key)) {
                 settings->erase_setting(PLUGINS_SECTION, key);
                 dropped = true;
             }
@@ -406,6 +431,8 @@ namespace godot {
     Dictionary RuntimePluginServer::_describe(const Plugin &p_plugin) const {
         Dictionary info;
         info["dir_name"] = p_plugin.dir_name;
+        info["dir_path"] = p_plugin.dir_path;
+        info["dir_paths"] = p_plugin.dir_paths;
         info["name"] = p_plugin.name;
         info["description"] = p_plugin.description;
         info["author"] = p_plugin.author;
@@ -429,6 +456,7 @@ namespace godot {
         info["can_enable"] = p_plugin.reasons.is_empty();
         info["enabled"] = p_plugin.enabled;
         info["loaded"] = p_plugin.loaded;
+        info["signed"] = plugin_is_signed(p_plugin.dir_name);
         return info;
     }
 
@@ -438,6 +466,10 @@ namespace godot {
             list.push_back(_describe(plugin));
         }
         return list;
+    }
+
+    bool RuntimePluginServer::plugin_is_signed(const String &p_dir_name) const {
+        return false;
     }
 
     String RuntimePluginServer::plugin_get_settings_section() const {
