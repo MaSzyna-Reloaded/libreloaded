@@ -30,16 +30,21 @@
 namespace godot {
     namespace {
         /* The model format's channels of the lights, by LightEnd and by LightType in their order: the
-         * ends, the headlights' sides (upper, left, right) and the red markers' (left, right) */
+         * ends, the headlights' sides (upper, left, right), the red markers'
+         * (left, right) and the high beams' (left, right) */
         constexpr int ENDS = 2;
         constexpr int HEADLIGHT_SIDES = 3;
         constexpr int REDMARKER_SIDES = 2;
+        constexpr int HIGH_BEAM_SIDES = 2;
         const char *const HEADLIGHT_CHANNELS[ENDS][HEADLIGHT_SIDES] = {
                 {"headlight.front.upper.level", "headlight.front.left.level", "headlight.front.right.level"},
                 {"headlight.rear.upper.level", "headlight.rear.left.level", "headlight.rear.right.level"}};
         const char *const REDMARKER_CHANNELS[ENDS][REDMARKER_SIDES] = {
                 {"redmarker.front.left.level", "redmarker.front.right.level"},
                 {"redmarker.rear.left.level", "redmarker.rear.right.level"}};
+        const char *const HIGH_BEAM_CHANNELS[ENDS][HIGH_BEAM_SIDES] = {
+                {"highbeam.front.left.level", "highbeam.front.right.level"},
+                {"highbeam.rear.left.level", "highbeam.rear.right.level"}};
         const char *const CAB_LIGHT_CHANNELS[ENDS] = {"cab.front.level", "cab.rear.level"};
         const char *const INTERIOR_CHANNEL = "interior.level";
         /* The model format's channel of an engine's exhaust, of its number */
@@ -127,6 +132,9 @@ namespace godot {
             const RailVehicleLighting::LightEnd p_end, const RailVehicleLighting::LightType p_type) const {
         if (p_type <= RailVehicleLighting::LIGHT_TYPE_HEADLIGHT_RIGHT) {
             return HEADLIGHT_CHANNELS[p_end][p_type];
+        }
+        if (p_type >= RailVehicleLighting::LIGHT_TYPE_HIGH_BEAM_LEFT) {
+            return HIGH_BEAM_CHANNELS[p_end][p_type - RailVehicleLighting::LIGHT_TYPE_HIGH_BEAM_LEFT];
         }
         return REDMARKER_CHANNELS[p_end][p_type - RailVehicleLighting::LIGHT_TYPE_REDMARKER_LEFT];
     }

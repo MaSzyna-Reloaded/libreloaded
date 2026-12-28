@@ -38,6 +38,10 @@ func test_the_channels_are_named_as_the_model_format_names_them() -> void:
             RailVehicleLighting.LIGHT_TYPE_HEADLIGHT_LEFT), HEADLIGHT)
     assert_eq(RailVehicleServer.lamp_get_channel(RailVehicleLighting.LIGHT_END_REAR,
             RailVehicleLighting.LIGHT_TYPE_REDMARKER_RIGHT), &"redmarker.rear.right.level")
+    assert_eq(RailVehicleServer.lamp_get_channel(RailVehicleLighting.LIGHT_END_FRONT,
+            RailVehicleLighting.LIGHT_TYPE_HIGH_BEAM_LEFT), &"highbeam.front.left.level")
+    assert_eq(RailVehicleServer.lamp_get_channel(RailVehicleLighting.LIGHT_END_REAR,
+            RailVehicleLighting.LIGHT_TYPE_HIGH_BEAM_RIGHT), &"highbeam.rear.right.level")
     assert_eq(RailVehicleServer.interior_light_get_channel(), &"interior.level")
     assert_eq(RailVehicleServer.exhaust_get_channel(0), EXHAUST)
     assert_eq(RailVehicleServer.cab_light_get_channel(RailVehicleCabinKind.RAIL_VEHICLE_CABIN_REAR),

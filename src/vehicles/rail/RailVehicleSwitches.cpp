@@ -26,12 +26,6 @@ namespace godot {
                 "Aux Converter Overload,Fan Overload,Heating Overload,ED Brake Overload");
         BIND_PROPERTY(RailVehicleSwitches, Variant::PACKED_INT32_ARRAY, pantograph_presets);
         BIND_PROPERTY(RailVehicleSwitches, Variant::INT, pantograph_preset_default);
-        BIND_PROPERTY(RailVehicleSwitches, Variant::BOOL, modern_dimmer);
-        BIND_PROPERTY(RailVehicleSwitches, Variant::BOOL, dimmer_list_cycle, "dimmer_list_positions");
-        BIND_PROPERTY(RailVehicleSwitches, Variant::INT, dimmer_list_default_position, "dimmer_list_positions");
-        BIND_PROPERTY_W_HINT_RES_ARRAY(
-                RailVehicleSwitches, Variant::ARRAY, dimmer_list_positions, "dimmer_list_positions",
-                PROPERTY_HINT_TYPE_STRING, "RailVehicleDimmerListItem");
         ClassDB::bind_method(D_METHOD("sand", "active"), &RailVehicleSwitches::sand);
         ClassDB::bind_method(D_METHOD("universal_relay_reset", "button"), &RailVehicleSwitches::universal_relay_reset);
         ClassDB::bind_method(D_METHOD("next_pantograph_preset", "end"), &RailVehicleSwitches::next_pantograph_preset);

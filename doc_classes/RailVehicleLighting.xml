@@ -4,7 +4,7 @@
 		Class used for handling settings for headlight in front of both vehicle cabins
 	</brief_description>
 	<description>
-		The head lights and red markers at both ends of the vehicle, the light selector (the original's light programmer, [code]LightsPos[/code]) that sets them, and the headlights' dimmer.
+		The head lights and red markers at both ends of the vehicle, the light selector that sets them, and the headlights' dimmer: a list of positions ([member dimmer_list_positions]), each of which lights the headlights' high beam, dims them or puts them out. A vehicle without a list has a plain dim switch of two positions, normal and dimmed.
 	</description>
 	<tutorials>
 	</tutorials>
@@ -81,10 +81,34 @@
 				Whether the right red marker at the vehicle's front is lit.
 			</description>
 		</method>
+		<method name="get_dimmer_position" qualifiers="const">
+			<return type="int" />
+			<description>
+				The position of the headlights' dimmer, an index into [member dimmer_list_positions]. It starts at [member dimmer_list_default_position].
+			</description>
+		</method>
+		<method name="get_dimmer_position_count" qualifiers="const">
+			<return type="int" />
+			<description>
+				How many positions the dimmer has: those of [member dimmer_list_positions], or two (normal and dimmed) without a list.
+			</description>
+		</method>
+		<method name="get_headlights_high_beam" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether the dimmer's position lights the headlights' high beam.
+			</description>
+		</method>
+		<method name="get_headlights_off" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether the dimmer's position puts the headlights out. The red markers and the end signs keep their own rules.
+			</description>
+		</method>
 		<method name="get_headlights_dimmed" qualifiers="const">
 			<return type="bool" />
 			<description>
-				Whether the headlights are dimmed ([code]DimHeadlights[/code]; [code]dimheadlights_sw:[/code], [code]Train.cpp:6125[/code]).
+				Whether the dimmer's position dims the headlights.
 			</description>
 		</method>
 		<method name="get_opposite_headlight_left_enabled" qualifiers="const">
@@ -169,7 +193,19 @@
 			<return type="void" />
 			<param index="0" name="enabled" type="bool" />
 			<description>
-				The headlights' dimmer switched on or off ([code]dimheadlights_sw:[/code], [code]Train.cpp:6125[/code]).
+				Puts the dimmer at its dimmed position ([param enabled]) or its normal one - the plain dim switch.
+			</description>
+		</method>
+		<method name="headlights_dimmer_decrease">
+			<return type="void" />
+			<description>
+				Moves the dimmer one position down. Past the first it wraps to the last only with [member dimmer_list_cycle].
+			</description>
+		</method>
+		<method name="headlights_dimmer_increase">
+			<return type="void" />
+			<description>
+				Moves the dimmer one position up. Past the last it wraps to the first only with [member dimmer_list_cycle].
 			</description>
 		</method>
 		<method name="increase_light_selector_position">
@@ -210,37 +246,49 @@
 		</method>
 	</methods>
 	<members>
-		<member name="front_redmarkers_fitted" type="bool" setter="set_front_redmarkers_fitted" getter="get_front_redmarkers_fitted" default="true">
+		<member name="dimmer_list_cycle" type="bool" setter="set_dimmer_list_cycle" getter="get_dimmer_list_cycle">
+			[code]DimmerList:Cycle[/code]
+			Whether the dimmer wraps around at either end.
+		</member>
+		<member name="dimmer_list_default_position" type="int" setter="set_dimmer_list_default_position" getter="get_dimmer_list_default_position">
+			[code]DimmerList:DefaultPos[/code]
+			The position the dimmer starts at. Setting it puts the dimmer there.
+		</member>
+		<member name="dimmer_list_positions" type="RailVehicleDimmerListItem[]" setter="set_dimmer_list_positions" getter="get_dimmer_list_positions">
+			[code]DimmerList[/code]
+			What each position of the dimmer does. Empty is a plain dim switch of two positions, normal and dimmed.
+		</member>
+		<member name="front_redmarkers_fitted" type="bool" setter="set_front_redmarkers_fitted" getter="get_front_redmarkers_fitted">
 			Whether the vehicle's front end has red markers; [code]true[/code] by default. Set by whoever builds the vehicle from what its model has; a driver signalling the end of a train shows red markers where they are fitted, and the end signal plates ([method RailVehicleController.end_signals]) where they are not. See [member rear_redmarkers_fitted].
 		</member>
-		<member name="head_light_color" type="Color" setter="set_head_light_color" getter="get_head_light_color" default="Color(1, 1, 1, 1)">
+		<member name="head_light_color" type="Color" setter="set_head_light_color" getter="get_head_light_color">
 			Color of the headlights
 		</member>
-		<member name="head_light_dimmed_multiplier" type="float" setter="set_head_light_dimmed_multiplier" getter="get_head_light_dimmed_multiplier" default="0.6">
+		<member name="head_light_dimmed_multiplier" type="float" setter="set_head_light_dimmed_multiplier" getter="get_head_light_dimmed_multiplier">
 			Multiplier of dimmed headlights intensity
 		</member>
-		<member name="head_light_high_beam_dimmed_multiplier" type="float" setter="set_head_light_high_beam_dimmed_multiplier" getter="get_head_light_high_beam_dimmed_multiplier" default="2.5">
+		<member name="head_light_high_beam_dimmed_multiplier" type="float" setter="set_head_light_high_beam_dimmed_multiplier" getter="get_head_light_high_beam_dimmed_multiplier">
 			Multiplier of dimmed high beam headlights intensity
 		</member>
-		<member name="head_light_high_beam_normal_multiplier" type="float" setter="set_head_light_high_beam_normal_multiplier" getter="get_head_light_high_beam_normal_multiplier" default="2.8">
+		<member name="head_light_high_beam_normal_multiplier" type="float" setter="set_head_light_high_beam_normal_multiplier" getter="get_head_light_high_beam_normal_multiplier">
 			Multiplier of high beam headlights intensity
 		</member>
-		<member name="head_light_normal_multiplier" type="float" setter="set_head_light_normal_multiplier" getter="get_head_light_normal_multiplier" default="1.0">
+		<member name="head_light_normal_multiplier" type="float" setter="set_head_light_normal_multiplier" getter="get_head_light_normal_multiplier">
 			Multiplier of headlights intensity
 		</member>
-		<member name="instrument_type" type="int" setter="set_instrument_type" getter="get_instrument_type" default="0">
+		<member name="instrument_type" type="int" setter="set_instrument_type" getter="get_instrument_type">
 			Not read by anything yet.
 		</member>
-		<member name="lights_default_selector_position" type="int" setter="set_lights_default_selector_position" getter="get_lights_default_selector_position" default="1">
+		<member name="lights_default_selector_position" type="int" setter="set_lights_default_selector_position" getter="get_lights_default_selector_position">
 			An integer representing the default position of the light selector
 		</member>
-		<member name="lights_list" type="RailVehicleLightListItem[]" setter="set_lights_list" getter="get_lights_list" default="[]">
+		<member name="lights_list" type="RailVehicleLightListItem[]" setter="set_lights_list" getter="get_lights_list">
 			An array of RailVehicleLightListItem objects, each representing a light configuration for one selector position
 		</member>
-		<member name="lights_wrap_selector" type="bool" setter="set_lights_wrap_selector" getter="get_lights_wrap_selector" default="false">
+		<member name="lights_wrap_selector" type="bool" setter="set_lights_wrap_selector" getter="get_lights_wrap_selector">
 			If true, rotating the selector past the last position will return to the first position. If false, it will stop at the last position.
 		</member>
-		<member name="rear_redmarkers_fitted" type="bool" setter="set_rear_redmarkers_fitted" getter="get_rear_redmarkers_fitted" default="true">
+		<member name="rear_redmarkers_fitted" type="bool" setter="set_rear_redmarkers_fitted" getter="get_rear_redmarkers_fitted">
 			Whether the vehicle's rear end has red markers, as [member front_redmarkers_fitted] does for the front end.
 		</member>
 	</members>
@@ -273,6 +321,12 @@
 		</constant>
 		<constant name="LIGHT_TYPE_REDMARKER_RIGHT" value="4" enum="LightType">
 			The right red marker.
+		</constant>
+		<constant name="LIGHT_TYPE_HIGH_BEAM_LEFT" value="5" enum="LightType">
+			The left high beam lamp, lit instead of the left headlight while the dimmer's position is a high beam.
+		</constant>
+		<constant name="LIGHT_TYPE_HIGH_BEAM_RIGHT" value="6" enum="LightType">
+			The right high beam lamp, lit instead of the right headlight while the dimmer's position is a high beam.
 		</constant>
 	</constants>
 </class>
