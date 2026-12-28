@@ -407,8 +407,8 @@ namespace godot {
          * the neighbouring span is reached along the chain in the same step (DynObj.cpp:8742-8770).
          * Its height is taken anew every step - a kept height made the wire step up and down. */
         if (p_pantograph.wire.is_valid()) {
-            const Dictionary followed = traction->wire_follow_above(
-                    p_pantograph.wire, contact_point, up, forward, left, p_half_width, PANTOGRAPH_HORN_WIDTH);
+            const Dictionary followed =
+                    traction->wire_follow_above(p_pantograph.wire, contact_point, up, forward, left, p_half_width);
             if (RID(followed["rid"]).is_valid()) {
                 p_pantograph.wire = followed["rid"];
                 return followed;

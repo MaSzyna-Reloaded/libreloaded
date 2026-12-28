@@ -103,9 +103,8 @@
 			<param index="3" name="forward" type="Vector3" />
 			<param index="4" name="left" type="Vector3" />
 			<param index="5" name="width" type="float" />
-			<param index="6" name="horn_width" type="float" />
 			<description>
-				Where a pantograph already on [param from_wire] is now, as [code]{rid, height}[/code]. An invalid [code]rid[/code] sends the caller to search the area ([method wire_find_above_with_height]).
+				Where a pantograph already on [param from_wire] is now, as [code]{rid, height}[/code], while the wire is within the slider [param width] - past it the chain is given up. An invalid [code]rid[/code] sends the caller to search the area ([method wire_find_above_with_height]).
 			</description>
 		</method>
 		<method name="wire_free">
