@@ -10,6 +10,8 @@ namespace godot {
         BIND_ENUM_CONSTANT(LIGHT_TYPE_HEADLIGHT_RIGHT);
         BIND_ENUM_CONSTANT(LIGHT_TYPE_REDMARKER_LEFT);
         BIND_ENUM_CONSTANT(LIGHT_TYPE_REDMARKER_RIGHT);
+        BIND_ENUM_CONSTANT(LIGHT_TYPE_HIGH_BEAM_LEFT);
+        BIND_ENUM_CONSTANT(LIGHT_TYPE_HIGH_BEAM_RIGHT);
         BIND_PROPERTY(RailVehicleLighting, Variant::COLOR, head_light_color, "head_light");
         BIND_PROPERTY(RailVehicleLighting, Variant::FLOAT, head_light_dimmed_multiplier, "head_light");
         BIND_PROPERTY(RailVehicleLighting, Variant::FLOAT, head_light_normal_multiplier, "head_light");
@@ -23,6 +25,11 @@ namespace godot {
                 RailVehicleLighting, Variant::ARRAY, lights_list, "lights", PROPERTY_HINT_TYPE_STRING,
                 "RailVehicleLightListItem");
         BIND_PROPERTY(RailVehicleLighting, Variant::INT, instrument_type);
+        BIND_PROPERTY(RailVehicleLighting, Variant::BOOL, dimmer_list_cycle, "dimmer");
+        BIND_PROPERTY(RailVehicleLighting, Variant::INT, dimmer_list_default_position, "dimmer");
+        BIND_PROPERTY_W_HINT_RES_ARRAY(
+                RailVehicleLighting, Variant::ARRAY, dimmer_list_positions, "dimmer", PROPERTY_HINT_TYPE_STRING,
+                "RailVehicleDimmerListItem");
         BIND_PROPERTY(RailVehicleLighting, Variant::BOOL, front_redmarkers_fitted, "redmarkers");
         BIND_PROPERTY(RailVehicleLighting, Variant::BOOL, rear_redmarkers_fitted, "redmarkers");
         ClassDB::bind_method(
@@ -34,7 +41,13 @@ namespace godot {
         ClassDB::bind_method(D_METHOD("light_switch", "light", "enabled"), &RailVehicleLighting::light_switch);
         ClassDB::bind_method(D_METHOD("redmarkers_toggle", "end"), &RailVehicleLighting::redmarkers_toggle);
         ClassDB::bind_method(D_METHOD("headlights_dim", "enabled"), &RailVehicleLighting::headlights_dim);
+        ClassDB::bind_method(D_METHOD("headlights_dimmer_increase"), &RailVehicleLighting::headlights_dimmer_increase);
+        ClassDB::bind_method(D_METHOD("headlights_dimmer_decrease"), &RailVehicleLighting::headlights_dimmer_decrease);
+        ClassDB::bind_method(D_METHOD("get_dimmer_position"), &RailVehicleLighting::get_dimmer_position);
+        ClassDB::bind_method(D_METHOD("get_dimmer_position_count"), &RailVehicleLighting::get_dimmer_position_count);
         ClassDB::bind_method(D_METHOD("get_headlights_dimmed"), &RailVehicleLighting::get_headlights_dimmed);
+        ClassDB::bind_method(D_METHOD("get_headlights_high_beam"), &RailVehicleLighting::get_headlights_high_beam);
+        ClassDB::bind_method(D_METHOD("get_headlights_off"), &RailVehicleLighting::get_headlights_off);
         ClassDB::bind_method(D_METHOD("get_any_light_enabled"), &RailVehicleLighting::get_any_light_enabled);
         ADD_SIGNAL(MethodInfo(selector_position_changed_signal, PropertyInfo(Variant::INT, "position")));
 
@@ -105,6 +118,10 @@ namespace godot {
         register_command("light_switch", callable_mp(this, &RailVehicleLighting::light_switch));
         register_command("redmarkers_toggle", callable_mp(this, &RailVehicleLighting::redmarkers_toggle));
         register_command("headlights_dim", callable_mp(this, &RailVehicleLighting::headlights_dim));
+        register_command(
+                "headlights_dimmer_increase", callable_mp(this, &RailVehicleLighting::headlights_dimmer_increase));
+        register_command(
+                "headlights_dimmer_decrease", callable_mp(this, &RailVehicleLighting::headlights_dimmer_decrease));
         VehicleComponent::_register_commands();
     }
 
@@ -115,15 +132,72 @@ namespace godot {
         unregister_command("light_switch");
         unregister_command("redmarkers_toggle");
         unregister_command("headlights_dim");
+        unregister_command("headlights_dimmer_increase");
+        unregister_command("headlights_dimmer_decrease");
         VehicleComponent::_unregister_commands();
     }
 
-    // Original engine: TTrain::OnCommand_headlightsdimenable/disable (Train.cpp:6146-6195)
+    int RailVehicleLighting::get_dimmer_list_default_position() const {
+        return dimmer_list_default_position;
+    }
+
+    void RailVehicleLighting::set_dimmer_list_default_position(const int p_position) {
+        dimmer_list_default_position = p_position;
+        dimmer_position = p_position;
+    }
+
+    int RailVehicleLighting::get_dimmer_position() const {
+        return dimmer_position;
+    }
+
+    int RailVehicleLighting::get_dimmer_position_count() const {
+        return dimmer_list_positions.is_empty() ? DEFAULT_DIMMER_POSITION_COUNT
+                                                : static_cast<int>(dimmer_list_positions.size());
+    }
+
     void RailVehicleLighting::headlights_dim(const bool p_enabled) {
-        headlights_dimmed = p_enabled;
+        dimmer_position = p_enabled ? DEFAULT_DIMMER_DIMMED_POSITION : 0;
+    }
+
+    void RailVehicleLighting::headlights_dimmer_increase() {
+        if (dimmer_position + 1 < get_dimmer_position_count()) {
+            dimmer_position++;
+        } else if (dimmer_list_cycle) {
+            dimmer_position = 0;
+        }
+    }
+
+    void RailVehicleLighting::headlights_dimmer_decrease() {
+        if (dimmer_position > 0) {
+            dimmer_position--;
+        } else if (dimmer_list_cycle) {
+            dimmer_position = get_dimmer_position_count() - 1;
+        }
+    }
+
+    Ref<RailVehicleDimmerListItem> RailVehicleLighting::_get_dimmer_item() const {
+        Ref<RailVehicleDimmerListItem> item;
+        if (dimmer_position < dimmer_list_positions.size()) {
+            item = dimmer_list_positions[dimmer_position];
+        }
+        return item;
     }
 
     bool RailVehicleLighting::get_headlights_dimmed() const {
-        return headlights_dimmed;
+        if (dimmer_list_positions.is_empty()) {
+            return dimmer_position == DEFAULT_DIMMER_DIMMED_POSITION;
+        }
+        const Ref<RailVehicleDimmerListItem> item = _get_dimmer_item();
+        return item.is_valid() && item->get_dimmed();
+    }
+
+    bool RailVehicleLighting::get_headlights_high_beam() const {
+        const Ref<RailVehicleDimmerListItem> item = _get_dimmer_item();
+        return item.is_valid() && item->get_high_beam();
+    }
+
+    bool RailVehicleLighting::get_headlights_off() const {
+        const Ref<RailVehicleDimmerListItem> item = _get_dimmer_item();
+        return item.is_valid() && item->get_off();
     }
 } // namespace godot

@@ -157,7 +157,7 @@
 			<param index="0" name="end" type="int" enum="RailVehicleLighting.LightEnd" />
 			<param index="1" name="type" type="int" enum="RailVehicleLighting.LightType" />
 			<description>
-				The channel of the model format the lamp of [param end] and [param type] shines on: [constant RailVehicleLighting.LIGHT_END_FRONT] and [constant RailVehicleLighting.LIGHT_TYPE_HEADLIGHT_LEFT] - [code]headlight.front.left.level[/code] ([method VehicleServer.light_channel_set_level]).
+				The channel of the model format the lamp of [param end] and [param type] shines on: [constant RailVehicleLighting.LIGHT_END_FRONT] and [constant RailVehicleLighting.LIGHT_TYPE_HEADLIGHT_LEFT] - [code]headlight.front.left.level[/code] ([method VehicleServer.light_channel_set_level]). A high beam lamp shines on [code]highbeam.front.left.level[/code] and its like.
 			</description>
 		</method>
 		<method name="load_add">

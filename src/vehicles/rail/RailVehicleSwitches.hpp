@@ -1,20 +1,18 @@
 #pragma once
 #include "macros.hpp"
 #include "vehicles/rail/RailVehicleComponent.hpp"
-#include "vehicles/rail/RailVehicleDimmerListItem.hpp"
 #include <godot_cpp/classes/node.hpp>
 
 namespace godot {
     class VehicleController;
 
-    /* Wraps the FIZ Switches: and DimmerList: sections.
+    /* Wraps the FIZ Switches: section.
      *
      * The switch types are the cab's: how its pantograph, converter and line contactor switches
      * behave (Train.cpp:3178-3287, 4390-4423, 5048). RelayResetButtonX= assign the relays of the
      * cab's relay reset buttons (UniversalResetButtonFlag). PantographPresets= is the Mover's
-     * PantsPreset, which the cab's pantograph selector walks. ModernDimmer= and DimmerList: are
-     * the cab's headlight dimmer, not ported (TODO.md); PantographPresetDefault= is no key of the
-     * original. */
+     * PantsPreset, which the cab's pantograph selector walks. The headlights' dimmer is
+     * [RailVehicleLighting]'s. */
     class RailVehicleSwitches : public RailVehicleComponent {
             GDCLASS(RailVehicleSwitches, RailVehicleComponent);
 
@@ -65,10 +63,6 @@ namespace godot {
                     {PANTOGRAPH_PRESET_NONE, PANTOGRAPH_PRESET_OWN_END, PANTOGRAPH_PRESET_BOTH,
                      PANTOGRAPH_PRESET_OTHER_END});
             int pantograph_preset_default = 0;
-            bool modern_dimmer = false;
-            bool dimmer_list_cycle = false;
-            int dimmer_list_default_position = 0;
-            TypedArray<RailVehicleDimmerListItem> dimmer_list_positions;
 
         public:
             MAKE_GS(bool, pantograph_impulse);
@@ -79,10 +73,6 @@ namespace godot {
             MAKE_GS(int, relay_reset_button_3);
             MAKE_GS(PackedInt32Array, pantograph_presets);
             MAKE_GS(int, pantograph_preset_default);
-            MAKE_GS(bool, modern_dimmer);
-            MAKE_GS(bool, dimmer_list_cycle);
-            MAKE_GS(int, dimmer_list_default_position);
-            MAKE_GS_NR(TypedArray<RailVehicleDimmerListItem>, dimmer_list_positions);
             /* The position of the pantograph selector of the cab at `p_end` (PantsPreset.second) */
             virtual int get_pantograph_preset_position(RailVehicleController::CouplerEnd p_end) const = 0;
             /* The preset that position selects */

@@ -103,8 +103,7 @@
     `current_collector_required_main_switch_voltage`, `current_collector_fake_power`; the
     adapter never applies `heating_generator_engine`;
   * properties nothing reads: `pantograph_preset_default`, `Doors.platform_max_speed`,
-    `Lighting.instrument_type`, `Load.load_list` and `RailVehicleLoadListItem`,
-    `Switches.dimmer_list_positions`;
+    `Lighting.instrument_type`, `Load.load_list` and `RailVehicleLoadListItem`;
   * FIZ never sets `cntrl_converter_overload_relay_start_mode`,
     `cntrl_converter_overload_relay_off_when_main_is_off`, `cntrl_main_switch_start_mode`,
     `accumulator_recharge_source`;
@@ -824,8 +823,6 @@ and a catalog `state_light`. The lamps also light without low voltage - TGauge g
   7780-7830`).
 * **Cab controls in the low-poly interior and lamps in the exterior model** (`Gauge.cpp:187`,
   `Button.cpp:59`): needs the cab logic to drive the low-poly and exterior instances.
-* **Headlight dimmer** `ModernDimmer=`/`DimmerList:` (`Train.cpp:725, 5888-5939`): read, not
-  applied (`SetLightDimmings`, DynObj.cpp:7298-7358); no vehicle uses it.
 * **`.flac`** sounds: Godot reads no FLAC; no game data uses it.
 * **`eimscreen: i j`**: no gauge reads `fEIMParams` (no data uses it).
 * **`Cntrl.` keys no FIZ parser reads** (`LoadFIZ_Cntrl`, Mover.cpp:10707; grep of every
