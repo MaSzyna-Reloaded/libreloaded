@@ -23,6 +23,7 @@ namespace godot {
     const char *Cabin3D::cabin_changed_signal = "cabin_changed";
 
     void Cabin3D::_bind_methods() {
+        BIND_CONSTANT(CABIN_LAYER);
         ClassDB::bind_method(D_METHOD("get_vehicle_rid"), &Cabin3D::get_vehicle_rid);
         ClassDB::bind_method(D_METHOD("get_camera_transform"), &Cabin3D::get_camera_transform);
         ClassDB::bind_method(D_METHOD("get_camera_shake_offset"), &Cabin3D::get_camera_shake_offset);
