@@ -44,7 +44,7 @@ namespace godot {
                 D_METHOD("wire_find_above_with_height", "position", "up", "forward", "left", "width", "horn_width"),
                 &TractionServer::wire_find_above_with_height);
         ClassDB::bind_method(
-                D_METHOD("wire_follow_above", "from_wire", "position", "up", "forward", "left", "width", "horn_width"),
+                D_METHOD("wire_follow_above", "from_wire", "position", "up", "forward", "left", "width"),
                 &TractionServer::wire_follow_above);
     }
 
@@ -217,7 +217,7 @@ namespace godot {
 
     Dictionary TractionServer::wire_follow_above(
             const RID & /* p_from_wire */, const Vector3 &p_position, const Vector3 &p_up, const Vector3 &p_forward,
-            const Vector3 &p_left, const double p_width, const double p_horn_width) const {
-        return wire_find_above_with_height(p_position, p_up, p_forward, p_left, p_width, p_horn_width);
+            const Vector3 &p_left, const double p_width) const {
+        return wire_find_above_with_height(p_position, p_up, p_forward, p_left, p_width, 0.0);
     }
 } // namespace godot

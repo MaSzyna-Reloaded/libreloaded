@@ -137,10 +137,11 @@ namespace godot {
                     const Vector3 &p_position, const Vector3 &p_up, const Vector3 &p_forward, const Vector3 &p_left,
                     double p_width, double p_horn_width) const;
 
-            /* Where a pantograph already on `p_from_wire` is now, as {rid, height}. An invalid
-             * `rid` sends the caller to search the area (wire_find_above_with_height()). */
+            /* Where a pantograph already on `p_from_wire` is now, as {rid, height}, while the wire is
+             * within the slider's width - past it the chain is given up. An invalid `rid` sends the
+             * caller to search the area (wire_find_above_with_height()). */
             virtual Dictionary wire_follow_above(
                     const RID &p_from_wire, const Vector3 &p_position, const Vector3 &p_up, const Vector3 &p_forward,
-                    const Vector3 &p_left, double p_width, double p_horn_width) const;
+                    const Vector3 &p_left, double p_width) const;
     };
 } // namespace godot
