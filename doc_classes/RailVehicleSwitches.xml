@@ -62,38 +62,38 @@
 		</method>
 	</methods>
 	<members>
-		<member name="converter_impulse" type="bool" setter="set_converter_impulse" getter="get_converter_impulse">
+		<member name="converter_impulse" type="bool" setter="set_converter_impulse" getter="get_converter_impulse" default="false">
 			[code]Switches:Converter[/code]
 			Whether the converter switch is impulse-type. Defaults to bistable (false) if not specified in the FIZ
 			file.
 		</member>
-		<member name="motor_connectors_impulse" type="bool" setter="set_motor_connectors_impulse" getter="get_motor_connectors_impulse">
+		<member name="motor_connectors_impulse" type="bool" setter="set_motor_connectors_impulse" getter="get_motor_connectors_impulse" default="true">
 			[code]Switches:MotorConnectors[/code]
 			Whether the line contactor switch is impulse-type. Defaults to impulse (true) if not specified in the
 			FIZ file (the opposite default of the other switches).
 		</member>
-		<member name="pantograph_impulse" type="bool" setter="set_pantograph_impulse" getter="get_pantograph_impulse">
+		<member name="pantograph_impulse" type="bool" setter="set_pantograph_impulse" getter="get_pantograph_impulse" default="false">
 			[code]Switches:Pantograph[/code]
 			Whether the pantograph switch is impulse-type. Defaults to bistable (false) if not specified in the FIZ
 			file.
 		</member>
-		<member name="pantograph_preset_default" type="int" setter="set_pantograph_preset_default" getter="get_pantograph_preset_default">
+		<member name="pantograph_preset_default" type="int" setter="set_pantograph_preset_default" getter="get_pantograph_preset_default" default="0">
 			[code]Switches:PantographPresetDefault[/code]
 			Default index into [member pantograph_presets].
 		</member>
-		<member name="pantograph_presets" type="PackedInt32Array" setter="set_pantograph_presets" getter="get_pantograph_presets">
+		<member name="pantograph_presets" type="PackedInt32Array" setter="set_pantograph_presets" getter="get_pantograph_presets" default="PackedInt32Array(0, 1, 3, 2)">
 			[code]Switches:PantographPresets[/code]
 			What each position of the cab's pantograph selector raises, a [enum PantographPreset] each.
 		</member>
-		<member name="relay_reset_button_1" type="int" setter="set_relay_reset_button_1" getter="get_relay_reset_button_1">
+		<member name="relay_reset_button_1" type="int" setter="set_relay_reset_button_1" getter="get_relay_reset_button_1" default="0">
 			[code]Switches:RelayResetButton1[/code]
 			Bitmask of relays reset by button 1.
 		</member>
-		<member name="relay_reset_button_2" type="int" setter="set_relay_reset_button_2" getter="get_relay_reset_button_2">
+		<member name="relay_reset_button_2" type="int" setter="set_relay_reset_button_2" getter="get_relay_reset_button_2" default="0">
 			[code]Switches:RelayResetButton2[/code]
 			Bitmask of relays reset by button 2.
 		</member>
-		<member name="relay_reset_button_3" type="int" setter="set_relay_reset_button_3" getter="get_relay_reset_button_3">
+		<member name="relay_reset_button_3" type="int" setter="set_relay_reset_button_3" getter="get_relay_reset_button_3" default="0">
 			[code]Switches:RelayResetButton3[/code]
 			Bitmask of relays reset by button 3.
 		</member>
