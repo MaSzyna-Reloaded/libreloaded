@@ -46,11 +46,21 @@ namespace godot {
             RID vehicle;
             /// The vehicle the player starts in (player_start()), RID() for none
             RID start_vehicle;
+            /// The vehicle the player drove when it went to another trainset as an observer
+            /// (player_enter_vehicle()), RID() for none: the player takes the controls of that
+            /// trainset back when it comes back to it. Dropped once the player drives, leaves or
+            /// the vehicle is freed.
+            RID driven_vehicle;
             bool started = false;
 
             /// The player in the vehicle's driver's cabin - else the one leading - in p_role, out of
             /// the vehicle it was in; RID() when it has no cabin to sit in
             RID _sit_down(const RID &p_vehicle, VehiclePersonRole::Role p_role);
+
+            /// The player back in a vehicle of the trainset it drove before an observer visit
+            /// (driven_vehicle): it takes the controls back and the driver aboard rides along.
+            /// Nothing for any other vehicle.
+            void _drive_again(const RID &p_vehicle);
 
             void _set_vehicle(const RID &p_vehicle);
             void _on_vehicle_freed(const RID &p_vehicle);
@@ -79,7 +89,9 @@ namespace godot {
             void player_take_over_vehicle(const RID &p_vehicle);
             /// The player sits in the vehicle's driver's cabin as an observer and its driver, if it
             /// has one, drives on; the one left - of another trainset - is driven by its drivers
-            /// again. Refused for a vehicle without a cabin.
+            /// again. Back in a vehicle of the trainset the player drove before, it takes the
+            /// controls back, as a walk through a gangway back does. Refused for a vehicle without
+            /// a cabin.
             void player_enter_vehicle(const RID &p_vehicle);
             /// The player lets the trainset go: its driver drives it again (simulation.cpp:257-270)
             void player_leave_vehicle();

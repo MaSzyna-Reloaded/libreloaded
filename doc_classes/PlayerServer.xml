@@ -13,7 +13,7 @@
 			<return type="void" />
 			<param index="0" name="vehicle" type="RID" />
 			<description>
-				The player sits in the vehicle's cab and its driver, if it has one, drives on; the trainset left - when another one - is driven by its drivers again. Refused for a vehicle without a node, whose cab there is nothing to sit in. Emits [signal player_vehicle_entered].
+				The player sits in the vehicle's cab and its driver, if it has one, drives on; the trainset left - when another one - is driven by its drivers again. Back in a vehicle of the trainset the player drove before, it takes the controls back and the driver aboard rides along, as a walk back through a gangway does. Refused for a vehicle without a node, whose cab there is nothing to sit in. Emits [signal player_vehicle_entered].
 			</description>
 		</method>
 		<method name="player_get_person" qualifiers="const">
