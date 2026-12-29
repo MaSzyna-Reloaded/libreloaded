@@ -147,6 +147,9 @@ namespace godot {
         if (p_vehicle == start_vehicle) {
             start_vehicle = RID();
         }
+        if (p_vehicle == driven_vehicle) {
+            driven_vehicle = RID();
+        }
         if (p_vehicle == vehicle) {
             _set_vehicle(RID());
         }
@@ -179,7 +182,31 @@ namespace godot {
             return;
         }
         _set_vehicle(entered);
+        _drive_again(entered);
         emit_signal(player_vehicle_entered_signal, entered);
+    }
+
+    void PlayerServer::_drive_again(const RID &p_vehicle) {
+        const RailVehicleServer *rail_vehicles = RailVehicleServer::get_instance();
+        VehicleServer *vehicles = VehicleServer::get_instance();
+        const DriverServer *drivers = DriverServer::get_instance();
+        ERR_FAIL_NULL(rail_vehicles);
+        ERR_FAIL_NULL(vehicles);
+        ERR_FAIL_NULL(drivers);
+        if (!driven_vehicle.is_valid() || !rail_vehicles
+                                                   ->vehicle_get_coupled(
+                                                           driven_vehicle, RailVehicleController::COUPLER_END_FRONT,
+                                                           RailVehicleController::COUPLING_FLAG_COUPLER)
+                                                   .has(p_vehicle)) {
+            return;
+        }
+        const RID cabin = vehicles->person_get_cabin(person);
+        if (const RID driver = drivers->vehicle_get_driver(p_vehicle); driver.is_valid()) {
+            vehicles->cabin_person_change_role(
+                    vehicles->person_get_cabin(driver), driver, VehiclePersonRole::VEHICLE_PERSON_ROLE_OBSERVER);
+            vehicles->cabin_person_move(cabin, driver);
+        }
+        player_take_back_vehicle();
     }
 
     void PlayerServer::_set_vehicle(const RID &p_vehicle) {
@@ -217,6 +244,9 @@ namespace godot {
             cabin_release_controls(cabin);
         }
         ERR_FAIL_COND_V(!(vehicles->cabin_person_enter(cabin, person, p_role) == OK), RID());
+        if (p_role == VehiclePersonRole::VEHICLE_PERSON_ROLE_DRIVER) {
+            driven_vehicle = RID();
+        }
         return cabin;
     }
 
@@ -248,12 +278,20 @@ namespace godot {
             emit_signal(player_vehicle_entered_signal, p_vehicle);
             return;
         }
+        const VehicleServer *vehicles = VehicleServer::get_instance();
+        ERR_FAIL_NULL(vehicles);
         const RID previous = vehicle;
+        const bool was_driving = previous.is_valid() &&
+                                 vehicles->person_get_role(person) == VehiclePersonRole::VEHICLE_PERSON_ROLE_DRIVER;
         if (!_sit_down(p_vehicle, VehiclePersonRole::VEHICLE_PERSON_ROLE_OBSERVER).is_valid()) {
             return;
         }
+        if (was_driving) {
+            driven_vehicle = previous;
+        }
         trainset_left_drivers_take_control(previous, p_vehicle);
         _set_vehicle(p_vehicle);
+        _drive_again(p_vehicle);
         emit_signal(player_vehicle_entered_signal, p_vehicle);
     }
 
@@ -285,6 +323,7 @@ namespace godot {
         if (!vehicle.is_valid()) {
             return;
         }
+        driven_vehicle = RID();
         const RID cabin = vehicles->person_get_cabin(person);
         cabin_release_controls(cabin);
         vehicles->cabin_person_change_role(cabin, person, VehiclePersonRole::VEHICLE_PERSON_ROLE_DRIVER);
@@ -300,6 +339,7 @@ namespace godot {
             vehicles->cabin_person_leave(seat, person);
         }
         trainset_drivers_take_control(vehicle);
+        driven_vehicle = RID();
         _set_vehicle(RID());
     }
 
